@@ -574,7 +574,6 @@ export function buildApp(
                     )
                     break
                 case 'confirm': {
-                    if (selected) throw new Failure(409, 'already_confirmed')
                     selected =
                         action.optionId ?? (await addOption(sql, id, user, action.mealPlace!))
                     const option = await sql.query(
@@ -582,7 +581,7 @@ export function buildApp(
                         [id, selected],
                     )
                     if (!option.rows.length) throw new Failure(400, 'invalid_option')
-                    if (mealAt && new Date(mealAt).getTime() <= Date.now())
+                    if (!plan.selectedOptionId && mealAt && new Date(mealAt).getTime() <= Date.now())
                         throw new Failure(409, 'option_expired')
                     status = mealAt ? 'confirmed' : 'draft'
                     break
@@ -622,7 +621,8 @@ export function buildApp(
                     "UPDATE notifications SET cancelled_at=now() WHERE plan_id=$1 AND kind='reminder' AND sent_at IS NULL AND cancelled_at IS NULL",
                     [id],
                 )
-            if (action.kind === 'confirm' || timeChanged) await schedule(sql, id, next)
+            if ((action.kind === 'confirm' && !plan.selectedOptionId) || timeChanged)
+                await schedule(sql, id, next)
             if (action.kind === 'respond' && action.response === 'accepted')
                 await schedule(sql, id, next, user)
             if (status === 'completed' || status === 'cancelled')

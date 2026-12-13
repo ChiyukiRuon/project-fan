@@ -30,6 +30,26 @@ export function instantAt(clock: string, offset: string) {
     return clock ? new Date(clock + offset).toISOString() : undefined
 }
 
+export function formatPlanTime(value: string | null) {
+    if (!value) return '时间待定'
+    return new Intl.DateTimeFormat('zh-CN', {
+        month: 'long',
+        day: 'numeric',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+    })
+        .format(new Date(value))
+        .replace('日', '日 ')
+}
+
+export function formatWeatherDate(instant: string) {
+    return new Date(instant).toLocaleDateString('sv-SE', {
+        timeZone: 'Asia/Shanghai',
+    })
+}
+
 export const offsets = [
     ...Array.from({ length: 27 }, (_, i) => (i - 12) * 60),
     -570,

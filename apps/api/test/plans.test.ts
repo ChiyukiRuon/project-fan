@@ -643,6 +643,23 @@ test('plan lifecycle', async (t) => {
             assert.equal(clear.status, 'confirmed')
             assert.equal(clear.meetingPlace, null)
             assert.equal(clear.meetingAt, null)
+            const replacement = { placeName: '新餐厅', coordinates: placeResult.coordinates }
+            const moved = await request('owner', actions, 200, {
+                version: clear.version,
+                kind: 'confirm',
+                mealPlace: replacement,
+            })
+            assert.equal(moved.status, 'confirmed')
+            assert.deepEqual(moved.mealPlace, replacement)
+            assert.equal(moved.mealAt, clear.mealAt)
+            assert.equal((await anonymousPreview(token)).mealPlace.placeName, replacement.placeName)
+            const restored = await request('owner', actions, 200, {
+                version: moved.version,
+                kind: 'confirm',
+                optionId: confirmed.selectedOptionId,
+            })
+            assert.equal(restored.status, 'confirmed')
+            assert.deepEqual(restored.mealPlace, mealPlace)
             assert.deepEqual(await due(), ['2099-01-01T10:00:00.000Z'])
         },
     )
