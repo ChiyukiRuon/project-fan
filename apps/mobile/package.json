@@ -2,6 +2,10 @@
     "name": "@fan/mobile",
     "private": true,
     "dependencies": {
+        "@fan/client": "workspace:*",
+        "@fan/core": "workspace:*",
+        "@fan/design-tokens": "workspace:*",
+        "@fan/hooks": "workspace:*",
         "@fan/contracts": "workspace:*"
     }
 }

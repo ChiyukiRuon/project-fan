@@ -1,7 +1,31 @@
 {
     "name": "@fan/web",
     "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build"
+    },
     "dependencies": {
-        "@fan/contracts": "workspace:*"
+        "@fan/client": "workspace:*",
+        "@fan/contracts": "workspace:*",
+        "@fan/core": "workspace:*",
+        "@fan/design-tokens": "workspace:*",
+        "@fan/hooks": "workspace:*",
+        "@heroui/react": "3",
+        "@heroui/styles": "3",
+        "@internationalized/date": "3.12.4",
+        "lucide-react": "^1.91.0",
+        "react": "19",
+        "react-aria-components": "1.23.0",
+        "react-dom": "19"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "4",
+        "@types/react": "19",
+        "@types/react-dom": "19",
+        "@vitejs/plugin-react": "5",
+        "tailwindcss": "4",
+        "vite": "7"
     }
 }
