@@ -1,5 +1,6 @@
 # 本地配置与密钥
 **/.codex/status-report.yml
+**/.dsh/status-report.yml
 .env
 .env.*
 !.env.example
