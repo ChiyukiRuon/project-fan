@@ -70,6 +70,7 @@
 }
 
 .footer {
+    width: 100%;
     justify-content: space-between;
 }
 
@@ -407,6 +408,6 @@
     }
 
     .mapTrigger {
-        width: 100%;
+        width: var(--place-trigger-width, 100%);
     }
 }

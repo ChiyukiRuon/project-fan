@@ -78,13 +78,6 @@
 .form {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-}
-
-.quickActions {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+    min-height: 0;
+    flex: 1;
 }

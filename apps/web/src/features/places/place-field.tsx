@@ -5,12 +5,12 @@ import type { PlaceClient } from '@fan/client'
 import type { Coordinates, Place } from '@fan/contracts'
 import { distanceMeters, formatDistance, getErrorText } from '@fan/core'
 import { usePlacePicker } from '@fan/hooks'
-import { ModalSheet, TextField } from '../../ui'
+import { ModalBody, ModalFooter, ModalSheet, TextField } from '../../ui'
 import { CityPicker } from './city-picker'
 import { PlaceMap } from './place-map'
 import styles from './place-field.module.css'
 
-function browserPosition(signal: AbortSignal) {
+export function browserPosition(signal: AbortSignal) {
     return new Promise<Coordinates>((resolve, reject) => {
         if (!navigator.geolocation) return reject(new Error('Location unavailable'))
         // Browser permission prompts can outlast the Geolocation API's own timeout.
@@ -150,160 +150,163 @@ export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
             </Button>
 
             <ModalSheet title="地图选点" open={open} size="xl" onClose={closePicker}>
-                <form
-                    className={styles.modalForm}
-                    onSubmit={(event) => {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        if (keyword.trim() && !noRegion) setMobileView('list')
-                        submitSearch()
-                    }}
-                >
-                    <div className={styles.pair}>
-                        <TextField
-                            className={styles.searchField}
-                            label="搜索地点"
-                            enterKeyHint="search"
-                            placeholder="输入城市、商圈或店名"
-                            maxLength={80}
-                            value={keyword}
-                            onChange={(event) => updateKeyword(event.target.value)}
-                        />
-                        <Button
-                            type="submit"
-                            className={styles.searchBtn}
-                            isDisabled={noRegion || !keyword.trim() || status === 'loading'}
-                        >
-                            <Search size={16} />
-                            搜索
-                        </Button>
-                    </div>
-
-                    <div className={styles.scope}>
-                        <span role="status">{searchLabel}</span>
-                        <CityPicker
-                            api={api}
-                            current={city ?? undefined}
-                            detected={detectedCity ?? undefined}
-                            onSelect={chooseCity}
-                        />
-                    </div>
-
-                    <div className={styles.modeSwitch} role="group" aria-label="视图切换">
-                        <button
-                            type="button"
-                            className={styles.modeOption}
-                            aria-pressed={mobileView === 'list'}
-                            onClick={() => setMobileView('list')}
-                        >
-                            <List size={15} />
-                            <span>列表</span>
-                            {places.length > 0 && (
-                                <span className={styles.modeCount}>{places.length}</span>
-                            )}
-                        </button>
-                        <button
-                            type="button"
-                            className={styles.modeOption}
-                            aria-pressed={mobileView === 'map'}
-                            onClick={() => setMobileView('map')}
-                        >
-                            <MapIcon size={15} />
-                            <span>地图</span>
-                        </button>
-                    </div>
-
-                    <div className={styles.browse} data-mobile-view={mobileView}>
-                        <div className={styles.mapPane}>
-                            <PlaceMap
-                                cityCenter={cityCenter}
-                                location={location ?? undefined}
-                                onCenterChange={setMapCenter}
-                                onPick={pickPoint}
-                                onNearby={searchNearby}
-                                api={api}
-                                places={places}
-                                selectedIndex={index}
-                                enabled={open}
-                                onSelect={setIndex}
+                <ModalBody>
+                    <form
+                        className={styles.modalForm}
+                        onSubmit={(event) => {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            if (keyword.trim() && !noRegion) setMobileView('list')
+                            submitSearch()
+                        }}
+                    >
+                        <div className={styles.pair}>
+                            <TextField
+                                className={styles.searchField}
+                                label="搜索地点"
+                                enterKeyHint="search"
+                                placeholder="输入城市、商圈或店名"
+                                maxLength={80}
+                                value={keyword}
+                                onChange={(event) => updateKeyword(event.target.value)}
                             />
-                            {mapNotice && (
-                                <p
-                                    className={styles.mapNotice}
-                                    role={status === 'idle' ? undefined : 'status'}
-                                >
-                                    {mapNotice}
-                                </p>
-                            )}
+                            <Button
+                                type="submit"
+                                className={styles.searchBtn}
+                                isDisabled={noRegion || !keyword.trim() || status === 'loading'}
+                            >
+                                <Search size={16} />
+                                搜索
+                            </Button>
                         </div>
 
-                        <div className={styles.listPane}>
-                            {!places.length && (
-                                <div className={styles.status} role="status">
-                                    {status === 'loading' && <p>搜索中…</p>}
-                                    {status === 'empty' && <p>找不到相关地点</p>}
-                                    {status === 'error' && <p>{getErrorText(error)}</p>}
-                                    {status === 'idle' && !selected && !noRegion && (
-                                        <>
-                                            <MapPin size={24} />
-                                            <p>搜索后，在地图或列表中选择</p>
-                                            <button
-                                                type="button"
-                                                className={styles.openMapBtn}
-                                                onClick={() => setMobileView('map')}
-                                            >
-                                                <MapIcon size={15} />
-                                                在地图上直接选点
-                                            </button>
-                                        </>
-                                    )}
-                                </div>
-                            )}
+                        <div className={styles.scope}>
+                            <span role="status">{searchLabel}</span>
+                            <CityPicker
+                                api={api}
+                                current={city ?? undefined}
+                                detected={detectedCity ?? undefined}
+                                onSelect={chooseCity}
+                            />
+                        </div>
 
-                            {places.length > 0 && (
-                                <div ref={resultsRef} className={styles.results}>
-                                    {places.map((place, placeIndex) => (
-                                        <button
-                                            id={resultId + placeIndex}
-                                            className={styles.result}
-                                            key={placeIndex}
-                                            type="button"
-                                            aria-pressed={index === placeIndex}
-                                            onClick={() => setIndex(placeIndex)}
-                                        >
-                                            <span className={styles.resultHeading}>
-                                                <span className={styles.resultTitle}>
-                                                    <span className={styles.number}>
-                                                        {placeIndex + 1}
+                        <div className={styles.modeSwitch} role="group" aria-label="视图切换">
+                            <button
+                                type="button"
+                                className={styles.modeOption}
+                                aria-pressed={mobileView === 'list'}
+                                onClick={() => setMobileView('list')}
+                            >
+                                <List size={15} />
+                                <span>列表</span>
+                                {places.length > 0 && (
+                                    <span className={styles.modeCount}>{places.length}</span>
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                className={styles.modeOption}
+                                aria-pressed={mobileView === 'map'}
+                                onClick={() => setMobileView('map')}
+                            >
+                                <MapIcon size={15} />
+                                <span>地图</span>
+                            </button>
+                        </div>
+
+                        <div className={styles.browse} data-mobile-view={mobileView}>
+                            <div className={styles.mapPane}>
+                                <PlaceMap
+                                    cityCenter={cityCenter}
+                                    location={location ?? undefined}
+                                    onCenterChange={setMapCenter}
+                                    onPick={pickPoint}
+                                    onNearby={searchNearby}
+                                    api={api}
+                                    places={places}
+                                    selectedIndex={index}
+                                    enabled={open}
+                                    onSelect={setIndex}
+                                />
+                                {mapNotice && (
+                                    <p
+                                        className={styles.mapNotice}
+                                        role={status === 'idle' ? undefined : 'status'}
+                                    >
+                                        {mapNotice}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className={styles.listPane}>
+                                {!places.length && (
+                                    <div className={styles.status} role="status">
+                                        {status === 'loading' && <p>搜索中…</p>}
+                                        {status === 'empty' && <p>找不到相关地点</p>}
+                                        {status === 'error' && <p>{getErrorText(error)}</p>}
+                                        {status === 'idle' && !selected && !noRegion && (
+                                            <>
+                                                <MapPin size={24} />
+                                                <p>搜索后，在地图或列表中选择</p>
+                                                <button
+                                                    type="button"
+                                                    className={styles.openMapBtn}
+                                                    onClick={() => setMobileView('map')}
+                                                >
+                                                    <MapIcon size={15} />
+                                                    在地图上直接选点
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+
+                                {places.length > 0 && (
+                                    <div ref={resultsRef} className={styles.results}>
+                                        {places.map((place, placeIndex) => (
+                                            <button
+                                                id={resultId + placeIndex}
+                                                className={styles.result}
+                                                key={placeIndex}
+                                                type="button"
+                                                aria-pressed={index === placeIndex}
+                                                onClick={() => setIndex(placeIndex)}
+                                            >
+                                                <span className={styles.resultHeading}>
+                                                    <span className={styles.resultTitle}>
+                                                        <span className={styles.number}>
+                                                            {placeIndex + 1}
+                                                        </span>
+                                                        {place.placeName}
                                                     </span>
-                                                    {place.placeName}
+                                                    {location && place.coordinates && (
+                                                        <span
+                                                            className={styles.distance}
+                                                            title="距我的直线距离"
+                                                        >
+                                                            {formatDistance(
+                                                                distanceMeters(
+                                                                    location,
+                                                                    place.coordinates,
+                                                                ),
+                                                            )}
+                                                        </span>
+                                                    )}
                                                 </span>
-                                                {location && place.coordinates && (
-                                                    <span
-                                                        className={styles.distance}
-                                                        title="距我的直线距离"
-                                                    >
-                                                        {formatDistance(
-                                                            distanceMeters(
-                                                                location,
-                                                                place.coordinates,
-                                                            ),
-                                                        )}
+                                                {place.address && (
+                                                    <span className={styles.resultAddress}>
+                                                        {place.address}
                                                     </span>
                                                 )}
-                                            </span>
-                                            {place.address && (
-                                                <span className={styles.resultAddress}>
-                                                    {place.address}
-                                                </span>
-                                            )}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                    </div>
-
+                    </form>
+                </ModalBody>
+                <ModalFooter>
                     <div className={styles.footer}>
                         <div className={styles.selection} aria-live="polite">
                             <MapPin size={17} />
@@ -332,7 +335,7 @@ export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
                             确认选点
                         </Button>
                     </div>
-                </form>
+                </ModalFooter>
             </ModalSheet>
         </div>
     )

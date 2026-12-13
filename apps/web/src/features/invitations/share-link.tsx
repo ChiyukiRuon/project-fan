@@ -33,6 +33,16 @@ export function ShareLink({ planId, api, run, allowReset }: ShareLinkProps) {
                         {link.url}
                     </a>
                     <div className={styles.actions}>
+                        {allowReset && (
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                onPress={() => setConfirmReset(true)}
+                            >
+                                <RotateCcw size={15} />
+                                重置邀请链接
+                            </Button>
+                        )}
                         {canCopy && (
                             <Button
                                 size="sm"
@@ -43,16 +53,6 @@ export function ShareLink({ planId, api, run, allowReset }: ShareLinkProps) {
                             >
                                 {copied ? <Check size={15} /> : <Copy size={15} />}
                                 {copied ? '已复制' : '复制链接'}
-                            </Button>
-                        )}
-                        {allowReset && (
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                onPress={() => setConfirmReset(true)}
-                            >
-                                <RotateCcw size={15} />
-                                重置邀请链接
                             </Button>
                         )}
                     </div>

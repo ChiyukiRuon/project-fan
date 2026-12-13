@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Check, ChevronDown, LocateFixed } from 'lucide-react'
 import type { PlaceClient } from '@fan/client'
 import type { CityOption, SearchCity } from '@fan/contracts'
-import { ModalSheet, TextField } from '../../ui'
+import { ModalBody, ModalSheet, TextField } from '../../ui'
 import styles from './city-picker.module.css'
 
 interface CityPickerProps {
@@ -63,54 +63,56 @@ export function CityPicker({ api, current, detected, onSelect }: CityPickerProps
                 <ChevronDown size={15} />
             </button>
             <ModalSheet open={open} title="选择城市" onClose={() => setOpen(false)}>
-                <TextField
-                    label="城市或省份"
-                    placeholder="输入城市或省份名称"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-                        event.preventDefault()
-                        if (matchesDetected && !matches?.length) choose(null)
-                        else if (!matchesDetected && matches?.length === 1) choose(matches[0]!)
-                    }}
-                />
-                <div className={styles.list} key={query}>
-                    {detected && (
-                        <button
-                            type="button"
-                            className={styles.detected}
-                            aria-pressed={sameCity(current, detected)}
-                            onClick={() => choose(null)}
-                        >
-                            <LocateFixed size={16} />
-                            {detected.name}
-                            <span>当前定位</span>
-                            {sameCity(current, detected) && <Check size={16} />}
-                        </button>
-                    )}
-                    {loading && <p role="status">正在加载…</p>}
-                    {failed && (
-                        <button type="button" onClick={load}>
-                            获取城市失败，点击重试
-                        </button>
-                    )}
-                    {!matchesDetected && matches?.length === 0 && (
-                        <p role="status">未找到相关城市</p>
-                    )}
-                    {matches?.map((city) => (
-                        <button
-                            key={city.region}
-                            type="button"
-                            aria-pressed={sameCity(current, city)}
-                            onClick={() => choose(city)}
-                        >
-                            {city.name}
-                            {city.name !== city.province && <span>{city.province}</span>}
-                            {sameCity(current, city) && <Check size={16} />}
-                        </button>
-                    ))}
-                </div>
+                <ModalBody>
+                    <TextField
+                        label="城市或省份"
+                        placeholder="输入城市或省份名称"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        onKeyDown={(event) => {
+                            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                            event.preventDefault()
+                            if (matchesDetected && !matches?.length) choose(null)
+                            else if (!matchesDetected && matches?.length === 1) choose(matches[0]!)
+                        }}
+                    />
+                    <div className={styles.list} key={query}>
+                        {detected && (
+                            <button
+                                type="button"
+                                className={styles.detected}
+                                aria-pressed={sameCity(current, detected)}
+                                onClick={() => choose(null)}
+                            >
+                                <LocateFixed size={16} />
+                                {detected.name}
+                                <span>当前定位</span>
+                                {sameCity(current, detected) && <Check size={16} />}
+                            </button>
+                        )}
+                        {loading && <p role="status">正在加载…</p>}
+                        {failed && (
+                            <button type="button" onClick={load}>
+                                获取城市失败，点击重试
+                            </button>
+                        )}
+                        {!matchesDetected && matches?.length === 0 && (
+                            <p role="status">未找到相关城市</p>
+                        )}
+                        {matches?.map((city) => (
+                            <button
+                                key={city.region}
+                                type="button"
+                                aria-pressed={sameCity(current, city)}
+                                onClick={() => choose(city)}
+                            >
+                                {city.name}
+                                {city.name !== city.province && <span>{city.province}</span>}
+                                {sameCity(current, city) && <Check size={16} />}
+                            </button>
+                        ))}
+                    </div>
+                </ModalBody>
             </ModalSheet>
         </>
     )

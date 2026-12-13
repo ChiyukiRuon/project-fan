@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@heroui/react'
-import { TextField } from '../../ui'
+import { ModalBody, ModalFooter, TextField } from '../../ui'
 import styles from './add-friend-form.module.css'
 
 export interface AddFriendFormProps {
@@ -20,18 +20,22 @@ export function AddFriendForm({ onSubmit }: AddFriendFormProps) {
                 if (ok !== false) setFriendId('')
             }}
         >
-            <TextField
-                label="好友 ID"
-                placeholder="输入对方的好友 UUID"
-                autoCapitalize="none"
-                autoCorrect="off"
-                required
-                value={friendId}
-                onChange={(event) => setFriendId(event.target.value)}
-            />
-            <Button type="submit" fullWidth isDisabled={!friendId.trim()}>
-                添加好友
-            </Button>
+            <ModalBody>
+                <TextField
+                    label="好友 ID"
+                    placeholder="输入对方的好友 UUID"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    required
+                    value={friendId}
+                    onChange={(event) => setFriendId(event.target.value)}
+                />
+            </ModalBody>
+            <ModalFooter>
+                <Button type="submit" isDisabled={!friendId.trim()}>
+                    添加好友
+                </Button>
+            </ModalFooter>
         </form>
     )
 }

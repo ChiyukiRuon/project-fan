@@ -4,6 +4,10 @@
     gap: 12px;
 }
 
+.root > button {
+    align-self: flex-end;
+}
+
 .card {
     display: flex;
     flex-direction: column;
@@ -35,7 +39,8 @@
 .actions {
     display: flex;
     align-items: center;
-    justify-content: center;
+    align-self: stretch;
+    justify-content: flex-end;
     flex-wrap: wrap;
     gap: 8px;
 }

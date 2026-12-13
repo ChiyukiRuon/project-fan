@@ -1,6 +1,7 @@
 import { Button } from '@heroui/react'
 import { Users } from 'lucide-react'
 import type { InvitationPreviewViewProps } from '@fan/core'
+import { ModalBody, ModalFooter } from '../../ui'
 import { PlanScheduleSummary } from '../plans/components/plan-schedule-summary'
 import { StatusBadge } from '../plans/components/status-badge'
 import styles from './invitation-preview.module.css'
@@ -12,22 +13,27 @@ export function InvitationPreview({
     onRequireAuth,
 }: InvitationPreviewViewProps) {
     return (
-        <div className={styles.root}>
-            <div className={styles.head}>
-                <h3 className={styles.title}>{preview.title}</h3>
-                <StatusBadge status={preview.status} />
-            </div>
+        <>
+            <ModalBody>
+                <div className={styles.root}>
+                    <div className={styles.head}>
+                        <h3 className={styles.title}>{preview.title}</h3>
+                        <StatusBadge status={preview.status} />
+                    </div>
 
-            <div className={styles.participants}>
-                <Users size={15} aria-hidden="true" />
-                <span>{preview.participantCount} 人已加入</span>
-            </div>
+                    <div className={styles.participants}>
+                        <Users size={15} aria-hidden="true" />
+                        <span>{preview.participantCount} 人已加入</span>
+                    </div>
 
-            <PlanScheduleSummary plan={preview} />
-
-            <Button fullWidth onPress={isAuthenticated ? onJoin : onRequireAuth}>
-                {isAuthenticated ? '加入饭局' : '登录后加入'}
-            </Button>
-        </div>
+                    <PlanScheduleSummary plan={preview} />
+                </div>
+            </ModalBody>
+            <ModalFooter>
+                <Button onPress={isAuthenticated ? onJoin : onRequireAuth}>
+                    {isAuthenticated ? '加入饭局' : '登录后加入'}
+                </Button>
+            </ModalFooter>
+        </>
     )
 }

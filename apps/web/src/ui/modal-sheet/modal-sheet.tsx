@@ -26,9 +26,17 @@ export function ModalSheet({ open, title, onClose, size = 'md', children }: Moda
                         <Modal.Heading className={styles.title}>{title}</Modal.Heading>
                         <Modal.CloseTrigger aria-label="关闭" className={styles.close} />
                     </div>
-                    <div className={styles.body}>{children}</div>
+                    {children}
                 </Modal.Dialog>
             </Modal.Container>
         </Modal.Backdrop>
     )
+}
+
+export function ModalBody({ children }: { children: ReactNode }) {
+    return <div className={styles.body}>{children}</div>
+}
+
+export function ModalFooter({ children }: { children: ReactNode }) {
+    return <div className={styles.footer}>{children}</div>
 }

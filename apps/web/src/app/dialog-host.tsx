@@ -50,6 +50,16 @@ export function DialogHost() {
             size={sheetSize}
             onClose={closeDialog}
         >
+            {(busy || error) && (
+                <div className={styles.feedback}>
+                    {busy && (
+                        <div className={styles.busyRow}>
+                            <Spinner size="sm" aria-label="处理中" />
+                        </div>
+                    )}
+                    {error && <ErrorBanner message={error} />}
+                </div>
+            )}
             <fieldset className={styles.fieldset} disabled={busy}>
                 {dialog === 'account' && (
                     <AccountPanel
@@ -92,14 +102,6 @@ export function DialogHost() {
                     />
                 )}
             </fieldset>
-
-            {busy && (
-                <div className={styles.busyRow}>
-                    <Spinner size="sm" aria-label="处理中" />
-                </div>
-            )}
-
-            {error && <ErrorBanner message={error} />}
         </ModalSheet>
     )
 }

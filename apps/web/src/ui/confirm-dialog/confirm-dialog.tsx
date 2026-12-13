@@ -1,6 +1,6 @@
 import { Button } from '@heroui/react'
 import type { ConfirmRequest } from '@fan/core'
-import { ModalSheet } from '../modal-sheet/modal-sheet'
+import { ModalBody, ModalFooter, ModalSheet } from '../modal-sheet/modal-sheet'
 import styles from './confirm-dialog.module.css'
 
 export interface ConfirmDialogProps {
@@ -11,22 +11,26 @@ export interface ConfirmDialogProps {
 
 export function ConfirmDialog({ request, onCancel, onConfirm }: ConfirmDialogProps) {
     if (!request) return null
+    const danger = request.tone === 'danger'
+    const confirm = (
+        <Button variant={danger ? 'danger' : 'primary'} onPress={onConfirm}>
+            {request.confirmLabel}
+        </Button>
+    )
     return (
         <ModalSheet open title={request.title} size="sm" onClose={onCancel}>
-            <div className={styles.content}>
+            <ModalBody>
                 <p className={styles.description}>{request.description}</p>
+            </ModalBody>
+            <ModalFooter>
                 <div className={styles.actions}>
-                    <Button variant="ghost" onPress={onCancel}>
+                    {danger && confirm}
+                    <Button className={styles.cancel} variant="ghost" onPress={onCancel}>
                         取消
                     </Button>
-                    <Button
-                        variant={request.tone === 'danger' ? 'danger' : 'primary'}
-                        onPress={onConfirm}
-                    >
-                        {request.confirmLabel}
-                    </Button>
+                    {!danger && confirm}
                 </div>
-            </div>
+            </ModalFooter>
         </ModalSheet>
     )
 }
