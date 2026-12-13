@@ -1,4 +1,4 @@
-import type { Coordinates, WeatherForecast, Place, RouteEstimate } from '@fan/contracts'
+import type { Coordinates, WeatherForecast, Place } from '@fan/contracts'
 
 export function distanceMeters(from: Coordinates, to: Coordinates) {
     const rad = Math.PI / 180
@@ -103,10 +103,4 @@ export function weatherAdvice(forecast: WeatherForecast, mealAt: string) {
     else if (feels >= 30) tips.push('注意补水，选凉快的座位')
     if (tips.length) return tips.join('，')
     return night ? '气温舒适，饭后可以散步' : '天气适宜，可以步行赴约'
-}
-
-export function formatWalkingRoute(route?: RouteEstimate): string {
-    if (!route) return '暂无路线'
-    const minutes = Math.ceil(route.durationSeconds / 60)
-    return `步行 ${route.distanceMeters} 米，约 ${minutes} 分钟`
 }

@@ -50,6 +50,22 @@ export function formatWeatherDate(instant: string) {
     })
 }
 
+export function formatTravelDuration(seconds: number) {
+    return seconds < 60 ? '不到 1 分钟' : '约 ' + Math.ceil(seconds / 60) + ' 分钟'
+}
+
+export function formatDepartureTime(mealAt: string, durationSeconds: number) {
+    const meal = new Date(mealAt)
+    const departure = new Date(meal.getTime() - durationSeconds * 1000)
+    const clock = departure.toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+    })
+    if (departure.toDateString() === meal.toDateString()) return clock
+    return departure.getMonth() + 1 + '月' + departure.getDate() + '日 ' + clock
+}
+
 export const offsets = [
     ...Array.from({ length: 27 }, (_, i) => (i - 12) * 60),
     -570,

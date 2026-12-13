@@ -72,6 +72,16 @@ CREATE TABLE plan_members (
 );
 CREATE INDEX member_plans ON plan_members(user_id,response,plan_id);
 
+CREATE TABLE plan_travel_times (
+    plan_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    mode text NOT NULL CHECK (mode IN ('walking','bicycling','transit','driving')),
+    duration_seconds integer NOT NULL CHECK (duration_seconds >= 0),
+    updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (plan_id,user_id),
+    FOREIGN KEY (plan_id,user_id) REFERENCES plan_members(plan_id,user_id) ON DELETE CASCADE
+);
+
 CREATE TABLE plan_options (
     plan_id uuid NOT NULL REFERENCES plans,
     id uuid NOT NULL DEFAULT gen_random_uuid(),

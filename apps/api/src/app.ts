@@ -10,7 +10,7 @@ import QRCode from 'qrcode'
 import type { InviteLink, InvitePreview } from '@fan/contracts'
 import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { transitions } from '@fan/contracts'
+import { routeModes, transitions } from '@fan/contracts'
 import type { Place, CreatePlan, MyPlans, PlanSummary, PlanStatus } from '@fan/contracts'
 import { digest } from './db.ts'
 import type { Database, Sql } from './db.ts'
@@ -88,13 +88,18 @@ const actionSchema = z.discriminatedUnion('kind', [
             version,
             timeZone: timeZone.optional(),
             mealAt: dateTime.optional(),
+            mealPlace: place.optional(),
+            optionId: z.uuid().optional(),
             meetingAt: dateTime.nullable().optional(),
             meetingPlace: place.nullable().optional(),
         })
+        .refine((value) => !value.mealPlace || !value.optionId)
         .refine(
             (value) =>
                 value.timeZone !== undefined ||
                 value.mealAt !== undefined ||
+                value.mealPlace !== undefined ||
+                value.optionId !== undefined ||
                 value.meetingAt !== undefined ||
                 value.meetingPlace !== undefined,
         ),
@@ -144,6 +149,27 @@ async function planFor(sql: Sql, user: string, req: FastifyRequest, lock = false
     )
     if (!rows.length) throw new Failure(404, 'plan_not_found')
     return rows[0] as unknown as PlanSummary & { ownerId: string; response: string }
+}
+
+async function travelPlan(sql: Sql, user: string, req: FastifyRequest) {
+    const { optionId } = z.object({ optionId: z.uuid() }).parse(req.params)
+    const plan = await planFor(sql, user, req)
+    if (plan.response !== 'accepted') throw new Failure(403, 'accept_first')
+    if (plan.outcome) throw new Failure(409, 'plan_ended')
+    if (!plan.mealPlace || plan.selectedOptionId !== optionId)
+        throw new Failure(409, 'destination_changed')
+    return { id: plan.id, destination: plan.mealPlace.coordinates }
+}
+
+async function travelTimes(sql: Sql, id: string) {
+    const { rows } = await sql.query(
+        `SELECT t.user_id AS "userId", u.display_name AS "displayName", t.mode,
+                t.duration_seconds AS "durationSeconds", t.updated_at AS "updatedAt"
+         FROM plan_travel_times t JOIN users u ON u.id=t.user_id
+         WHERE t.plan_id=$1 ORDER BY t.updated_at DESC, t.user_id`,
+        [id],
+    )
+    return rows
 }
 
 async function addOption(sql: Sql, id: string, user: string, option: Place) {
@@ -514,6 +540,58 @@ export function buildApp(
             return { ...plan, options, members, history }
         }),
     )
+    const travelPath = '/v1/plans/:id/travel-times/:optionId'
+    app.get(travelPath, async (req, reply) => {
+        reply.header('Cache-Control', 'no-store')
+        return authenticated(req, async (sql, user) => {
+            const { id } = await travelPlan(sql, user, req)
+            return travelTimes(sql, id)
+        })
+    })
+    app.post(travelPath, async (req) => {
+        const input = z
+            .strictObject({
+                mode: z.enum(routeModes),
+                origin: coordinates,
+                destination: coordinates.optional(),
+            })
+            .parse(req.body)
+        const plan = await authenticated(req, (sql, user) => travelPlan(sql, user, req))
+        const destination = plan.destination ?? input.destination
+        if (!destination) throw new Failure(400, 'destination_required')
+
+        // Do not hold a database lock during routing or write the origin to plan history.
+        const routes = await environment.routes({
+            origin: input.origin,
+            destination,
+            mode: input.mode,
+        })
+        const route = routes?.find(
+            (item) => Number.isFinite(item.durationSeconds) && item.durationSeconds >= 0,
+        )
+        if (!route) throw new Failure(404, 'route_unavailable')
+        return authenticated(req, async (sql, user) => {
+            const { id } = await travelPlan(sql, user, req)
+            await sql.query(
+                `INSERT INTO plan_travel_times(plan_id,user_id,mode,duration_seconds)
+                 VALUES ($1,$2,$3,$4)
+                 ON CONFLICT (plan_id,user_id) DO UPDATE SET mode=excluded.mode,
+                    duration_seconds=excluded.duration_seconds,updated_at=clock_timestamp()`,
+                [id, user, input.mode, Math.ceil(route.durationSeconds)],
+            )
+            return travelTimes(sql, id)
+        })
+    })
+    app.delete(travelPath, async (req) =>
+        authenticated(req, async (sql, user) => {
+            const { id } = await travelPlan(sql, user, req)
+            await sql.query('DELETE FROM plan_travel_times WHERE plan_id=$1 AND user_id=$2', [
+                id,
+                user,
+            ])
+            return travelTimes(sql, id)
+        }),
+    )
     app.post('/v1/plans/:id/actions', async (req) =>
         authenticated(req, async (sql, user) => {
             const action = actionSchema.parse(req.body)
@@ -545,16 +623,36 @@ export function buildApp(
             switch (action.kind) {
                 case 'invite':
                     break
+                case 'confirm':
                 case 'setSchedule':
-                    if (action.mealAt !== undefined) {
-                        if (Date.parse(action.mealAt) <= Date.now())
-                            throw new Failure(409, 'time_expired')
-                        mealAt = action.mealAt
+                    if (action.kind === 'setSchedule') {
+                        if (action.mealAt !== undefined) {
+                            if (Date.parse(action.mealAt) <= Date.now())
+                                throw new Failure(409, 'time_expired')
+                            mealAt = action.mealAt
+                        }
+                        if (action.meetingAt !== undefined) meetingAt = action.meetingAt
+                        if (action.meetingPlace !== undefined) meetingPlace = action.meetingPlace
+                        validateSchedule(meetingAt, mealAt)
                     }
-                    if (action.meetingAt !== undefined) meetingAt = action.meetingAt
-                    if (action.meetingPlace !== undefined) meetingPlace = action.meetingPlace
-                    validateSchedule(meetingAt, mealAt)
-                    if (selected && mealAt) status = 'confirmed'
+                    if (action.optionId) {
+                        const option = await sql.query(
+                            'SELECT id FROM plan_options WHERE plan_id=$1 AND id=$2',
+                            [id, action.optionId],
+                        )
+                        if (!option.rows.length) throw new Failure(400, 'invalid_option')
+                        selected = action.optionId
+                    } else if (action.mealPlace) {
+                        selected = await addOption(sql, id, user, action.mealPlace)
+                    }
+                    if (
+                        selected &&
+                        !plan.selectedOptionId &&
+                        mealAt &&
+                        Date.parse(mealAt) <= Date.now()
+                    )
+                        throw new Failure(409, 'option_expired')
+                    if (selected) status = mealAt ? 'confirmed' : 'draft'
                     break
                 case 'propose':
                     for (const candidate of action.places) await addOption(sql, id, user, candidate)
@@ -587,19 +685,6 @@ export function buildApp(
                         [id, action.optionId, user],
                     )
                     break
-                case 'confirm': {
-                    selected =
-                        action.optionId ?? (await addOption(sql, id, user, action.mealPlace!))
-                    const option = await sql.query(
-                        'SELECT id FROM plan_options WHERE plan_id=$1 AND id=$2',
-                        [id, selected],
-                    )
-                    if (!option.rows.length) throw new Failure(400, 'invalid_option')
-                    if (!plan.selectedOptionId && mealAt && new Date(mealAt).getTime() <= Date.now())
-                        throw new Failure(409, 'option_expired')
-                    status = mealAt ? 'confirmed' : 'draft'
-                    break
-                }
                 case 'transition':
                     if (!(transitions[status] as readonly PlanStatus[]).includes(action.status))
                         throw new Failure(409, 'invalid_transition')
@@ -620,6 +705,12 @@ export function buildApp(
                         : plan.timeZone,
                 ],
             )
+            if (
+                selected !== plan.selectedOptionId ||
+                status === 'completed' ||
+                status === 'cancelled'
+            )
+                await sql.query('DELETE FROM plan_travel_times WHERE plan_id=$1', [id])
             const next = plan.version + 1
             await sql.query(
                 'INSERT INTO plan_events(plan_id,version,actor_id,kind,payload) VALUES ($1,$2,$3,$4,$5)',
@@ -635,7 +726,7 @@ export function buildApp(
                     "UPDATE notifications SET cancelled_at=now() WHERE plan_id=$1 AND kind='reminder' AND sent_at IS NULL AND cancelled_at IS NULL",
                     [id],
                 )
-            if ((action.kind === 'confirm' && !plan.selectedOptionId) || timeChanged)
+            if ((selected && !plan.selectedOptionId) || timeChanged)
                 await schedule(sql, id, next)
             if (action.kind === 'respond' && action.response === 'accepted')
                 await schedule(sql, id, next, user)

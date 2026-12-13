@@ -21,11 +21,7 @@ export function demoClient(app: Awaited<ReturnType<typeof buildApp>>, token: str
 export async function startDemo(env: NodeJS.ProcessEnv = {}) {
     const db = new PGlite()
     await initializeDatabase(db)
-    const app = buildApp(
-        db,
-        'http://127.0.0.1:5173',
-        configureEnvironment({ ...env, ROUTE_PROVIDERS: '' }),
-    )
+    const app = buildApp(db, 'http://127.0.0.1:5173', configureEnvironment(env))
     app.addHook('onClose', () => db.close())
     await app.ready()
     const accounts = []

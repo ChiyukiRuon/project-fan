@@ -1,6 +1,8 @@
 export {
     clockTime,
+    formatDepartureTime,
     formatPlanTime,
+    formatTravelDuration,
     formatWeatherDate,
     instantAt,
     offsets,
@@ -29,7 +31,6 @@ export {
     distanceMeters,
     orderByDistance,
     formatDistance,
-    formatWalkingRoute,
     formatWeatherSummary,
     weatherAdvice,
     MAP_OVERVIEW,

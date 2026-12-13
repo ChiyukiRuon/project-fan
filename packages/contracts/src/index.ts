@@ -53,10 +53,28 @@ export type PlaceSearch =
     | { center: Coordinates; keyword?: string }
     | { point: Coordinates }
 
+export const routeModes = ['walking', 'bicycling', 'transit', 'driving'] as const
+export type RouteMode = (typeof routeModes)[number]
+
 export interface RouteQuery {
     origin: Coordinates
     destination: Coordinates
-    mode: 'walking' | 'driving'
+    mode: RouteMode
+}
+
+export interface TravelRequest {
+    origin: Coordinates
+    mode: RouteMode
+    // Only for a manually named meal place without a saved map point.
+    destination?: Coordinates
+}
+
+export interface TravelTime {
+    userId: string
+    displayName: string
+    mode: RouteMode
+    durationSeconds: number
+    updatedAt: string
 }
 
 export interface RouteEstimate {
@@ -179,6 +197,8 @@ export type PlanAction =
           kind: 'setSchedule'
           timeZone?: string
           mealAt?: string
+          mealPlace?: Place
+          optionId?: string
           meetingAt?: string | null
           meetingPlace?: Place | null
       }

@@ -253,6 +253,36 @@ test('capabilities have independent fallback chains and timeouts', async () => {
     assert.throws(() => configureEnvironment({ ...credentials, ROUTE_PROVIDERS: 'qweather' }))
 })
 
+test('cycling and public transit include total duration and transit city codes', async () => {
+    const calls: URL[] = []
+    const service = configureEnvironment(credentials, async (input) => {
+        const url = new URL(String(input))
+        calls.push(url)
+        if (url.pathname === '/v3/geocode/regeo') {
+            const citycode = url.searchParams.get('location')?.startsWith('116.') ? '010' : '022'
+            return Response.json({ status: '1', regeocode: { addressComponent: { citycode } } })
+        }
+        const route =
+            url.pathname === '/v5/direction/bicycling'
+                ? { paths: [{ distance: '9000', duration: '1200' }] }
+                : { transits: [{ distance: '9000', cost: { duration: '1200' } }] }
+        return Response.json({ status: '1', route })
+    })
+    for (const mode of ['bicycling', 'transit'] as const) {
+        const result = await service.routes({
+            mode,
+            origin: coordinates,
+            destination: { longitude: 117, latitude: 39 },
+        })
+        assert.deepEqual(result, [{ distanceMeters: 9000, durationSeconds: 1200 }])
+        assert.equal(calls.at(-1)?.searchParams.get('show_fields'), 'cost')
+    }
+    const transit = calls.at(-1)!
+    assert.equal(transit.pathname, '/v5/direction/transit/integrated')
+    assert.equal(transit.searchParams.get('city1'), '010')
+    assert.equal(transit.searchParams.get('city2'), '022')
+})
+
 test('map adapter normalizes places, route units and administrative weather lookups', async () => {
     const calls: URL[] = []
     const service = configureEnvironment(credentials, async (input) => {

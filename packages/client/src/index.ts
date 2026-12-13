@@ -15,6 +15,8 @@ import type {
     MapQuery,
     RouteQuery,
     RouteEstimate,
+    TravelRequest,
+    TravelTime,
     WeatherQuery,
     WeatherForecast,
 } from '@fan/contracts'
@@ -42,10 +44,17 @@ export function createClient(base: string, token: string, transport: Transport =
         if (!response.ok || data === null) throw new Error(data?.error ?? 'network')
         return data
     }
+    const travelPath = (id: string, optionId: string) => 'plans/' + id + '/travel-times/' + optionId
     return {
         me: () => request<Profile>('me'),
         plans: () => request<MyPlans>('me/plans?participants=1'),
         detail: (id: string) => request<PlanDetail>('plans/' + id),
+        travelTimes: (id: string, optionId: string) =>
+            request<TravelTime[]>(travelPath(id, optionId)),
+        shareTravelTime: (id: string, optionId: string, input: TravelRequest) =>
+            request<TravelTime[]>(travelPath(id, optionId), input),
+        removeTravelTime: (id: string, optionId: string) =>
+            request<TravelTime[]>(travelPath(id, optionId), undefined, 'DELETE'),
         create: (input: CreatePlan) => request<PlanSummary>('plans', input),
         act: ({ id, version }: PlanSummary, action: PlanAction) =>
             request<PlanSummary>('plans/' + id + '/actions', { ...action, version }),

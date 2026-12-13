@@ -4,6 +4,8 @@ import { PGlite } from '@electric-sql/pglite'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildApp } from '../src/app.ts'
+import { demoClient } from '../src/demo.ts'
+import type { RouteQuery } from '@fan/contracts'
 import { createEnvironment } from '../src/environment/service.ts'
 import { connect, digest, initializeDatabase } from '../src/db.ts'
 import type { Database } from '../src/db.ts'
@@ -111,6 +113,104 @@ test('plan lifecycle', async (t) => {
     await api('invalid', '/v1/me/plans', 401, undefined, 'GET')
     await request('owner', '', 404)
     await request('owner', '', 400, { title: '  ' })
+    await t.test(
+        'travel times are per member, private to participants and tied to the selected place',
+        async (t) => {
+            const calls: RouteQuery[] = []
+            let beforeReturn = async () => {}
+            const travelApp = buildApp(
+                db,
+                undefined,
+                createEnvironment({
+                    routes: [
+                        async (input) => {
+                            calls.push(input)
+                            await beforeReturn()
+                            if (input.mode === 'walking') return []
+                            return [
+                                {
+                                    distanceMeters: 7000,
+                                    durationSeconds: input.mode === 'driving' ? 640 : 1260,
+                                },
+                            ]
+                        },
+                    ],
+                }),
+            )
+            t.after(() => travelApp.close())
+            await account('traveler')
+            const memberId = await account('passenger')
+            const host = demoClient(travelApp, 'traveler')
+            const member = demoClient(travelApp, 'passenger')
+            const outsider = demoClient(travelApp, 'guest')
+            await host.add(memberId)
+            const plan = await host.create({
+                title: 'Travel',
+                mealPlace: placeResult,
+                inviteeIds: [memberId],
+            })
+            assert.equal(plan.status, 'draft')
+            const { id, selectedOptionId: option } = plan
+            assert.ok(option)
+            const origin = { longitude: 112.3456, latitude: 22.1234 }
+            const drive = { origin, mode: 'driving' as const }
+            await assert.rejects(member.travelTimes(id, option), /accept_first/)
+            await assert.rejects(member.shareTravelTime(id, option, drive), /accept_first/)
+            await assert.rejects(outsider.travelTimes(id, option), /plan_not_found/)
+            await assert.rejects(
+                host.shareTravelTime(id, randomUUID(), drive),
+                /destination_changed/,
+            )
+            assert.equal(calls.length, 0)
+            const accepted = await member.act(plan, { kind: 'respond', response: 'accepted' })
+            const shared = await member.shareTravelTime(id, option, {
+                ...drive,
+                destination: origin,
+            })
+            assert.deepEqual(calls[0], { ...drive, destination: placeResult.coordinates })
+            assert.deepEqual(await host.travelTimes(id, option), shared)
+            assert.deepEqual(Object.keys(shared[0]!).sort(), [
+                'displayName',
+                'durationSeconds',
+                'mode',
+                'updatedAt',
+                'userId',
+            ])
+            assert.equal(shared[0]!.userId, memberId)
+            assert.equal(shared[0]!.durationSeconds, 640)
+            const saved = await member.shareTravelTime(id, option, { origin, mode: 'transit' })
+            assert.equal(saved.length, 1)
+            assert.equal(saved[0]!.durationSeconds, 1260)
+            await assert.rejects(
+                member.shareTravelTime(id, option, { origin, mode: 'walking' }),
+                /route_unavailable/,
+            )
+            assert.deepEqual(await host.travelTimes(id, option), saved)
+            assert.equal((await host.shareTravelTime(id, option, drive)).length, 2)
+            assert.deepEqual(await host.removeTravelTime(id, option), saved)
+            const detail = await host.detail(id)
+            assert.equal(detail.version, accepted.version)
+            assert.ok(!JSON.stringify(detail).includes('112.3456'))
+
+            // A slow result must not replace times for a newly selected restaurant.
+            beforeReturn = async () => {
+                await host.act(accepted, { kind: 'confirm', mealPlace: { placeName: '手填餐厅' } })
+            }
+            await assert.rejects(member.shareTravelTime(id, option, drive), /destination_changed/)
+            beforeReturn = async () => {}
+            const changed = await host.detail(id)
+            const next = changed.selectedOptionId!
+            assert.deepEqual(await member.travelTimes(id, next), [])
+            await assert.rejects(host.shareTravelTime(id, next, drive), /destination_required/)
+            await host.shareTravelTime(id, next, { ...drive, destination: placeResult.coordinates })
+            await host.act(changed, { kind: 'transition', status: 'cancelled' })
+            await assert.rejects(member.shareTravelTime(id, next, drive), /plan_ended/)
+            assert.deepEqual(
+                (await query('SELECT * FROM plan_travel_times WHERE plan_id=$1', [id])).rows,
+                [],
+            )
+        },
+    )
     await t.test('batch invitation is atomic and time zone changes are versioned', async () => {
         const a = await account('batch-a')
         const b = await account('batch-b')
@@ -689,6 +789,49 @@ test('plan lifecycle', async (t) => {
             assert.deepEqual(await due(), ['2099-01-01T10:00:00.000Z'])
         },
     )
+    await t.test('edit the meal and meeting together in one version', async () => {
+        const plan = await request('owner', '', 201, { title: '编辑饭局' })
+        const path = '/' + plan.id
+        const actions = path + '/actions'
+        const edit = {
+            kind: 'setSchedule',
+            version: plan.version,
+            timeZone: '+08:00',
+            mealPlace: placeResult,
+            mealAt: '2099-01-01T10:00:00Z',
+            meetingPlace: { placeName: '车站' },
+            meetingAt: '2099-01-01T09:30:00Z',
+        }
+        await request('owner', actions, 400, { ...edit, meetingAt: '2099-01-01T11:00:00Z' })
+        await request('owner', actions, 400, { ...edit, optionId: randomUUID() })
+        const unchanged = await request('owner', path, 200)
+        assert.equal(unchanged.version, plan.version)
+        assert.equal(unchanged.options.length, 0)
+        const saved = await request('owner', actions, 200, edit)
+        assert.equal(saved.version, plan.version + 1)
+        assert.equal(saved.status, 'confirmed')
+        assert.deepEqual(saved.mealPlace, edit.mealPlace)
+        assert.equal(saved.timeZone, edit.timeZone)
+        assert.equal(saved.mealAt, new Date(edit.mealAt).toISOString())
+        assert.deepEqual(saved.meetingPlace, edit.meetingPlace)
+        assert.equal(saved.meetingAt, new Date(edit.meetingAt).toISOString())
+        const moved = await request('owner', actions, 200, {
+            kind: 'setSchedule',
+            version: saved.version,
+            mealPlace: { placeName: '另一家餐厅' },
+        })
+        const restored = await request('owner', actions, 200, {
+            kind: 'setSchedule',
+            version: moved.version,
+            optionId: saved.selectedOptionId,
+            meetingAt: null,
+            meetingPlace: null,
+        })
+        assert.equal(restored.selectedOptionId, saved.selectedOptionId)
+        assert.equal(restored.meetingAt, null)
+        assert.equal(restored.meetingPlace, null)
+        assert.equal((await request('owner', path, 200)).options.length, 2)
+    })
     await t.test('my plans are scoped to the session and grouped by role and outcome', async () => {
         await account('host')
         const member = await account('member')

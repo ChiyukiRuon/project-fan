@@ -1,6 +1,30 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clockTime, formatPlanTime, instantAt } from '@fan/core'
+import {
+    clockTime,
+    formatDepartureTime,
+    formatPlanTime,
+    formatTravelDuration,
+    instantAt,
+} from '@fan/core'
+
+test('recommended departure uses the local clock and includes the date across midnight', () => {
+    const previous = process.env.TZ
+    try {
+        process.env.TZ = 'Asia/Hong_Kong'
+        assert.equal(formatDepartureTime('2027-01-01T19:00:00+08:00', 1500), '18:35')
+        assert.equal(formatDepartureTime('2027-01-01T19:00:00+08:00', 1501), '18:34')
+        const meal = '2027-01-01T00:10:00+08:00'
+        assert.equal(formatDepartureTime(meal, 1200), '12月31日 23:50')
+        process.env.TZ = 'America/New_York'
+        assert.equal(formatDepartureTime(meal, 1200), '10:50')
+        assert.equal(formatTravelDuration(1501), '约 26 分钟')
+        assert.equal(formatTravelDuration(45), '不到 1 分钟')
+    } finally {
+        if (previous === undefined) delete process.env.TZ
+        else process.env.TZ = previous
+    }
+})
 
 test('plan times follow the viewer’s time zone while editing preserves the selected offset', () => {
     const previous = process.env.TZ

@@ -11,6 +11,7 @@ import type {
     WeatherForecast,
 } from '@fan/contracts'
 import { formatWeatherDate } from '@fan/core'
+import { routeModes } from '@fan/contracts'
 import { z } from 'zod'
 
 export const coordinates = z.strictObject({
@@ -34,7 +35,7 @@ export const queries = {
     routes: z.strictObject({
         origin: coordinates,
         destination: coordinates,
-        mode: z.enum(['walking', 'driving']),
+        mode: z.enum(routeModes),
     }),
     weather: z
         .strictObject({
