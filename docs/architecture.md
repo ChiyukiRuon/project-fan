@@ -43,6 +43,7 @@ erDiagram
     users ||--o{ plans : hosts
     plans ||--|{ plan_members : includes
     users ||--o{ plan_members : joins
+    plan_members ||--o| plan_travel_times : shares
     plans ||--o{ plan_options : offers
     plan_members ||--o{ plan_options : proposes
     plan_options ||--o{ votes : gets
@@ -62,6 +63,7 @@ erDiagram
 | plans.invite_id | 唯一的随机入口 ID。每个成员拥有独立的链接和二维码来源标记，服务端校验标记与计划的关联并识别邀请人和渠道。预览不会生成邀请记录。重置时统一更换入口 ID |
 | plans、plan_members | 以 owner_id 判定管理权限，成员按计划与用户唯一。inviter_id 指向本计划成员。仅 friend 可处于待响应或已拒绝状态，link 和 qr 只在接受时写入。重复加入不改变首次记录 |
 | plan_options、votes | 复合外键保证选项、投票者、最终选择都属于同一计划。是否接受、能否投票由服务在事务内判断 |
+| plan_travel_times | 每位已加入成员每场饭局最多一条记录。调用路线服务前后都检查成员资格、计划状态和选定的地点。行程单独更新，不写入计划历史。换地点或结束饭局时在同一事务内清空 |
 | plan_events | 计划 ID 和版本构成主键。每次写入增加版本并记录操作者和动作，兼作待发布事件表 |
 | notifications | 收件人、计划、事件版本、类型共同去重。部分索引定位到期且未发送、未撤销的任务 |
 | devices、live_activities | 预留加密后的设备端点和活动令牌，活动按设备与计划唯一 |
@@ -82,7 +84,7 @@ erDiagram
 | 能力 | 当前适配器 | 约定 |
 | --- | --- | --- |
 | places | amap | 返回可直接提交的 Place 数组。reference.provider 和 reference.id 共同标识外部地点 |
-| routes | amap | 返回步行或驾车路线的距离和用时估算，单位为米和秒 |
+| routes | amap | 返回步行、驾车、骑行或公交地铁的距离和用时估算，单位为米和秒。骑行和公交使用[路径规划 2.0](https://lbs.amap.com/api/webservice/guide/api/newroute)，公交先从起终点反查城市编码 |
 | weather | qweather、amap | 和风按地点和用餐时刻匹配[逐小时预报](https://dev.qweather.com/docs/api/weather/weather-hourly-forecast/)。仅提供日期时按北京时间的自然日查询。高德从坐标查行政区编码，提供每日预报 |
 
 新增供应商时，在 environment 下实现所需的 Providers 函数，传递 AbortSignal，校验响应后映射到共享类型。只在 config.ts 注册该供应商实际提供的能力，补充配置示例与模拟响应测试。无需新增计划表字段，也无需在前端判断供应商。历史地点依靠已保存的名称、地址与坐标展示，不能直接把旧外部 ID 交给另一供应商。

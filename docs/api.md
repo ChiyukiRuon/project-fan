@@ -93,7 +93,7 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 | transition | status 取 discussing、completed、cancelled 或 archived，须符合[状态图](architecture.md) | 任一已加入成员可从 draft 开启 discussing，其他操作仅限发起人 |
 | invite | inviteeIds 非空数组，兼容原有单人 userId，两者只能传一个 | 所有已加入成员，可邀请自己的好友。整批只增加一个版本，任意一人不可邀请时整批回滚 |
 | respond | response 取 accepted 或 declined | 待响应者 |
-| setSchedule | timeZone、meetingAt、meetingPlace、mealAt 至少提交一项。时间使用带时区的 ISO 格式。省略保留原值，集合字段传 null 可清除 | 发起人 |
+| setSchedule | timeZone、meetingAt、meetingPlace、mealAt、mealPlace、optionId 至少提交一项。可在同一次更新中填写用餐地点 mealPlace 或选定候选地点 optionId，两者互斥。时间使用带时区的 ISO 格式。省略保留原值，集合字段传 null 可清除 | 发起人 |
 | propose | places，每次提交 1 到 20 个地点，可多次提交 | 协商中的已接受成员 |
 | vote | optionId、布尔值 support，false 表示撤票 | 已接受成员 |
 | confirm | optionId 或 mealPlace 二选一，可跳过协商。饭局结束前可再次提交以更换用餐地点，保留原时间和提醒 | 发起人 |
@@ -103,6 +103,20 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 手动进入 discussing 后，成员可提交 `{"kind":"propose","version":2,"places":[{"placeName":"甲餐厅"},{"placeName":"乙餐厅"}]}`。需要直接定地点时，发起人可在草稿阶段提交 `{"kind":"confirm","version":1,"mealPlace":{"placeName":"甲餐厅"}}`。
 
 错误体包含 error 字段。400 表示输入无效，401 表示令牌无效或过期，403 表示无操作权限，404 表示计划不存在或不可见，409 表示版本或业务状态冲突。收到 stale_version 时先重新获取详情，再根据当前状态决定是否重新提交。
+
+## 行程时间
+
+新建数据库和演示服务已经包含行程表。已有 PostgreSQL 数据库在升级时执行一次 [001-plan-travel-times.sql](../apps/api/migrations/001-plan-travel-times.sql)。
+
+`/v1/plans/:id/travel-times/:optionId` 使用 Bearer 会话，`optionId` 取饭局当前的 `selectedOptionId`。仅限未结束饭局中已加入的成员，允许用餐时间待定。三个操作均返回当前成员行程数组，包含 `userId`、`displayName`、`mode`、`durationSeconds`、`updatedAt`。
+
+| 方法 | 行为 |
+| --- | --- |
+| GET | 获取已共享的行程时间 |
+| POST | 提交 `origin` 坐标和 `mode`。服务端按用餐地点计算推荐路线，用结果替换自己的记录。仅当用餐地点缺少坐标时须补交 `destination` 坐标 |
+| DELETE | 移除自己的行程时间 |
+
+起终点均使用 GCJ-02。行程记录不包含出发地址和坐标，不增加计划版本。地点变更时返回 409 `destination_changed`，需要刷新详情。找不到路线时返回 404 `route_unavailable`，地图服务不可用时返回 503，失败不覆盖原记录。
 
 ## 环境服务
 
@@ -116,7 +130,7 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 | /v1/environment/map | center 为坐标对象，zoom 为 3 到 17 的整数 | image 为 512 × 288 的高德静态地图 Data URL |
 | /v1/environment/city | GCJ-02 坐标对象，含 longitude 和 latitude | name 为定位城市名称，region 为搜索区域标识，可直接传入 places 的 city |
 | /v1/environment/places | 三选一，传 keyword 和可选的 city、origin，传 center 和可选的 keyword，或只传 point | 关键词搜索指定 city 时限定该区域，附加 origin 时合并该市内靠近定位点的匹配地点。返回地点数组，客户端按直线距离排序 |
-| /v1/environment/routes | origin、destination 均为坐标对象，mode 取 walking 或 driving | 路线数组，每项含 distanceMeters 和 durationSeconds |
+| /v1/environment/routes | origin、destination 均为坐标对象，mode 取 walking、bicycling、transit 或 driving | 路线数组，每项含 distanceMeters 和 durationSeconds |
 | /v1/environment/weather | coordinates、YYYY-MM-DD 格式的 date，可选带时区的 mealAt | 小时或每日预报、来源 attributions 和缓存剩余毫秒数 validForMs |
 
 地图选点复用地点查询接口，`center` 和 `point` 都是包含 `longitude` 和 `latitude` 的坐标对象。传 `center` 时使用[高德周边搜索](https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch)，半径 1500 米，关键词最多 80 个字符。传 `point` 时使用[逆地理编码](https://lbs.amap.com/api/webservice/guide/api/georegeo)，第一项保留点击坐标并用地址命名，后续最多返回 8 个周边地点。动态地图的独立凭据和同源代理见[地图选点](web.md#地图选点)。

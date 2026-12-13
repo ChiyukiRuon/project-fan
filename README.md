@@ -31,7 +31,7 @@ pnpm seed
 pnpm dev
 ```
 
-服务监听 http://127.0.0.1:3000 ，可访问 `GET /health` 检查进程。每次 `pnpm seed` 创建一个开发账号并输出有效期一天的 Bearer 令牌，限本地开发使用。使用已有 PostgreSQL 时，在 .env 设置 DATABASE_URL 并跳过 Docker 步骤。示例密码仅供本地使用。
+开发模式下 API 默认监听 `0.0.0.0:3000`，本机可访问 http://127.0.0.1:3000/health 检查进程。每次 `pnpm seed` 创建一个开发账号并输出有效期一天的 Bearer 令牌，限本地开发使用。使用已有 PostgreSQL 时，在 .env 设置 DATABASE_URL 并跳过 Docker 步骤。示例密码仅供本地使用。
 
 地图和天气凭证均可选。参见[环境服务配置与接口](docs/api.md#环境服务)和[适配器扩展说明](docs/architecture.md#环境服务扩展)。
 
