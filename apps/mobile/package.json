@@ -1,0 +1,7 @@
+{
+    "name": "@fan/mobile",
+    "private": true,
+    "dependencies": {
+        "@fan/contracts": "workspace:*"
+    }
+}

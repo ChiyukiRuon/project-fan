@@ -1,0 +1,686 @@
+import jsQR from 'jsqr'
+import { PNG } from 'pngjs'
+import { PGlite } from '@electric-sql/pglite'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { buildApp } from '../src/app.ts'
+import { createEnvironment } from '../src/environment/service.ts'
+import { connect, digest, initializeDatabase } from '../src/db.ts'
+import type { Database } from '../src/db.ts'
+import { randomUUID } from 'node:crypto'
+
+async function testDatabase(url?: string): Promise<Database & { close(): Promise<void> }> {
+    if (!url) return new PGlite()
+    const schema = 'fan_test_' + randomUUID().replaceAll('-', '')
+    const pool = connect(url, '-c search_path=' + schema)
+    await pool.transaction((sql) => sql.exec('CREATE SCHEMA ' + schema))
+    return {
+        transaction: pool.transaction,
+        async close() {
+            try {
+                await pool.transaction((sql) => sql.exec('DROP SCHEMA ' + schema + ' CASCADE'))
+            } finally {
+                await pool.close()
+            }
+        },
+    }
+}
+
+test('plan lifecycle', async (t) => {
+    const db = await testDatabase(process.env.TEST_DATABASE_URL)
+    const query = (statement: string, values?: unknown[]) =>
+        db.transaction((sql) => sql.query(statement, values))
+    const placeResult = {
+        placeName: '新餐厅',
+        reference: { provider: 'other', id: 'same-id' },
+        coordinates: { longitude: 113, latitude: 23 },
+    }
+    const app = buildApp(
+        db,
+        undefined,
+        createEnvironment({
+            places: [async () => [placeResult]],
+            weather: [async () => null],
+        }),
+    )
+    t.after(async () => {
+        await app.close()
+        await db.close()
+    })
+    await initializeDatabase(db)
+    async function account(name: string) {
+        const { rows } = await query('INSERT INTO users(display_name) VALUES ($1) RETURNING id', [
+            name,
+        ])
+        const id = rows[0]!.id
+        await query("INSERT INTO sessions VALUES ($1,$2,now()+interval '1 day')", [
+            digest(name),
+            id,
+        ])
+        return id
+    }
+    const owner = await account('owner')
+    async function api(
+        token: string,
+        url: string,
+        expected: number,
+        payload?: Record<string, unknown>,
+        method: 'GET' | 'POST' | 'DELETE' = 'POST',
+    ) {
+        const result = await app.inject({
+            method,
+            url,
+            headers: { authorization: 'Bearer ' + token },
+            payload,
+        })
+        assert.equal(result.statusCode, expected, result.body)
+        if (expected !== 204) return result.json()
+    }
+    const guest = await account('guest')
+    async function request(
+        token: string,
+        path: string,
+        expected: number,
+        payload?: Record<string, unknown>,
+    ) {
+        const result = await app.inject({
+            method: payload ? 'POST' : 'GET',
+            url: '/v1/plans' + path,
+            headers: { authorization: 'Bearer ' + token },
+            payload,
+        })
+        assert.equal(result.statusCode, expected, result.body)
+        return result.json()
+    }
+    const input = {
+        title: '晚餐',
+        mealAt: '2099-01-01T18:00:00+08:00',
+        options: [{ placeName: '饭馆' }],
+    }
+    await api('invalid', '/v1/me/plans', 401, undefined, 'GET')
+    await request('owner', '', 404)
+    await request('owner', '', 400, { title: '  ' })
+    await t.test('environment requests and provider-specific place references', async () => {
+        const base = '/v1/environment/'
+        await api('invalid', base + 'places', 401, { keyword: '餐厅' })
+        const [place] = await api('owner', base + 'places', 200, { keyword: '餐厅' })
+        assert.deepEqual(place, placeResult)
+        const { coordinates } = placeResult
+        await api('owner', base + 'weather', 400, {
+            coordinates: { ...coordinates, latitude: 100 },
+            date: '2030-01-01',
+        })
+        await api('owner', base + 'weather', 404, { coordinates, date: '2030-01-01' })
+        await api('owner', base + 'routes', 503, {
+            origin: coordinates,
+            destination: coordinates,
+            mode: 'walking',
+        })
+        const plan = await request('owner', '', 201, {
+            title: '地点',
+            options: [
+                place,
+                { placeName: '其他餐厅', reference: { provider: 'amap', id: 'same-id' } },
+            ],
+        })
+        const detail = await request('owner', '/' + plan.id, 200)
+        const current = detail.options.find(
+            (o: typeof placeResult) => o.reference.provider === 'other',
+        )
+        assert.deepEqual(current.reference, placeResult.reference)
+        assert.deepEqual(current.coordinates, coordinates)
+        assert.equal(
+            detail.options.find((o: typeof placeResult) => o.reference.provider === 'amap')
+                .reference.id,
+            'same-id',
+        )
+    })
+    await t.test('friends are one-way and can be added and removed independently', async () => {
+        const list = (name: string) => api(name, '/v1/friends', 200, undefined, 'GET')
+        await api('owner', '/v1/friends', 400, { userId: owner })
+        await api('owner', '/v1/friends', 404, { userId: randomUUID() })
+        await request('owner', '', 409, { title: '聚餐', inviteeIds: [guest] })
+        const added = await api('owner', '/v1/friends', 200, { userId: guest })
+        assert.deepEqual(added, { id: guest, displayName: 'guest' })
+        await api('owner', '/v1/friends', 200, { userId: guest })
+        assert.deepEqual(await list('owner'), [added])
+        assert.deepEqual(await list('guest'), [])
+        await request('owner', '', 201, { title: '聚餐', inviteeIds: [guest] })
+        await request('guest', '', 409, { title: '聚餐', inviteeIds: [owner] })
+        await api('guest', '/v1/friends', 200, { userId: owner })
+        await api('guest', '/v1/friends/' + owner, 204, undefined, 'DELETE')
+        assert.deepEqual(await list('guest'), [])
+        assert.deepEqual(await list('owner'), [added])
+    })
+    const path = '/' + (await request('owner', '', 201, input)).id
+    const other = '/' + (await request('owner', '', 201, input)).id
+    const optionId = (await request('owner', path, 200)).options[0].id
+    const foreign = (await request('owner', other, 200)).options[0].id
+    await request('guest', path, 404)
+    const act = (
+        token: string,
+        version: number,
+        kind: string,
+        body: Record<string, unknown>,
+        expected = 200,
+    ) => request(token, path + '/actions', expected, { version, kind, ...body })
+    await t.test('authorization and versions', async () => {
+        const expired = await request('owner', '', 201, {
+            title: '过期方案',
+            mealAt: '2000-01-01T00:00:00Z',
+            options: [{ placeName: '餐厅' }],
+        })
+        const detail = await request('owner', '/' + expired.id, 200)
+        await request('owner', '/' + expired.id + '/actions', 409, {
+            version: 1,
+            kind: 'confirm',
+            optionId: detail.options[0].id,
+        })
+        await act('owner', 1, 'confirm', { optionId: foreign }, 400)
+        await act('owner', 1, 'transition', { status: 'discussing' })
+        await act('owner', 1, 'invite', { userId: guest }, 409)
+        await act('owner', 2, 'invite', { userId: guest })
+        await act('guest', 3, 'vote', { optionId, support: true }, 403)
+        await act('guest', 3, 'respond', { response: 'accepted' })
+        await act('guest', 4, 'confirm', { optionId }, 403)
+    })
+    await t.test('option must belong to plan', async () => {
+        await act('guest', 4, 'vote', { optionId: foreign, support: true }, 400)
+        await assert.rejects(
+            query('INSERT INTO votes(plan_id,option_id,user_id) VALUES ($1,$2,$3)', [
+                path.slice(1),
+                foreign,
+                guest,
+            ]),
+            { code: '23503' },
+        )
+        await act('guest', 4, 'vote', { optionId, support: true })
+        assert.equal((await request('owner', path, 200)).options[0].votes, 1)
+    })
+    await t.test('confirmation schedules reminders, completion clears pending work', async () => {
+        const pending = async () =>
+            (
+                await query(
+                    'SELECT * FROM notifications WHERE cancelled_at IS NULL AND plan_id=$1',
+                    [path.slice(1)],
+                )
+            ).rows.length
+        await act('owner', 5, 'confirm', { optionId })
+        assert.equal(await pending(), 2)
+        await act('guest', 6, 'vote', { optionId, support: false }, 409)
+        await act('owner', 6, 'transition', { status: 'completed' })
+        assert.equal(await pending(), 0)
+        await act('owner', 7, 'transition', { status: 'archived' })
+        const result = await request('guest', path, 200)
+        assert.equal(result.outcome, 'completed')
+        assert.equal(result.history.length, 8)
+        await act('owner', 8, 'transition', { status: 'discussing' }, 409)
+    })
+    await t.test('title only, draft invitations and member proposals', async () => {
+        const plan = await request('owner', '', 201, { title: '周末' })
+        assert.equal(plan.mealAt, null)
+        const url = '/' + plan.id
+        const actions = url + '/actions'
+        const places = [{ placeName: '甲' }, { placeName: '乙' }]
+        await request('owner', actions, 200, { kind: 'invite', version: 1, userId: guest })
+        await request('guest', actions, 403, {
+            kind: 'transition',
+            version: 2,
+            status: 'discussing',
+        })
+        await request('guest', actions, 200, { kind: 'respond', version: 2, response: 'accepted' })
+        await request('guest', actions, 409, { kind: 'propose', version: 3, places })
+        await request('guest', actions, 403, {
+            kind: 'transition',
+            version: 3,
+            status: 'cancelled',
+        })
+        await request('guest', actions, 200, {
+            kind: 'transition',
+            version: 3,
+            status: 'discussing',
+        })
+        await request('guest', actions, 200, { kind: 'propose', version: 4, places })
+        const detail = await request('owner', url, 200)
+        assert.deepEqual(
+            detail.options.map((o: { proposedBy: string }) => o.proposedBy),
+            [guest, guest],
+        )
+        const optionId = detail.options[0].id
+        await request('owner', actions, 200, { kind: 'vote', version: 5, optionId, support: true })
+        const selected = await request('owner', actions, 200, {
+            kind: 'confirm',
+            version: 6,
+            optionId,
+        })
+        assert.equal(selected.status, 'draft')
+        assert.equal(selected.selectedOptionId, optionId)
+        await request('owner', actions, 409, {
+            kind: 'transition',
+            version: 7,
+            status: 'completed',
+        })
+        await request('guest', actions, 409, {
+            kind: 'transition',
+            version: 7,
+            status: 'discussing',
+        })
+        await request('guest', actions, 409, { kind: 'propose', version: 7, places })
+        const timed = await request('owner', actions, 200, {
+            kind: 'setSchedule',
+            version: 7,
+            mealAt: input.mealAt,
+        })
+        assert.equal(timed.status, 'confirmed')
+        assert.equal(
+            (
+                await query("SELECT * FROM notifications WHERE plan_id=$1 AND kind='reminder'", [
+                    plan.id,
+                ])
+            ).rows.length,
+            2,
+        )
+    })
+    await t.test('invitations survive direct confirmation and expire on completion', async () => {
+        const late = await account('late')
+        const pending = await account('pending')
+        await api('owner', '/v1/friends', 200, { userId: late })
+        await api('owner', '/v1/friends', 200, { userId: pending })
+        const place = { placeName: '餐厅' }
+        const data = {
+            title: '聚餐',
+            mealAt: input.mealAt,
+            inviteeIds: [guest, pending],
+        }
+        await request('owner', '', 409, { ...data, inviteeIds: [guest, randomUUID()] })
+        const plan = await request('owner', '', 201, data)
+        const url = '/' + plan.id
+        const actions = url + '/actions'
+        await request('owner', actions, 200, { version: 1, kind: 'confirm', mealPlace: place })
+        await request('owner', actions, 409, {
+            version: 2,
+            kind: 'transition',
+            status: 'discussing',
+        })
+        assert.equal((await request('guest', url, 200)).response, 'invited')
+        await request('owner', actions, 200, { version: 2, kind: 'invite', userId: late })
+        await request('guest', actions, 200, { version: 3, kind: 'respond', response: 'accepted' })
+        await request('late', actions, 200, { version: 4, kind: 'respond', response: 'accepted' })
+        const active = async () =>
+            (
+                await query(
+                    'SELECT kind FROM notifications WHERE plan_id=$1 AND cancelled_at IS NULL ORDER BY kind',
+                    [plan.id],
+                )
+            ).rows.map((row) => row.kind)
+        assert.deepEqual(await active(), ['invite', 'reminder', 'reminder', 'reminder'])
+        await request('owner', actions, 200, {
+            version: 5,
+            kind: 'transition',
+            status: 'completed',
+        })
+        await request('pending', url, 404)
+        await request('pending', actions, 404, {
+            version: 6,
+            kind: 'respond',
+            response: 'accepted',
+        })
+        await request('owner', actions, 409, { version: 6, kind: 'invite', userId: late })
+        assert.deepEqual(await active(), [])
+        const fixed = await request('owner', '', 201, {
+            title: '直接定地点',
+            mealPlace: place,
+            inviteeIds: [guest],
+        })
+        assert.equal(fixed.status, 'draft')
+        assert.ok(fixed.selectedOptionId)
+        await request('owner', '/' + fixed.id + '/actions', 200, {
+            version: 1,
+            kind: 'transition',
+            status: 'cancelled',
+        })
+        await request('guest', '/' + fixed.id, 404)
+    })
+    async function anonymousPreview(token: string, expected = 200) {
+        const response = await app.inject({
+            method: 'POST',
+            url: '/v1/invitations/preview',
+            payload: { token },
+        })
+        assert.equal(response.statusCode, expected, response.body)
+        assert.equal(response.headers['cache-control'], 'no-store')
+        return response.json()
+    }
+    await t.test(
+        'declining does not affect link previews or expose private plan data',
+        async () => {
+            const plan = await request('owner', '', 201, {
+                title: '周末',
+                inviteeIds: [guest],
+                options: [{ placeName: '候选餐厅' }],
+            })
+            const url = '/v1/plans/' + plan.id
+            const share = await api('owner', url + '/invite-link', 200, undefined, 'GET')
+            const token = new URL(share.url).hash.slice(1)
+            const summary = {
+                title: '周末',
+                status: 'draft',
+                mealAt: null,
+                timeZone: 'Asia/Shanghai',
+                mealPlace: null,
+                meetingPlace: null,
+                meetingAt: null,
+                participantCount: 1,
+            }
+            assert.deepEqual(await anonymousPreview(token), summary)
+            await api('guest', url + '/actions', 200, {
+                kind: 'respond',
+                version: 1,
+                response: 'declined',
+            })
+            assert.deepEqual(await api('guest', '/v1/invitations/preview', 200, { token }), summary)
+            assert.deepEqual(await anonymousPreview(token), summary)
+            await request('guest', '/' + plan.id, 404)
+            const join = await app.inject({
+                method: 'POST',
+                url: '/v1/invitations/join',
+                payload: { token },
+            })
+            assert.equal(join.statusCode, 401)
+            await api('guest', '/v1/invitations/join', 200, { token })
+            await api('guest', url + '/actions', 200, {
+                kind: 'transition',
+                version: 3,
+                status: 'discussing',
+            })
+            assert.deepEqual(await anonymousPreview(token), {
+                ...summary,
+                status: 'discussing',
+                participantCount: 2,
+            })
+            await api('owner', url + '/actions', 200, {
+                kind: 'transition',
+                version: 4,
+                status: 'cancelled',
+            })
+            await anonymousPreview(token, 404)
+        },
+    )
+    await t.test('QR and link share one revocable invitation', async () => {
+        await account('visitor')
+        const plan = await request('owner', '', 201, {
+            title: '晚饭',
+            inviteeIds: [guest],
+            mealPlace: { placeName: '甲', address: '一号街' },
+            mealAt: input.mealAt,
+        })
+        const links = '/v1/plans/' + plan.id + '/invite-link'
+        await api('guest', links, 403, undefined, 'GET')
+        const share = await api('owner', links, 200, undefined, 'GET')
+        const png = PNG.sync.read(Buffer.from(share.qrCode.split(',')[1], 'base64'))
+        const decoded = jsQR.default(new Uint8ClampedArray(png.data), png.width, png.height)
+        assert.ok(decoded)
+        const qrToken = new URL(decoded.data).hash.slice(1)
+        assert.equal(qrToken.split('.')[0], share.id)
+        assert.notEqual(decoded.data, share.url)
+        assert.deepEqual(await api('owner', links, 200, undefined, 'GET'), share)
+        const url = new URL(share.url)
+        assert.equal(url.pathname, '/invite')
+        const body = { token: url.hash.slice(1) }
+        const join = '/v1/invitations/join'
+        await api('invalid', join, 401, body)
+        await api('visitor', join, 404, { token: share.id + '.' + randomUUID() })
+        const preview = await anonymousPreview(body.token)
+        assert.deepEqual(preview, {
+            title: plan.title,
+            mealAt: plan.mealAt,
+            meetingAt: null,
+            meetingPlace: null,
+            status: 'confirmed',
+            timeZone: 'Asia/Shanghai',
+            mealPlace: { placeName: '甲', address: '一号街' },
+            participantCount: 1,
+        })
+        assert.deepEqual(await api('invalid', '/v1/invitations/preview', 200, body), preview)
+        await request('visitor', '/' + plan.id, 404)
+        assert.equal((await api('visitor', join, 200, body)).version, 2)
+        assert.equal((await api('visitor', join, 200, body)).version, 2)
+        const visitorShare = await api('visitor', links, 200, undefined, 'GET')
+        assert.equal(visitorShare.id, share.id)
+        const visitorPng = PNG.sync.read(Buffer.from(visitorShare.qrCode.split(',')[1], 'base64'))
+        const visitorQR = jsQR.default(
+            new Uint8ClampedArray(visitorPng.data),
+            visitorPng.width,
+            visitorPng.height,
+        )!
+        assert.equal(
+            (await api('guest', join, 200, { token: new URL(visitorQR.data).hash.slice(1) }))
+                .version,
+            3,
+        )
+        assert.equal((await api('guest', join, 200, body)).version, 3)
+        const detail = await request('visitor', '/' + plan.id, 200)
+        assert.equal(detail.members.length, 3)
+        const visitor = detail.members.find(
+            (m: { inviteMethod: string }) => m.inviteMethod === 'link',
+        )
+        assert.equal(visitor.inviterId, owner)
+        const scanned = detail.members.find((m: { userId: string }) => m.userId === guest)
+        assert.equal(scanned.inviterId, visitor.userId)
+        assert.equal(scanned.inviteMethod, 'qr')
+        assert.equal(scanned.response, 'accepted')
+        await api('guest', '/v1/plans/' + plan.id + '/actions', 409, {
+            kind: 'respond',
+            response: 'declined',
+            version: 3,
+        })
+        assert.equal(JSON.stringify(detail).includes(body.token), false)
+        const active = await query(
+            'SELECT kind FROM notifications WHERE plan_id=$1 AND cancelled_at IS NULL',
+            [plan.id],
+        )
+        assert.deepEqual(
+            active.rows.map((row) => row.kind),
+            ['reminder', 'reminder', 'reminder'],
+        )
+        await api('visitor', links, 403, undefined, 'DELETE')
+        await api('owner', links, 204, undefined, 'DELETE')
+        await anonymousPreview(qrToken, 404)
+        await api('visitor', join, 404, body)
+        await anonymousPreview(body.token, 404)
+        const second = await api('owner', links, 200, undefined, 'GET')
+        await request('owner', '/' + plan.id + '/actions', 200, {
+            kind: 'transition',
+            status: 'completed',
+            version: 3,
+        })
+        await api('visitor', join, 404, { token: new URL(second.url).hash.slice(1) })
+        await anonymousPreview(new URL(second.url).hash.slice(1), 404)
+        await api('owner', links, 409, undefined, 'GET')
+    })
+    await t.test(
+        'members invite their own friends and only friend invites can be declined',
+        async () => {
+            const pal = await account('pal')
+            await api('guest', '/v1/friends', 200, { userId: pal })
+            const plan = await request('owner', '', 201, { title: '好友', inviteeIds: [guest] })
+            const actions = '/' + plan.id + '/actions'
+            await request('guest', actions, 403, { kind: 'invite', version: 1, userId: pal })
+            await request('guest', actions, 200, {
+                kind: 'respond',
+                version: 1,
+                response: 'accepted',
+            })
+            await request('owner', actions, 409, { kind: 'invite', version: 2, userId: pal })
+            await request('guest', actions, 200, { kind: 'invite', version: 2, userId: pal })
+            await request('pal', actions, 200, {
+                kind: 'respond',
+                version: 3,
+                response: 'declined',
+            })
+            const detail = await request('owner', '/' + plan.id, 200)
+            assert.deepEqual(
+                detail.members.find((m: { userId: string }) => m.userId === pal),
+                { userId: pal, inviterId: guest, inviteMethod: 'friend', response: 'declined' },
+            )
+        },
+    )
+    await t.test(
+        'meeting and meal are independent, only the meal determines confirmation',
+        async () => {
+            const meetingPlace = {
+                placeName: '地铁站',
+                address: 'A 出口',
+                coordinates: placeResult.coordinates,
+            }
+            const mealPlace = { placeName: '餐厅', address: '二楼' }
+            const meetingAt = '2099-01-01T17:30:00+08:00'
+            const mealAt = input.mealAt
+            await request('owner', '', 400, {
+                title: '时间错误',
+                mealAt,
+                meetingAt: '2099-01-01T10:01:00Z',
+            })
+            const plan = await request('owner', '', 201, {
+                title: '集合',
+                meetingAt,
+                meetingPlace,
+                mealAt,
+            })
+            assert.equal(plan.status, 'draft')
+            assert.equal(plan.mealPlace, null)
+            assert.deepEqual(plan.meetingPlace, meetingPlace)
+            const path = '/' + plan.id
+            const actions = path + '/actions'
+            const changed = await request('owner', actions, 200, {
+                kind: 'transition',
+                status: 'discussing',
+                version: 1,
+            })
+            assert.equal(changed.status, 'discussing')
+            const confirmed = await request('owner', actions, 200, {
+                kind: 'confirm',
+                mealPlace,
+                version: 2,
+            })
+            assert.equal(confirmed.status, 'confirmed')
+            assert.deepEqual(confirmed.mealPlace, mealPlace)
+            const detail = await request('owner', path, 200)
+            assert.equal(detail.options.length, 1)
+            assert.deepEqual(detail.meetingPlace, meetingPlace)
+            assert.deepEqual(detail.mealPlace, mealPlace)
+            const share = await api(
+                'owner',
+                '/v1/plans' + path + '/invite-link',
+                200,
+                undefined,
+                'GET',
+            )
+            const token = new URL(share.url).hash.slice(1)
+            const preview = await anonymousPreview(token)
+            assert.deepEqual(preview.meetingPlace, { placeName: '地铁站', address: 'A 出口' })
+            assert.deepEqual(preview.mealPlace, mealPlace)
+            assert.equal(preview.meetingAt, new Date(meetingAt).toISOString())
+            assert.equal(preview.mealAt, new Date(mealAt).toISOString())
+            const due = async () =>
+                (
+                    await query(
+                        "SELECT due_at FROM notifications WHERE plan_id=$1 AND kind='reminder' AND cancelled_at IS NULL",
+                        [plan.id],
+                    )
+                ).rows.map((row) => new Date(String(row.due_at)).toISOString())
+            assert.deepEqual(await due(), ['2099-01-01T08:30:00.000Z'])
+            await request('owner', actions, 400, {
+                version: 3,
+                kind: 'setSchedule',
+                mealAt: '2099-01-01T09:00:00Z',
+            })
+            const same = await request('owner', actions, 200, {
+                version: 3,
+                kind: 'setSchedule',
+                meetingPlace: mealPlace,
+                meetingAt: mealAt,
+            })
+            assert.deepEqual(same.meetingPlace, same.mealPlace)
+            assert.deepEqual(await due(), ['2099-01-01T09:00:00.000Z'])
+            const clear = await request('owner', actions, 200, {
+                version: 4,
+                kind: 'setSchedule',
+                meetingPlace: null,
+                meetingAt: null,
+                mealAt: '2099-01-01T11:00:00Z',
+            })
+            assert.equal(clear.status, 'confirmed')
+            assert.equal(clear.meetingPlace, null)
+            assert.equal(clear.meetingAt, null)
+            assert.deepEqual(await due(), ['2099-01-01T10:00:00.000Z'])
+        },
+    )
+    await t.test('my plans are scoped to the session and grouped by role and outcome', async () => {
+        await account('host')
+        const member = await account('member')
+        const mine = (name: string) => api(name, '/v1/me/plans', 200, undefined, 'GET')
+        const empty = { created: [], pending: [], joined: [], past: [] }
+        await api('host', '/v1/friends', 200, { userId: member })
+        const create = () =>
+            request('host', '', 201, {
+                title: '聚餐',
+                mealAt: input.mealAt,
+                mealPlace: placeResult,
+                inviteeIds: [member],
+            })
+        const plan = await create()
+        assert.deepEqual(await mine('member'), { ...empty, pending: [plan] })
+        assert.deepEqual(await mine('host'), { ...empty, created: [plan] })
+        const actions = '/' + plan.id + '/actions'
+        const joined = await request('member', actions, 200, {
+            kind: 'respond',
+            response: 'accepted',
+            version: 1,
+        })
+        assert.deepEqual(await mine('member'), { ...empty, joined: [joined] })
+        const completed = await request('host', actions, 200, {
+            kind: 'transition',
+            status: 'completed',
+            version: 2,
+        })
+        assert.deepEqual(await mine('member'), { ...empty, past: [completed] })
+        assert.deepEqual(await mine('host'), { ...empty, created: [completed], past: [completed] })
+        const archived = await request('host', actions, 200, {
+            kind: 'transition',
+            status: 'archived',
+            version: 3,
+        })
+        for (const response of ['declined', 'accepted']) {
+            const path = '/' + (await create()).id + '/actions'
+            await request('member', path, 200, { kind: 'respond', response, version: 1 })
+            if (response === 'accepted') {
+                await request('host', path, 200, {
+                    kind: 'transition',
+                    status: 'cancelled',
+                    version: 2,
+                })
+            }
+        }
+        const pending = await create()
+        assert.deepEqual(await mine('member'), { ...empty, pending: [pending], past: [archived] })
+        await request('host', '/' + pending.id + '/actions', 200, {
+            kind: 'transition',
+            status: 'completed',
+            version: 1,
+        })
+        assert.deepEqual(await mine('member'), { ...empty, past: [archived] })
+    })
+    await t.test('competing cancellations only advance once', async () => {
+        const cancel = () =>
+            app.inject({
+                method: 'POST',
+                url: '/v1/plans' + other + '/actions',
+                headers: { authorization: 'Bearer owner' },
+                payload: { version: 1, kind: 'transition', status: 'cancelled' },
+            })
+        const responses = await Promise.all([cancel(), cancel()])
+        assert.deepEqual(responses.map((r) => r.statusCode).sort(), [200, 409])
+        assert.equal((await request('owner', other, 200)).outcome, 'cancelled')
+    })
+})

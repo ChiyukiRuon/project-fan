@@ -1,0 +1,78 @@
+# 本地配置与密钥
+**/.codex/status-report.yml
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+*.local.pem
+
+# Node.js、TypeScript 与 React
+node_modules/
+.pnpm-store/
+.yarn/install-state.gz
+.yarn/unplugged/
+*.tsbuildinfo
+.eslintcache
+.vite/
+.next/
+.turbo/
+.parcel-cache/
+dist/
+build/
+out/
+storybook-static/
+
+# 测试、日志与运行时文件
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+*.log
+*.pid
+*.pid.lock
+
+# Flutter 与 Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+**/doc/api/
+**/lib/generated_plugin_registrant.dart
+**/flutter/ephemeral/
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+
+# Android 本地构建与签名
+.gradle/
+.cxx/
+.externalNativeBuild/
+**/android/local.properties
+**/android/key.properties
+*.jks
+*.keystore
+
+# iOS 与 macOS
+Pods/
+.symlinks/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+**/Flutter/Generated.xcconfig
+**/Flutter/flutter_export_environment.sh
+**/ios/Flutter/.last_build_id
+**/ios/Runner/GeneratedPluginRegistrant.*
+*.p12
+*.mobileprovision
+
+# 编辑器与操作系统
+.idea/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini

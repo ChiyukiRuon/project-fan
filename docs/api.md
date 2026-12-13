@@ -1,0 +1,134 @@
+# 计划 API 联调
+
+运行 [本地开发步骤](../README.md) 后，在另一个 PowerShell 终端执行。令牌来自 pnpm seed 的 token 字段。再次执行 pnpm seed 可创建受邀用户。
+
+```powershell
+$base = 'http://127.0.0.1:3000/v1/plans'
+$headers = @{ Authorization = 'Bearer ' + (Read-Host '输入开发令牌') }
+$body = @{
+    title = '周末晚餐'
+    timeZone = 'Asia/Shanghai'
+    mealAt = (Get-Date).AddDays(3).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    options = @(@{
+        placeName = '街角餐厅'
+    })
+} | ConvertTo-Json -Depth 5
+$plan = Invoke-RestMethod -Method Post -Uri $base -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
+$url = "$base/$($plan.id)"
+Invoke-RestMethod -Method Post -Uri "$url/actions" -Headers $headers -ContentType 'application/json' -Body '{"version":1,"kind":"transition","status":"discussing"}'
+Invoke-RestMethod -Uri $url -Headers $headers
+```
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| GET /health | 进程存活检查，免认证 |
+| POST /v1/plans | 仅 title 必填，返回 201 和计划摘要。每个方案可附加 address、reference 和 coordinates，坐标包含 longitude 和 latitude |
+| GET /v1/me/plans | 按当前登录账号返回 created、pending、joined、past 四组计划摘要，无需参数 |
+| GET /v1/plans/:id | 返回摘要、ownerId、本人 response、options。已接受成员另有 members 和 history |
+| POST /v1/plans/:id/actions | 发送下表中的动作，成功返回更新后的摘要 |
+
+## 我的计划
+
+各组按最近更新时间倒序排列。仅使用会话中的用户身份，已拒绝的邀请不进入列表。
+
+- created 包含我创建的全部计划，包括已取消和已归档的计划。
+- pending 包含我尚未响应且计划未结束的好友邀请。接受后移入 joined，拒绝或计划结束后移除。
+- joined 包含我已加入、由他人创建且尚未结束的计划。
+- past 包含我已加入且已完成的聚餐，包括完成后归档的聚餐。自己创建并完成的计划同时出现在 created 和 past。取消的聚餐不计入。
+
+## 创建与邀请
+
+最小请求体为 `{"title":"周末聚餐"}`。可选字段包括 timeZone、集合时间 meetingAt、集合地点 meetingPlace、用餐时间 mealAt、受邀用户 UUID 数组 inviteeIds，以及用餐地点 mealPlace 或候选用餐地点数组 options（最多 20 项）。mealPlace 与非空 options 互斥。创建和邀请共用事务，重复邀请、邀请自己或用户不存在时整体回滚。
+
+```json
+{
+    "title": "周末聚餐",
+    "inviteeIds": ["e9c1a88a-fae9-4206-b171-c58f6c81873c"],
+    "meetingAt": "2099-01-01T17:30:00+08:00",
+    "meetingPlace": { "placeName": "地铁站", "address": "A 出口" },
+    "mealAt": "2099-01-01T18:00:00+08:00",
+    "mealPlace": { "placeName": "街角餐厅" }
+}
+```
+
+将示例 UUID 替换为自己已添加的好友 ID。非好友无法定向邀请。集合信息可选，集合时间不能晚于用餐时间。options 只包含候选用餐地点。只有 mealAt 和已选用餐地点都存在时才会进入 confirmed。先定地点会结束地点协商并保留 draft，之后执行 setSchedule 自动确认。详情中的 proposedBy 标识提议者。邀请和响应在草稿、协商中和已确认阶段均有效，完成或取消后失效。
+
+## 好友、链接与二维码
+
+除邀请预览外，下列 API 均使用 Bearer 会话。好友为单向关系，添加时无需对方同意。收到聚餐邀请后仍可接受或拒绝。所有已加入成员都可以邀请自己的好友、分享链接和二维码。仅发起人可以重置共享入口。
+
+| 方法与路径 | 参数与行为 |
+| --- | --- |
+| POST /v1/friends | 提交 userId 立即添加好友，返回 id 和 displayName。重复添加返回同一好友 |
+| GET /v1/friends | 仅返回自己添加的好友，每项包含 id 和 displayName |
+| DELETE /v1/friends/:userId | 从自己的列表移除好友，返回 204，不影响对方列表或已发送的聚餐邀请 |
+| GET /v1/plans/:id/invite-link | 返回唯一入口 id、当前成员的分享地址 url 和 PNG 数据 URL 格式的 qrCode |
+| DELETE /v1/plans/:id/invite-link | 重置入口，使所有已发出的链接和二维码失效，返回 204 |
+| POST /v1/invitations/preview | 只需链接中的 token，无需登录。返回 title、status、meetingAt、meetingPlace、mealAt、mealPlace、timeZone、participantCount |
+| POST /v1/invitations/join | 提交 token，明确加入并返回计划 id、version，重复加入不重复写入 |
+
+接续上文的 PowerShell 示例生成邀请。
+
+```powershell
+$share = Invoke-RestMethod -Method Get -Uri "$url/invite-link" -Headers $headers
+$share.url
+[IO.File]::WriteAllBytes("$env:TEMP/fan-invite.png", [Convert]::FromBase64String($share.qrCode.Split(',')[1]))
+```
+
+每个计划只有一个入口 ID。分享地址和二维码内容均指向 /invite，片段格式为 `#入口ID.来源标记`。标记区分分享者和渠道，客户端应直接展示返回的二维码。自行用 url 生成二维码会被记作链接。转发保留原分享者和渠道。
+
+成员列表返回 inviterId 与 inviteMethod。friend 表示应用内好友邀请，link 和 qr 分别代表链接与二维码。后两者只有成功加入时才记录 accepted，重复加入不会改写来源。
+
+PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地址。后端只提供 JSON 接口。将链接或二维码地址中 # 后的完整内容作为 token 提交给预览或加入接口。
+
+预览中未设置的时间和地点返回 null，两个地点仅返回 placeName 和 address。participantCount 仅统计已加入成员，含发起人。预览不返回成员名单、候选地点或投票。拒绝应用内邀请后仍可凭有效链接预览。登录后主动加入会将待响应或已拒绝的邀请转为已接受。链接失效后预览和加入返回 404。
+
+## 操作
+
+每个动作必须包含当前整数 version，成功后使用响应中的新版本。optionId 来自详情的 options 数组。
+
+| kind | 附加字段 | 允许的操作者 |
+| --- | --- | --- |
+| transition | status 取 discussing、completed、cancelled 或 archived，须符合[状态图](architecture.md) | 任一已加入成员可从 draft 开启 discussing，其他操作仅限发起人 |
+| invite | userId | 所有已加入成员，可邀请自己的好友 |
+| respond | response 取 accepted 或 declined | 待响应者 |
+| setSchedule | meetingAt、meetingPlace、mealAt 至少提交一项。时间使用带时区的 ISO 格式。省略保留原值，集合字段传 null 可清除 | 发起人 |
+| propose | places，每次提交 1 到 20 个地点，可多次提交 | 协商中的已接受成员 |
+| vote | optionId、布尔值 support，false 表示撤票 | 已接受成员 |
+| confirm | optionId 或 mealPlace 二选一，可跳过协商 | 发起人 |
+
+手动进入 discussing 后，成员可提交 `{"kind":"propose","version":2,"places":[{"placeName":"甲餐厅"},{"placeName":"乙餐厅"}]}`。需要直接定地点时，发起人可在草稿阶段提交 `{"kind":"confirm","version":1,"mealPlace":{"placeName":"甲餐厅"}}`。
+
+错误体包含 error 字段。400 表示输入无效，401 表示令牌无效或过期，403 表示无操作权限，404 表示计划不存在或不可见，409 表示版本或业务状态冲突。收到 stale_version 时先重新获取详情，再根据当前状态决定是否重新提交。
+
+## 环境服务
+
+下列接口使用 Bearer 会话和 JSON 请求体。当前面向中国大陆，使用 GCJ-02 经纬度和北京时间日期。客户端无需指定供应商。
+
+| POST 路径 | 请求 | 返回 |
+| --- | --- | --- |
+| /v1/environment/places | keyword 必填，city 可选 | 地点数组，可直接作为计划 options 或单个 mealPlace、meetingPlace |
+| /v1/environment/routes | origin、destination 均为坐标对象，mode 取 walking 或 driving | 路线数组，每项含 distanceMeters 和 durationSeconds |
+| /v1/environment/weather | coordinates 和 YYYY-MM-DD 格式的 date | date、day、night、dayTemperatureC、nightTemperatureC 和来源 attributions |
+
+地点示例
+
+```json
+{
+    "placeName": "街角餐厅",
+    "reference": { "provider": "amap", "id": "example" },
+    "coordinates": { "longitude": 116.41, "latitude": 39.92 }
+}
+```
+
+手填地点可省略 reference。天气的日间和夜间温度使用摄氏度，高德取白天和夜间温度，和风取白天最高与夜间最低。展示天气时保留来源信息。
+
+服务端在根目录 .env 中配置 AMAP_KEY，或成对配置 QWEATHER_HOST 和 QWEATHER_KEY。和风主机仅填域名，不含协议与路径。以下示例需要两套凭证。
+
+```dotenv
+PLACE_PROVIDERS=amap
+ROUTE_PROVIDERS=amap
+WEATHER_PROVIDERS=qweather,amap
+```
+
+重启 API 后生效。省略顺序时，按注册顺序启用有凭证且支持该能力的供应商，当前高德优先。显式设为空字符串可禁用单项能力。显式指定未配置或不支持该能力的供应商时启动报错。没有任何凭证时仍可使用聚餐功能。环境服务不可用返回 503 environment_unavailable，日期超出可用预报范围返回 404 forecast_unavailable。

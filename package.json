@@ -1,0 +1,22 @@
+{
+    "name": "project-fan",
+    "private": true,
+    "engines": {
+        "node": ">=24"
+    },
+    "scripts": {
+        "dev": "pnpm --filter @fan/api dev",
+        "seed": "pnpm --filter @fan/api seed",
+        "db:init": "pnpm --filter @fan/api db:init",
+        "typecheck": "tsc --noEmit",
+        "test": "pnpm --filter @fan/api test",
+        "check": "pnpm typecheck && pnpm test",
+        "format": "prettier --write \"**/*.ts\""
+    },
+    "packageManager": "pnpm@9.9.0",
+    "devDependencies": {
+        "@types/node": "^24",
+        "prettier": "^3",
+        "typescript": "^5.9.3"
+    }
+}

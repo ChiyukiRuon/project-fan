@@ -1,0 +1,8 @@
+import { connect } from './db.ts'
+import { buildApp } from './app.ts'
+import { configureEnvironment } from './environment/config.ts'
+const db = connect()
+const app = buildApp(db, undefined, configureEnvironment(process.env))
+app.addHook('onClose', () => db.close())
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void app.close())
+console.log(await app.listen({ host: '127.0.0.1', port: Number(process.env.PORT ?? 3000) }))

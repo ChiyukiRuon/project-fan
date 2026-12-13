@@ -1,0 +1,108 @@
+export const transitions = {
+    draft: ['discussing', 'confirmed', 'cancelled'],
+    discussing: ['draft', 'confirmed', 'cancelled'],
+    confirmed: ['completed', 'cancelled'],
+    completed: ['archived'],
+    cancelled: ['archived'],
+    archived: [],
+} as const
+
+export type PlanStatus = keyof typeof transitions
+
+export interface InviteLink {
+    id: string
+    url: string
+    qrCode: string
+}
+
+export type InviteMethod = 'friend' | 'link' | 'qr'
+
+interface PreviewPlace {
+    placeName: string
+    address: string | null
+}
+
+export interface InvitePreview {
+    title: string
+    status: Extract<PlanStatus, 'draft' | 'discussing' | 'confirmed'>
+    meetingAt: string | null
+    mealAt: string | null
+    timeZone: string
+    meetingPlace: PreviewPlace | null
+    mealPlace: PreviewPlace | null
+    participantCount: number
+}
+
+export interface Coordinates {
+    longitude: number
+    latitude: number
+}
+
+export interface PlaceSearch {
+    keyword: string
+    city?: string
+}
+
+export interface RouteQuery {
+    origin: Coordinates
+    destination: Coordinates
+    mode: 'walking' | 'driving'
+}
+
+export interface RouteEstimate {
+    distanceMeters: number
+    durationSeconds: number
+}
+
+export interface WeatherQuery {
+    coordinates: Coordinates
+    date: string
+}
+
+export interface DailyForecast {
+    date: string
+    day: string
+    night: string
+    dayTemperatureC: number
+    nightTemperatureC: number
+    attributions: string[]
+}
+
+export interface Place {
+    placeName: string
+    address?: string
+    reference?: { provider: string; id: string }
+    coordinates?: Coordinates
+}
+
+export interface CreatePlan {
+    title: string
+    timeZone?: string
+    meetingAt?: string
+    meetingPlace?: Place
+    mealAt?: string
+    mealPlace?: Place
+    options?: Place[]
+    inviteeIds?: string[]
+}
+
+export interface PlanSummary {
+    id: string
+    title: string
+    status: PlanStatus
+    version: number
+    timeZone: string
+    meetingAt: string | null
+    mealAt: string | null
+    meetingPlace: Place | null
+    mealPlace: Place | null
+    selectedOptionId: string | null
+    outcome: 'completed' | 'cancelled' | null
+}
+
+export interface MyPlans {
+    created: PlanSummary[]
+    pending: PlanSummary[]
+    joined: PlanSummary[]
+    past: PlanSummary[]
+}

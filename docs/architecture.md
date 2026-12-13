@@ -1,0 +1,92 @@
+# 后端与数据库设计
+
+## 第一阶段范围
+
+以模块化单体为目标，先用一个 Fastify 进程处理 HTTP 请求，PostgreSQL 统一保存用户、聚餐和待处理任务。当前路由与业务逻辑集中在 apps/api/src/app.ts，事务与空库初始化见 db.ts。客户端通过 packages/contracts 共享计划类型和状态规则。
+
+已实现开发会话、单向好友、创建与查询计划、好友邀请、分享链接与二维码、响应、多选投票、确认、完成、取消、归档、事件记录和提醒入库。正式登录、候选项编辑、后台任务和客户端仍待开发。
+
+## 聚餐规则
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft
+    [*] --> confirmed : 创建时已定时间和地点
+    draft --> confirmed : 补齐时间和地点
+    draft --> discussing : 任一已加入成员手动开启
+    discussing --> draft : 地点已定，时间待定
+    discussing --> confirmed : 时间和地点均已确定
+    confirmed --> completed
+    draft --> cancelled
+    discussing --> cancelled
+    confirmed --> cancelled
+    completed --> archived
+    cancelled --> archived
+```
+
+- 只需计划名即可创建，发起人自动加入。用餐时间和用餐地点都已确定才进入已确认状态。仅定用餐地点时保持草稿并关闭地点协商。候选地点不会自动开启协商。
+- 集合时间和集合地点可独立填写或清除，不影响确认状态。集合时间不得晚于用餐时间。集合地点独立存入 meeting_place，不参与用餐地点投票。
+- 创建时可批量邀请好友，之后任一已加入成员在草稿、协商中和已确认阶段都能邀请自己的好友。邀请可跨越状态变化，直到本人响应或计划完成、取消。未响应者届时失去访问权，历史仍保留邀请记录。
+- 每个计划拥有唯一的邀请入口。所有已加入成员均可分享链接和二维码。持有有效链接即可匿名预览标题、状态、集合和用餐的时间与地点、参加人数，只有加入时需要登录。人数包含发起人和已接受的成员。预览不公开候选地点、成员名单、投票或历史。链接可重复使用，发起人重置入口或计划结束后失效。重置不移除已有成员。
+- 待响应者可查看计划与候选地点，接受后可查看成员和历史（含投票），拒绝后不再显示成员详情，仍可通过有效链接预览和重新选择加入。
+- 未定用餐地点时，任一已加入成员均可手动开启协商，发起人也可直接指定地点。协商中所有已加入成员均可多次提交地点、支持多个地点或撤票。发起人决定最终地点，确定后关闭提议和投票。
+- 由发起人手动标记完成或取消。归档是终态，outcome 保留结果。当前允许提前完成，不自动按时间结束。
+- 计划时间用 timestamptz 保存，time_zone 用于本地展示，默认 Asia/Shanghai。候选地点保存名称、地址、可选的供应商标识与外部地点 ID 和成对的经纬度，统一按 GCJ-02 接收。后续接入其他坐标系时在服务边界转换。
+
+## 数据关系
+
+```mermaid
+erDiagram
+    users ||--o{ sessions : owns
+    users ||--o{ friendships : owns
+    users ||--o{ friendships : added_as_friend
+    users ||--o{ plans : hosts
+    plans ||--|{ plan_members : includes
+    users ||--o{ plan_members : joins
+    plans ||--o{ plan_options : offers
+    plan_members ||--o{ plan_options : proposes
+    plan_options ||--o{ votes : gets
+    plan_members ||--o{ votes : casts
+    plans ||--|{ plan_events : records
+    plan_events ||--o{ notifications : schedules
+    users ||--o{ notifications : receives
+    users ||--o{ devices : registers
+    devices ||--o{ live_activities : displays
+    plans ||--o{ live_activities : updates
+```
+
+| 数据 | 约束与查询策略 |
+| --- | --- |
+| users、sessions | UUID 标识用户，只存随机会话令牌的 SHA-256 摘要。正式登录需补身份绑定、刷新与撤销机制 |
+| friendships | 以 (user_id, friend_id) 为主键，禁止添加自己。A 添加 B 后即可邀请 B，B 的好友列表不变。删除好友仅影响自己的列表和后续邀请，已发出的聚餐邀请仍有效 |
+| plans.invite_id | 唯一的随机入口 ID。每个成员拥有独立的链接和二维码来源标记，服务端校验标记与计划的关联并识别邀请人和渠道。预览不会生成邀请记录。重置时统一更换入口 ID |
+| plans、plan_members | 以 owner_id 判定管理权限，成员按计划与用户唯一。inviter_id 指向本计划成员。仅 friend 可处于待响应或已拒绝状态，link 和 qr 只在接受时写入。重复加入不改变首次记录 |
+| plan_options、votes | 复合外键保证选项、投票者、最终选择都属于同一计划。是否接受、能否投票由服务在事务内判断 |
+| plan_events | 计划 ID 和版本构成主键。每次写入增加版本并记录操作者和动作，兼作待发布事件表 |
+| notifications | 收件人、计划、事件版本、类型共同去重。部分索引定位到期且未发送、未撤销的任务 |
+| devices、live_activities | 预留加密后的设备端点和活动令牌，活动按设备与计划唯一 |
+
+事务先锁定计划行，再检查可见性、版本与角色。并发操作使用相同版本时只有一次成功。业务数据、事件、通知在同一事务提交。读取详情使用共享锁，避免选项与历史来自不同版本。个人计划仅按会话账号查询，按创建、待接受、已加入和参加过分组。参加记录以成员已接受且计划完成为准，归档后保留。当前历史全量返回，后续按版本分页。
+
+## 后续服务边界
+
+1. **通知与实时活动**。当前好友邀请立即入队，响应后撤销未发邀请。计划已确认且用餐时间在未来时，为已接受成员安排一次提醒。若集合时间尚未到，提前一小时提醒集合，否则按用餐时间提前一小时提醒。不足一小时立即到期。后加入者单独补排，改期时重排待发提醒。取消或完成会撤销待发任务。后续由独立 worker 使用行锁和 SKIP LOCKED 领取任务，增加租约、重试计数和下次尝试时间。发送前复查状态，用通知 ID 去重。通过 plan_events 驱动在线更新，断线后按版本补拉。iOS 实时活动和其他平台的持续通知分别实现。
+2. **环境服务**。已实现[地点搜索、路线估算和天气查询](api.md#环境服务)。每项能力独立配置供应商顺序，业务接口与计划存储不依赖供应商返回格式。路线起点只用于当次请求。环境服务不可用时仍可手填地点和确认计划。当前未缓存预报。
+3. **客户端**。Web 使用 React 和 HeroUI，移动端以 React Native 为基础，共享领域类型。鸿蒙需单独验证运行时、地图、通知及组件兼容性，再确定原生桥接范围。
+4. **上线前**。补齐正式认证、邀请频控与屏蔽、日志脱敏、密钥管理、数据保留与删除策略。拆分建表与运行账号权限，建立备份及恢复演练。
+
+## 环境服务扩展
+
+客户端只依赖 packages/contracts 的请求和结果类型。HTTP 层校验会话与请求参数，释放数据库连接后调用 apps/api/src/environment/service.ts。该模块负责超时与按序回退，供应商适配器负责请求、鉴权、坐标和单位处理、响应校验与错误识别。config.ts 仅在启动时组合各项能力。
+
+| 能力 | 当前适配器 | 约定 |
+| --- | --- | --- |
+| places | amap | 返回可直接提交的 Place 数组。reference.provider 和 reference.id 共同标识外部地点 |
+| routes | amap | 返回步行或驾车路线的距离和用时估算，单位为米和秒 |
+| weather | amap、qweather | 按北京时间的自然日查预报。高德在适配器内从坐标查行政区编码，和风直接使用坐标 |
+
+新增供应商时，在 environment 下实现所需的 Providers 函数，传递 AbortSignal，校验响应后映射到共享类型。只在 config.ts 注册该供应商实际提供的能力，补充配置示例与模拟响应测试。无需新增计划表字段，也无需在前端判断供应商。历史地点依靠已保存的名称、地址与坐标展示，不能直接把旧外部 ID 交给另一供应商。
+
+同一能力按配置顺序调用，单个供应商总超时 3 秒，包含适配器内多次请求。错误和超时会触发下一家。有效空搜索或空路线直接返回空数组。预报无对应日期返回 null 并继续查询，所有供应商都未给出结果时，若至少有一次有效的无数据响应则返回 404，否则返回 503。业务请求不携带供应商密钥，响应不转发原始异常。使用备用供应商时，查询坐标也会发送给备用方。
+
+适配器参考了高德的[地点搜索](https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch)、[路径规划](https://lbs.amap.com/api/webservice/guide/api/direction)、[逆地理编码](https://lbs.amap.com/api/webservice/guide/api/georegeo)和[天气查询](https://lbs.amap.com/api/webservice/guide/api/weatherinfo)，以及和风的[每日预报](https://dev.qweather.com/docs/api/weather/weather-daily-forecast/)和[身份认证](https://dev.qweather.com/docs/configuration/authentication/)。
