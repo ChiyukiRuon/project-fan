@@ -1,0 +1,45 @@
+.root {
+    display: grid;
+    gap: 3px;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    font-size: 13px;
+}
+
+.root .row {
+    padding-left: 22px;
+}
+
+.root .row svg {
+    flex: none;
+    margin-left: -22px;
+}
+
+.row strong {
+    font-weight: 650;
+}
+
+.sources {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+}
+
+.sources a {
+    position: relative;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.tip {
+    padding-left: 22px;
+}

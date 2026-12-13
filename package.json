@@ -8,10 +8,12 @@
         "dev": "pnpm --filter @fan/api dev",
         "seed": "pnpm --filter @fan/api seed",
         "db:init": "pnpm --filter @fan/api db:init",
-        "typecheck": "tsc --noEmit",
+        "web": "pnpm --filter @fan/web dev",
+        "build": "pnpm --filter @fan/web build",
+        "typecheck": "tsc --noEmit && tsc -p apps/web",
         "test": "pnpm --filter @fan/api test",
         "check": "pnpm typecheck && pnpm test",
-        "format": "prettier --write \"**/*.ts\""
+        "format": "prettier --write \"**/*.{ts,tsx}\""
     },
     "packageManager": "pnpm@9.9.0",
     "devDependencies": {

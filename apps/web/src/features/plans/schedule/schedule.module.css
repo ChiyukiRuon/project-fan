@@ -1,0 +1,11 @@
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.loading {
+    display: grid;
+    place-items: center;
+    padding: 18px 0;
+}

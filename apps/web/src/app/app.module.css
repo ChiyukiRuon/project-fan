@@ -1,0 +1,21 @@
+.fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.busyRow {
+    display: flex;
+    justify-content: center;
+    padding-top: 12px;
+}
+
+.centered {
+    display: grid;
+    place-items: center;
+    padding: 72px 20px;
+}
