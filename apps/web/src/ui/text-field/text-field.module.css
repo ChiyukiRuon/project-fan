@@ -1,0 +1,22 @@
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+}
+
+.label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--foreground);
+}
+
+.field :global(.input) {
+    width: 100%;
+    --color-field: var(--surface-muted);
+    --border-width-field: 1px;
+    --field-border: var(--line);
+    --field-border-focus: var(--accent);
+    font-size: 16px;
+}

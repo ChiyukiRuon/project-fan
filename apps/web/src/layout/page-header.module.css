@@ -1,0 +1,57 @@
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--foreground);
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.primaryBtn {
+    height: 42px;
+    padding-inline: 18px;
+    font-size: 15px;
+}
+
+.spinning {
+    animation: fan-spin 0.8s linear infinite;
+}
+
+@keyframes fan-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 860px) {
+    .header {
+        margin-bottom: 18px;
+    }
+
+    .title {
+        font-size: 23px;
+    }
+}
+
+@media (max-width: 640px) {
+    .primaryBtn {
+        height: 38px;
+        padding-inline: 13px;
+        font-size: 14px;
+    }
+}

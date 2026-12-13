@@ -1,0 +1,83 @@
+.picker {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    max-height: 44dvh;
+    overscroll-behavior: contain;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+
+.item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--line);
+    transition: background-color var(--duration-fast) ease;
+}
+
+.list > :last-child .item {
+    border-bottom: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .item:hover {
+        background: var(--surface-subtle);
+    }
+}
+
+.item:has(:checked) {
+    background: var(--accent-soft);
+}
+
+.itemLabel {
+    margin-right: auto;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+}
+
+.emptyNotice {
+    margin: 0;
+    padding: 18px 12px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 4px;
+}
+
+.count {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted-strong);
+}
+
+.footerActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+@media (max-width: 380px) {
+    .footer {
+        flex-wrap: wrap;
+    }
+}
