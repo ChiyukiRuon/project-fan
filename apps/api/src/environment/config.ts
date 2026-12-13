@@ -45,6 +45,10 @@ export function configureEnvironment(env: NodeJS.ProcessEnv, request = fetch) {
         })
     }
     return createEnvironment({
+        map: select('map'),
+        convertGps: select('convertGps'),
+        city: select('city'),
+        cities: select('cities'),
         places: select('places', env.PLACE_PROVIDERS),
         routes: select('routes', env.ROUTE_PROVIDERS),
         weather: select('weather', env.WEATHER_PROVIDERS),

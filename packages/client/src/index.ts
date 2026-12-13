@@ -1,4 +1,5 @@
 import type {
+    Coordinates,
     CreatePlan,
     InviteLink,
     InvitePreview,
@@ -9,6 +10,9 @@ import type {
     Profile,
     Place,
     PlaceSearch,
+    SearchCity,
+    CityOption,
+    MapQuery,
     RouteQuery,
     RouteEstimate,
     WeatherQuery,
@@ -53,9 +57,15 @@ export function createClient(base: string, token: string, transport: Transport =
         preview: (token: string) => request<InvitePreview>('invitations/preview', { token }),
         join: (token: string) =>
             request<{ id: string; version: number }>('invitations/join', { token }),
+        convertGps: (point: Coordinates) => request<Coordinates>('environment/convert-gps', point),
+        city: (point: Coordinates) => request<SearchCity>('environment/city', point),
+        cities: () => request<CityOption[]>('environment/cities'),
         places: (query: PlaceSearch) => request<Place[]>('environment/places', query),
+        mapImage: (query: MapQuery) =>
+            request<{ image: string }>('environment/map', query).then((data) => data.image),
         routes: (query: RouteQuery) => request<RouteEstimate[]>('environment/routes', query),
         weather: (query: WeatherQuery) => request<DailyForecast>('environment/weather', query),
     }
 }
 export type Client = ReturnType<typeof createClient>
+export type PlaceClient = Pick<Client, 'places' | 'mapImage' | 'convertGps' | 'city' | 'cities'>

@@ -26,6 +26,18 @@ export {
 } from './plans.ts'
 
 export {
+    distanceMeters,
+    orderByDistance,
+    formatDistance,
+    formatWalkingRoute,
+    MAP_OVERVIEW,
+    MAP_ZOOM,
+    projectToStaticMap,
+    STATIC_MAP_SIZE,
+    type StaticMapPosition,
+} from './environment.ts'
+
+export {
     DIALOG_TITLES,
     EMPTY_SECTION_COPY,
     MEMBER_RESPONSE_LABELS,

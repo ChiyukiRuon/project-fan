@@ -39,6 +39,17 @@ test('plan lifecycle', async (t) => {
         db,
         undefined,
         createEnvironment({
+            city: [async () => ({ name: '广州市', region: '广州市' })],
+            cities: [
+                async () => [
+                    {
+                        name: '广州市',
+                        region: '440100',
+                        province: '广东省',
+                        center: placeResult.coordinates,
+                    },
+                ],
+            ],
             places: [async () => [placeResult]],
             weather: [async () => null],
         }),
@@ -136,6 +147,21 @@ test('plan lifecycle', async (t) => {
         const [place] = await api('owner', base + 'places', 200, { keyword: '餐厅' })
         assert.deepEqual(place, placeResult)
         const { coordinates } = placeResult
+        await api('invalid', base + 'cities', 401, undefined, 'GET')
+        const [manual] = await api('owner', base + 'cities', 200, undefined, 'GET')
+        assert.equal(manual.region, '440100')
+        await api('invalid', base + 'city', 401, coordinates)
+        await api('owner', base + 'city', 400, { ...coordinates, latitude: 100 })
+        const city = await api('owner', base + 'city', 200, coordinates)
+        assert.equal(city.region, '广州市')
+        for (const query of [
+            { keyword: '餐厅', city: city.region },
+            { center: coordinates },
+            { center: coordinates, keyword: '餐厅' },
+        ]) {
+            assert.deepEqual(await api('owner', base + 'places', 200, query), [placeResult])
+        }
+        await api('owner', base + 'places', 400, { center: { ...coordinates, longitude: 181 } })
         await api('owner', base + 'weather', 400, {
             coordinates: { ...coordinates, latitude: 100 },
             date: '2030-01-01',

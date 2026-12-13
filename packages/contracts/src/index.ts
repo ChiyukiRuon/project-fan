@@ -38,10 +38,20 @@ export interface Coordinates {
     latitude: number
 }
 
-export interface PlaceSearch {
-    keyword: string
-    city?: string
+export interface SearchCity {
+    name: string
+    region: string
 }
+
+export interface CityOption extends SearchCity {
+    province: string
+    center: Coordinates
+}
+
+export type PlaceSearch =
+    | { keyword: string; city?: string; origin?: Coordinates }
+    | { center: Coordinates; keyword?: string }
+    | { point: Coordinates }
 
 export interface RouteQuery {
     origin: Coordinates
@@ -66,6 +76,11 @@ export interface DailyForecast {
     dayTemperatureC: number
     nightTemperatureC: number
     attributions: string[]
+}
+
+export interface MapQuery {
+    center: Coordinates
+    zoom: number
 }
 
 export interface Place {

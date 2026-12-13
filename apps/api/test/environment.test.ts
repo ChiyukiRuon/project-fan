@@ -4,12 +4,199 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createEnvironment, EnvironmentUnavailable } from '../src/environment/service.ts'
+import { createEnvironment, EnvironmentUnavailable, queries } from '../src/environment/service.ts'
+import { registerMapSdk } from '../src/amap-js.ts'
+import Fastify from 'fastify'
+import { distanceMeters, orderByDistance } from '@fan/core'
 import { configureEnvironment } from '../src/environment/config.ts'
 
 const coordinates = { longitude: 116.41, latitude: 39.92 }
 const weather = { coordinates, date: '2030-01-02' }
 const credentials = { AMAP_KEY: 'map' }
+
+test('map previews use the requested center and reject provider error payloads', async () => {
+    let target: URL | undefined
+    const service = configureEnvironment(credentials, async (input) => {
+        target = new URL(String(input))
+        return new Response('png', { headers: { 'Content-Type': 'image/png' } })
+    })
+    const query = { center: coordinates, zoom: 15 }
+    assert.equal(await service.map(query), 'data:image/png;base64,cG5n')
+    assert.equal(target?.pathname, '/v3/staticmap')
+    assert.equal(target?.searchParams.get('location'), '116.410000,39.920000')
+    assert.equal(target?.searchParams.get('zoom'), '15')
+    const invalid = configureEnvironment(credentials, async () => Response.json({ status: '0' }))
+    await assert.rejects(invalid.map(query), EnvironmentUnavailable)
+})
+
+test('browser GPS coordinates are converted before use on the map', async () => {
+    let target: URL | undefined
+    const service = configureEnvironment(credentials, async (input) => {
+        target = new URL(String(input))
+        return Response.json({ status: '1', locations: '116.416,39.921' })
+    })
+    assert.deepEqual(await service.convertGps(coordinates), {
+        longitude: 116.416,
+        latitude: 39.921,
+    })
+    assert.equal(target?.pathname, '/v3/assistant/coordinate/convert')
+    assert.equal(target?.searchParams.get('locations'), '116.410000,39.920000')
+    assert.equal(target?.searchParams.get('coordsys'), 'gps')
+})
+
+test('manual city options use city-level codes, retain municipalities and cache the list', async () => {
+    const shanghai = { name: '上海市', adcode: '310000', level: 'province', center: '121.47,31.23' }
+    const guangdong = {
+        name: '广东省',
+        adcode: '440000',
+        level: 'province',
+        center: '113.26,23.13',
+    }
+    const shenzhen = { name: '深圳市', adcode: '440300', level: 'city', center: '114.06,22.54' }
+    const districts = [
+        { ...shanghai, districts: [{ ...shanghai, name: '上海城区', level: 'city' }] },
+        { ...guangdong, districts: [shenzhen, { ...shenzhen, level: 'district', name: '南山区' }] },
+    ]
+    const calls: URL[] = []
+    const service = configureEnvironment(credentials, async (input) => {
+        calls.push(new URL(String(input)))
+        return Response.json({ status: '1', districts: [{ districts }] })
+    })
+    const cities = await service.cities()
+    assert.deepEqual(cities, [
+        {
+            name: '上海市',
+            province: '上海市',
+            region: '310000',
+            center: { longitude: 121.47, latitude: 31.23 },
+        },
+        {
+            name: '深圳市',
+            province: '广东省',
+            region: '440300',
+            center: { longitude: 114.06, latitude: 22.54 },
+        },
+    ])
+    assert.deepEqual(await service.cities(), cities)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0]?.pathname, '/v3/config/district')
+    assert.equal(calls[0]?.searchParams.get('subdistrict'), '2')
+})
+
+test('city search covers the municipality or prefecture and leaves national queries unrestricted', async () => {
+    let address = {
+        province: '上海市',
+        city: [] as string | string[],
+        district: '静安区',
+        adcode: '310106',
+    }
+    const calls: URL[] = []
+    const service = configureEnvironment(credentials, async (input) => {
+        const url = new URL(String(input))
+        calls.push(url)
+        return Response.json({ status: '1', regeocode: { addressComponent: address }, pois: [] })
+    })
+    const shanghai = await service.city(coordinates)
+    assert.deepEqual(shanghai, { name: '上海市', region: '310000' })
+    await service.places({ keyword: '机场', city: shanghai.region })
+    assert.equal(calls[1]?.pathname, '/v5/place/text')
+    assert.equal(calls[1]?.searchParams.get('region'), '310000')
+    assert.equal(calls[1]?.searchParams.get('city_limit'), 'true')
+    assert.equal(calls[1]?.searchParams.has('radius'), false)
+    address = { province: '广东省', city: '广州市', district: '天河区', adcode: '440106' }
+    assert.deepEqual(await service.city(coordinates), { name: '广州市', region: '广州市' })
+    address = { province: '湖北省', city: [], district: '仙桃市', adcode: '429004' }
+    assert.deepEqual(await service.city(coordinates), { name: '仙桃市', region: '429004' })
+    await service.places({ keyword: '机场' })
+    assert.equal(calls.at(-1)?.searchParams.has('region'), false)
+    assert.equal(calls.at(-1)?.searchParams.has('city_limit'), false)
+})
+
+test('city search merges nearby branches once, excludes other cities and sorts from the viewer', async () => {
+    const branch = { name: '餐厅', id: '1', location: '116.52,39.93', pcode: '110000' }
+    const service = configureEnvironment(credentials, async (input) => {
+        const url = new URL(String(input))
+        const pois = url.pathname.endsWith('/around')
+            ? [
+                  branch,
+                  { ...branch, id: '2', location: '116.41,39.921' },
+                  { ...branch, id: '3', pcode: '130000' },
+              ]
+            : [branch]
+        return Response.json({ status: '1', pois })
+    })
+    const results = await service.places({ keyword: '餐厅', city: '110000', origin: coordinates })
+    assert.ok(results)
+    const missing = { placeName: '未定位' }
+    const ordered = orderByDistance([missing, ...results], coordinates)
+    assert.deepEqual(
+        ordered.map((place) => place.reference?.id),
+        ['2', '1', undefined],
+    )
+    assert.equal(Math.round(distanceMeters(coordinates, ordered[0]!.coordinates!)), 111)
+    assert.equal(distanceMeters(coordinates, coordinates), 0)
+})
+
+test('map clicks preserve the exact position and nearby searches use a bounded radius', async () => {
+    const calls: URL[] = []
+    const service = configureEnvironment(credentials, async (input) => {
+        const url = new URL(String(input))
+        calls.push(url)
+        const pois = [
+            { id: '1', name: '餐厅', location: '116.411,39.921' },
+            { id: '2', name: '无坐标', location: '' },
+        ]
+        return Response.json({
+            status: '1',
+            regeocode: { formatted_address: '路口', pois },
+            pois,
+        })
+    })
+    const nearby = {
+        placeName: '餐厅',
+        reference: { provider: 'amap', id: '1' },
+        coordinates: { longitude: 116.411, latitude: 39.921 },
+    }
+    assert.deepEqual(await service.places({ point: coordinates }), [
+        { placeName: '路口', coordinates },
+        nearby,
+    ])
+    assert.equal(calls[0]?.pathname, '/v3/geocode/regeo')
+    assert.equal(calls[0]?.searchParams.get('extensions'), 'all')
+    assert.deepEqual(await service.places({ center: coordinates, keyword: '火锅' }), [nearby])
+    assert.equal(calls[1]?.pathname, '/v5/place/around')
+    assert.equal(calls[1]?.searchParams.get('location'), '116.410000,39.920000')
+    assert.equal(calls[1]?.searchParams.get('keywords'), '火锅')
+    assert.equal(calls[1]?.searchParams.get('radius'), '1500')
+    assert.equal(calls[1]?.searchParams.get('sortrule'), 'distance')
+    assert.deepEqual(await service.places({ center: coordinates }), [nearby])
+    assert.equal(calls[2]?.searchParams.has('keywords'), false)
+    assert.throws(() => queries.places.parse({ point: coordinates, center: coordinates }))
+    assert.throws(() => queries.places.parse({ point: { ...coordinates, latitude: 123 } }))
+})
+
+test('JS map proxy keeps signing credentials on the server and limits upstream paths', async (t) => {
+    const app = Fastify()
+    t.after(() => app.close())
+    let target: URL | undefined
+    registerMapSdk(
+        app,
+        { AMAP_JS_KEY: 'public', AMAP_JS_SECURITY_CODE: 'private' },
+        async (input) => {
+            target = new URL(String(input))
+            return Response.json({ status: '1' })
+        },
+    )
+    const base = '/_AMapService/'
+    assert.deepEqual((await app.inject(base + 'config')).json(), { key: 'public' })
+    assert.equal((await app.inject(base + 'v5/place/text')).statusCode, 404)
+    const response = await app.inject(base + 'v3/iasdkauth?key=other&jscode=other')
+    assert.equal(response.statusCode, 200)
+    assert.equal(target?.hostname, 'restapi.amap.com')
+    assert.equal(target?.searchParams.get('key'), 'public')
+    assert.equal(target?.searchParams.get('jscode'), 'private')
+    assert.ok(!response.body.includes('private'))
+})
 
 test('QWeather requires a developer ID before signing', () => {
     for (const developerId of [undefined, 'ABCDEFGHIJ']) {

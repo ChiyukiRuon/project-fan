@@ -227,6 +227,18 @@ export function buildApp(
     async function checkSession(req: FastifyRequest) {
         await authenticated(req, async () => undefined)
     }
+    app.post('/v1/environment/map', { preHandler: checkSession }, async (req) => ({
+        image: await environment.map(queries.map.parse(req.body)),
+    }))
+    app.post('/v1/environment/convert-gps', { preHandler: checkSession }, async (req) =>
+        environment.convertGps(coordinates.parse(req.body)),
+    )
+    app.get('/v1/environment/cities', { preHandler: checkSession }, async () =>
+        environment.cities(),
+    )
+    app.post('/v1/environment/city', { preHandler: checkSession }, async (req) =>
+        environment.city(coordinates.parse(req.body)),
+    )
     app.post('/v1/environment/places', { preHandler: checkSession }, async (req) =>
         environment.places(queries.places.parse(req.body)),
     )
