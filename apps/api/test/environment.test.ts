@@ -1,3 +1,7 @@
+import { generateKeyPairSync, verify } from 'node:crypto'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createEnvironment, EnvironmentUnavailable } from '../src/environment/service.ts'
@@ -5,7 +9,30 @@ import { configureEnvironment } from '../src/environment/config.ts'
 
 const coordinates = { longitude: 116.41, latitude: 39.92 }
 const weather = { coordinates, date: '2030-01-02' }
-const credentials = { AMAP_KEY: 'map', QWEATHER_HOST: 'weather.example', QWEATHER_KEY: 'weather' }
+const credentials = { AMAP_KEY: 'map' }
+
+test('QWeather requires a developer ID before signing', () => {
+    for (const developerId of [undefined, 'ABCDEFGHIJ']) {
+        assert.throws(
+            () =>
+                configureEnvironment({
+                    QWEATHER_HOST: 'weather.example',
+                    QWEATHER_PROJECT_ID: 'project',
+                    QWEATHER_KEY_ID: 'credential',
+                    QWEATHER_PRIVATE_KEY_FILE: 'unused.pem',
+                    QWEATHER_DEVELOPER_ID: developerId,
+                }),
+            /QWEATHER_DEVELOPER_ID/,
+        )
+    }
+})
+
+test('QWeather rejects legacy API key configuration', () => {
+    assert.throws(
+        () => configureEnvironment({ QWEATHER_HOST: 'weather.example', QWEATHER_KEY: 'old' }),
+        /QWeather/,
+    )
+})
 
 test('capabilities have independent fallback chains and timeouts', async () => {
     let aborted = false
@@ -84,15 +111,47 @@ test('map adapter normalizes places, route units and administrative weather look
     assert.equal(calls.length, 4)
 })
 
-test('weather fallback handles errors and missing dates across providers', async () => {
+test('weather fallback signs QWeather requests and handles missing dates', async (t) => {
+    const directory = mkdtempSync(join(tmpdir(), 'fan-weather-'))
+    t.after(() => rmSync(directory, { recursive: true }))
+    const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+    const file = join(directory, 'private.pem')
+    writeFileSync(file, privateKey.export({ type: 'pkcs8', format: 'pem' }))
     const calls: string[] = []
     const service = configureEnvironment(
-        { ...credentials, WEATHER_PROVIDERS: 'amap,qweather' },
+        {
+            ...credentials,
+            WEATHER_PROVIDERS: 'amap,qweather',
+            QWEATHER_HOST: 'weather.example',
+            QWEATHER_KEY_ID: 'credential',
+            QWEATHER_PROJECT_ID: 'project',
+            QWEATHER_DEVELOPER_ID: 'Q123456789',
+            QWEATHER_PRIVATE_KEY_FILE: file,
+        },
         async (input, init) => {
             const url = new URL(String(input))
             calls.push(url.pathname)
             if (url.hostname === 'restapi.amap.com') return Response.json({ status: '0' })
-            if (new Headers(init?.headers).get('X-QW-Api-Key') !== 'weather') throw new Error()
+            const headers = new Headers(init?.headers)
+            assert.equal(headers.has('X-QW-Api-Key'), false)
+            const authorization = headers.get('Authorization') ?? ''
+            assert.match(authorization, /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/)
+            const [header = '', payload = '', signature = ''] = authorization.slice(7).split('.')
+            assert.ok(
+                verify(
+                    null,
+                    Buffer.from(header + '.' + payload),
+                    publicKey,
+                    Buffer.from(signature, 'base64url'),
+                ),
+            )
+            const decode = (part: string) => JSON.parse(Buffer.from(part, 'base64url').toString())
+            assert.deepEqual(decode(header), { alg: 'EdDSA', kid: 'credential' })
+            const { iss, sub, iat, exp } = decode(payload)
+            assert.equal(iss, 'Q123456789')
+            const now = Math.floor(Date.now() / 1000)
+            assert.equal(sub, 'project')
+            assert.ok(iat <= now && exp > now && exp - iat === 330)
             return Response.json({
                 metadata: { attributions: ['source'] },
                 days: [

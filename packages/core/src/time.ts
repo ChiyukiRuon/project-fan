@@ -1,0 +1,49 @@
+// Fixed offsets are stored as ±HH:MM. Existing plans can still use IANA zones.
+export function offsetString(minutes: number) {
+    const magnitude = Math.abs(minutes)
+    return (
+        (minutes < 0 ? '-' : '+') +
+        String(Math.floor(magnitude / 60)).padStart(2, '0') +
+        ':' +
+        String(magnitude % 60).padStart(2, '0')
+    )
+}
+
+export function zoneOffset(zone: string, instant: string | null) {
+    if (/^[+-]\d\d:\d\d$/.test(zone)) return zone
+    const date = instant ? new Date(instant) : new Date()
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: zone,
+        timeZoneName: 'longOffset',
+    }).formatToParts(date)
+    const label = parts.find((part) => part.type === 'timeZoneName')?.value
+    return label?.slice(3) || '+00:00'
+}
+
+export function clockTime(instant: string | null | undefined, offset: string) {
+    if (!instant) return ''
+    const shift = -Date.parse('1970-01-01T00:00:00' + offset)
+    return new Date(Date.parse(instant) + shift).toISOString().slice(0, 16)
+}
+
+export function instantAt(clock: string, offset: string) {
+    return clock ? new Date(clock + offset).toISOString() : undefined
+}
+
+export const offsets = [
+    ...Array.from({ length: 27 }, (_, i) => (i - 12) * 60),
+    -570,
+    -210,
+    210,
+    270,
+    330,
+    345,
+    390,
+    525,
+    570,
+    630,
+    765,
+    825,
+]
+    .sort((a, b) => a - b)
+    .map(offsetString)

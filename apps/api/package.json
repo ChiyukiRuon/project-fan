@@ -17,6 +17,8 @@
         "zod": "^4"
     },
     "devDependencies": {
+        "@fan/client": "workspace:*",
+        "@fan/core": "workspace:*",
         "@electric-sql/pglite": "^0.3.14",
         "@types/pg": "^8",
         "@types/qrcode": "^1.5",

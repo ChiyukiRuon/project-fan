@@ -35,21 +35,21 @@ const place = z.strictObject({
         .optional(),
     coordinates: coordinates.optional(),
 })
+const timeZone = z
+    .string()
+    .max(80)
+    .refine((zone) => {
+        try {
+            new Intl.DateTimeFormat('en', { timeZone: zone })
+            return true
+        } catch {
+            return false
+        }
+    })
 const createPlan = z
     .strictObject({
         title: z.string().trim().min(1).max(100),
-        timeZone: z
-            .string()
-            .max(80)
-            .refine((zone) => {
-                try {
-                    new Intl.DateTimeFormat('en', { timeZone: zone })
-                    return true
-                } catch {
-                    return false
-                }
-            })
-            .optional(),
+        timeZone: timeZone.optional(),
         meetingAt: dateTime.optional(),
         meetingPlace: place.optional(),
         mealAt: dateTime.optional(),
@@ -61,7 +61,14 @@ const createPlan = z
 
 const version = z.int().positive()
 const actionSchema = z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('invite'), version, userId: z.uuid() }),
+    z
+        .strictObject({
+            kind: z.literal('invite'),
+            version,
+            userId: z.uuid().optional(),
+            inviteeIds: z.array(z.uuid()).min(1).optional(),
+        })
+        .refine((input) => Boolean(input.userId) !== Boolean(input.inviteeIds)),
     z.strictObject({
         kind: z.literal('respond'),
         version,
@@ -78,12 +85,14 @@ const actionSchema = z.discriminatedUnion('kind', [
         .strictObject({
             kind: z.literal('setSchedule'),
             version,
+            timeZone: timeZone.optional(),
             mealAt: dateTime.optional(),
             meetingAt: dateTime.nullable().optional(),
             meetingPlace: place.nullable().optional(),
         })
         .refine(
             (value) =>
+                value.timeZone !== undefined ||
                 value.mealAt !== undefined ||
                 value.meetingAt !== undefined ||
                 value.meetingPlace !== undefined,
@@ -230,6 +239,18 @@ export function buildApp(
         return result
     })
     app.get('/health', async () => ({ ok: true }))
+    app.get('/v1/me', async (req) =>
+        authenticated(
+            req,
+            async (sql, user) =>
+                (
+                    await sql.query(
+                        'SELECT id, display_name AS "displayName" FROM users WHERE id=$1',
+                        [user],
+                    )
+                ).rows[0],
+        ),
+    )
     app.get('/v1/friends', async (req) =>
         authenticated(req, async (sql, user) => {
             const { rows } = await sql.query(
@@ -414,6 +435,16 @@ export function buildApp(
         authenticated(req, async (sql, user) => {
             const { rows } = await sql.query(
                 `SELECT ${columns}, p.owner_id=$1 AS owned, m.response='invited' AS pending
+                ${
+                    (req.query as { participants?: string }).participants === '1'
+                        ? `,
+                    CASE WHEN m.response='accepted' THEN (
+                        SELECT json_agg(u.display_name ORDER BY a.responded_at, u.id)
+                        FROM plan_members a JOIN users u ON u.id=a.user_id
+                        WHERE a.plan_id=p.id AND a.response='accepted'
+                    ) END AS participants`
+                        : ''
+                }
                  FROM plan_members m JOIN plans p ON p.id=m.plan_id
                  WHERE m.user_id=$1 AND (
                     (m.response='invited' AND p.outcome IS NULL)
@@ -562,7 +593,7 @@ export function buildApp(
                     status = action.status
             }
             const { rows } = await sql.query(
-                `UPDATE plans AS p SET status=$2,selected_option_id=$3,meal_at=$4,meeting_at=$5,meeting_place=$6,version=version+1,updated_at=clock_timestamp(),
+                `UPDATE plans AS p SET status=$2,selected_option_id=$3,meal_at=$4,meeting_at=$5,meeting_place=$6,time_zone=$7,version=version+1,updated_at=clock_timestamp(),
             outcome=CASE WHEN $2 IN ('completed','cancelled') THEN $2 ELSE outcome END WHERE id=$1 RETURNING ${columns}`,
                 [
                     id,
@@ -571,6 +602,9 @@ export function buildApp(
                     mealAt,
                     meetingAt,
                     meetingPlace ? JSON.stringify(meetingPlace) : null,
+                    action.kind === 'setSchedule'
+                        ? (action.timeZone ?? plan.timeZone)
+                        : plan.timeZone,
                 ],
             )
             const next = plan.version + 1
@@ -578,7 +612,8 @@ export function buildApp(
                 'INSERT INTO plan_events(plan_id,version,actor_id,kind,payload) VALUES ($1,$2,$3,$4,$5)',
                 [id, next, user, action.kind, JSON.stringify(action)],
             )
-            if (action.kind === 'invite') await invite(sql, id, user, [action.userId], next)
+            if (action.kind === 'invite')
+                await invite(sql, id, user, action.inviteeIds ?? [action.userId!], next)
             const timeChanged =
                 action.kind === 'setSchedule' &&
                 (action.mealAt !== undefined || action.meetingAt !== undefined)

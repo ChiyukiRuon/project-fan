@@ -52,7 +52,7 @@ test('plan lifecycle', async (t) => {
         const { rows } = await query('INSERT INTO users(display_name) VALUES ($1) RETURNING id', [
             name,
         ])
-        const id = rows[0]!.id
+        const id = String(rows[0]!.id)
         await query("INSERT INTO sessions VALUES ($1,$2,now()+interval '1 day')", [
             digest(name),
             id,
@@ -100,6 +100,36 @@ test('plan lifecycle', async (t) => {
     await api('invalid', '/v1/me/plans', 401, undefined, 'GET')
     await request('owner', '', 404)
     await request('owner', '', 400, { title: '  ' })
+    await t.test('batch invitation is atomic and time zone changes are versioned', async () => {
+        const a = await account('batch-a')
+        const b = await account('batch-b')
+        await account('batch-host')
+        for (const userId of [a, b]) await api('batch-host', '/v1/friends', 200, { userId })
+        const plan = await request('batch-host', '', 201, { title: 'Batch', timeZone: '+05:45' })
+        const path = '/' + plan.id
+        const post = (expected: number, inviteeIds: string[]) =>
+            request('batch-host', path + '/actions', expected, {
+                kind: 'invite',
+                version: 1,
+                inviteeIds,
+            })
+        await post(400, [])
+        await post(409, [a, randomUUID()])
+        await post(409, [a, a])
+        assert.equal((await request('batch-host', path, 200)).members.length, 1)
+        const invited = await post(200, [a, b])
+        assert.equal(invited.version, 2)
+        assert.equal(invited.timeZone, '+05:45')
+        assert.equal((await request('batch-host', path, 200)).members.length, 3)
+        const updated = await request('batch-host', path + '/actions', 200, {
+            kind: 'setSchedule',
+            version: 2,
+            timeZone: '-03:30',
+            mealAt: '2099-01-02T00:15:00-03:30',
+        })
+        assert.equal(updated.timeZone, '-03:30')
+        assert.equal(updated.mealAt, '2099-01-02T03:45:00.000Z')
+    })
     await t.test('environment requests and provider-specific place references', async () => {
         const base = '/v1/environment/'
         await api('invalid', base + 'places', 401, { keyword: '餐厅' })
@@ -619,6 +649,11 @@ test('plan lifecycle', async (t) => {
     await t.test('my plans are scoped to the session and grouped by role and outcome', async () => {
         await account('host')
         const member = await account('member')
+        assert.deepEqual(await api('member', '/v1/me', 200, undefined, 'GET'), {
+            id: member,
+            displayName: 'member',
+        })
+        const withNames = () => api('member', '/v1/me/plans?participants=1', 200, undefined, 'GET')
         const mine = (name: string) => api(name, '/v1/me/plans', 200, undefined, 'GET')
         const empty = { created: [], pending: [], joined: [], past: [] }
         await api('host', '/v1/friends', 200, { userId: member })
@@ -631,6 +666,7 @@ test('plan lifecycle', async (t) => {
             })
         const plan = await create()
         assert.deepEqual(await mine('member'), { ...empty, pending: [plan] })
+        assert.equal((await withNames()).pending[0].participants, null)
         assert.deepEqual(await mine('host'), { ...empty, created: [plan] })
         const actions = '/' + plan.id + '/actions'
         const joined = await request('member', actions, 200, {
@@ -639,6 +675,7 @@ test('plan lifecycle', async (t) => {
             version: 1,
         })
         assert.deepEqual(await mine('member'), { ...empty, joined: [joined] })
+        assert.deepEqual((await withNames()).joined[0].participants.sort(), ['host', 'member'])
         const completed = await request('host', actions, 200, {
             kind: 'transition',
             status: 'completed',

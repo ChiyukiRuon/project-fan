@@ -1,3 +1,4 @@
+import { createPrivateKey, sign } from 'node:crypto'
 import { z } from 'zod'
 import type { Providers } from './service.ts'
 
@@ -18,7 +19,20 @@ const forecast = z.object({
 })
 const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })
 
-export function qweather(host: string, key: string, request = fetch): Providers['weather'][number] {
+type Credentials = { developerId: string; projectId: string; keyId: string; privateKey: Buffer }
+
+function encode(value: object) {
+    return Buffer.from(JSON.stringify(value)).toString('base64url')
+}
+
+export function qweather(
+    host: string,
+    { developerId, projectId, keyId, privateKey }: Credentials,
+    request = fetch,
+): Providers['weather'][number] {
+    const key = createPrivateKey(privateKey)
+    if (key.asymmetricKeyType !== 'ed25519') throw new Error('QWeather requires an Ed25519 key')
+    const header = encode({ alg: 'EdDSA', kid: keyId })
     const domain = z
         .string()
         .regex(/^[a-z0-9.-]+$/i)
@@ -30,10 +44,14 @@ export function qweather(host: string, key: string, request = fetch): Providers[
             'https://' + domain,
         )
         url.searchParams.set('days', '10')
+        const now = Math.floor(Date.now() / 1000)
+        const payload = encode({ iss: developerId, sub: projectId, iat: now - 30, exp: now + 300 })
+        const input = header + '.' + payload
+        const signature = sign(null, Buffer.from(input), key).toString('base64url')
         const response = await request(url, {
             signal,
             redirect: 'error',
-            headers: { 'X-QW-Api-Key': key },
+            headers: { Authorization: 'Bearer ' + input + '.' + signature },
         })
         if (!response.ok) throw new Error('upstream')
         const data = forecast.parse(await response.json())

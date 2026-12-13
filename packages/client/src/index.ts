@@ -1,0 +1,61 @@
+import type {
+    CreatePlan,
+    InviteLink,
+    InvitePreview,
+    MyPlans,
+    PlanAction,
+    PlanDetail,
+    PlanSummary,
+    Profile,
+    Place,
+    PlaceSearch,
+    RouteQuery,
+    RouteEstimate,
+    WeatherQuery,
+    DailyForecast,
+} from '@fan/contracts'
+
+type Transport = (
+    url: string,
+    init: { method: 'GET' | 'POST' | 'DELETE'; headers: Record<string, string>; body?: string },
+) => Promise<Response>
+export function createClient(base: string, token: string, transport: Transport = fetch) {
+    async function request<T>(
+        path: string,
+        body?: unknown,
+        method: 'GET' | 'POST' | 'DELETE' = body ? 'POST' : 'GET',
+    ): Promise<T> {
+        const response = await transport(base + '/v1/' + path, {
+            method,
+            headers: {
+                ...(token && { authorization: 'Bearer ' + token }),
+                ...(body ? { 'Content-Type': 'application/json' } : {}),
+            },
+            body: JSON.stringify(body),
+        })
+        if (response.status === 204) return undefined as T
+        const data = await response.json().catch(() => null)
+        if (!response.ok || data === null) throw new Error(data?.error ?? 'network')
+        return data
+    }
+    return {
+        me: () => request<Profile>('me'),
+        plans: () => request<MyPlans>('me/plans?participants=1'),
+        detail: (id: string) => request<PlanDetail>('plans/' + id),
+        create: (input: CreatePlan) => request<PlanSummary>('plans', input),
+        act: ({ id, version }: PlanSummary, action: PlanAction) =>
+            request<PlanSummary>('plans/' + id + '/actions', { ...action, version }),
+        friends: () => request<Profile[]>('friends'),
+        add: (userId: string) => request<Profile>('friends', { userId }),
+        remove: (id: string) => request<void>('friends/' + id, undefined, 'DELETE'),
+        share: (id: string) => request<InviteLink>('plans/' + id + '/invite-link'),
+        reset: (id: string) => request<void>('plans/' + id + '/invite-link', undefined, 'DELETE'),
+        preview: (token: string) => request<InvitePreview>('invitations/preview', { token }),
+        join: (token: string) =>
+            request<{ id: string; version: number }>('invitations/join', { token }),
+        places: (query: PlaceSearch) => request<Place[]>('environment/places', query),
+        routes: (query: RouteQuery) => request<RouteEstimate[]>('environment/routes', query),
+        weather: (query: WeatherQuery) => request<DailyForecast>('environment/weather', query),
+    }
+}
+export type Client = ReturnType<typeof createClient>

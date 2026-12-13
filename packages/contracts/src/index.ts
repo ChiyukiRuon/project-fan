@@ -87,6 +87,7 @@ export interface CreatePlan {
 }
 
 export interface PlanSummary {
+    participants?: string[] | null
     id: string
     title: string
     status: PlanStatus
@@ -106,3 +107,53 @@ export interface MyPlans {
     joined: PlanSummary[]
     past: PlanSummary[]
 }
+
+export interface Profile {
+    id: string
+    displayName: string
+}
+
+export interface PlanDetail extends PlanSummary {
+    ownerId: string
+    response: 'accepted' | 'invited'
+    options: {
+        id: string
+        proposedBy: string
+        placeName: string
+        address: string | null
+        reference: Place['reference'] | null
+        coordinates: Coordinates | null
+        votes: number
+        supported: boolean
+    }[]
+    members?: {
+        userId: string
+        response: 'invited' | 'accepted' | 'declined'
+        inviterId: string | null
+        inviteMethod: InviteMethod | null
+    }[]
+    history?: {
+        version: number
+        actorId: string
+        kind: string
+        createdAt: string
+        payload: unknown
+    }[]
+}
+
+export type PlanAction =
+    | { kind: 'invite'; userId: string }
+    | { kind: 'invite'; inviteeIds: string[] }
+    | { kind: 'respond'; response: 'accepted' | 'declined' }
+    | { kind: 'transition'; status: 'discussing' | 'completed' | 'cancelled' | 'archived' }
+    | {
+          kind: 'setSchedule'
+          timeZone?: string
+          mealAt?: string
+          meetingAt?: string | null
+          meetingPlace?: Place | null
+      }
+    | { kind: 'propose'; places: Place[] }
+    | { kind: 'vote'; optionId: string; support: boolean }
+    | { kind: 'confirm'; optionId: string }
+    | { kind: 'confirm'; mealPlace: Place }

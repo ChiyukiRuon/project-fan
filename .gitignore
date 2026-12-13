@@ -33,19 +33,11 @@ test-results/
 *.pid
 *.pid.lock
 
-# Flutter 与 Dart
-.dart_tool/
-.packages
-.flutter-plugins
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-**/doc/api/
-**/lib/generated_plugin_registrant.dart
-**/flutter/ephemeral/
-**/android/app/debug/
-**/android/app/profile/
-**/android/app/release/
+# React Native 与 Metro
+.metro-cache/
+.metro-health-check*
+*.jsbundle
+*.hbc
 
 # Android 本地构建与签名
 .gradle/
@@ -58,14 +50,10 @@ test-results/
 
 # iOS 与 macOS
 Pods/
-.symlinks/
+.xcode.env.local
 DerivedData/
 xcuserdata/
 *.xcuserstate
-**/Flutter/Generated.xcconfig
-**/Flutter/flutter_export_environment.sh
-**/ios/Flutter/.last_build_id
-**/ios/Runner/GeneratedPluginRegistrant.*
 *.p12
 *.mobileprovision
 

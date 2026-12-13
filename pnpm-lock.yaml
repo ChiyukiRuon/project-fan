@@ -39,6 +39,12 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.3.14
         version: 0.3.16
+      '@fan/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@fan/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@types/pg':
         specifier: ^8
         version: 8.23.1
@@ -67,7 +73,19 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
 
+  packages/client:
+    dependencies:
+      '@fan/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
   packages/contracts: {}
+
+  packages/core:
+    dependencies:
+      '@fan/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
 packages:
 

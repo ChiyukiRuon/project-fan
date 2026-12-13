@@ -22,6 +22,7 @@ Invoke-RestMethod -Uri $url -Headers $headers
 | 方法与路径 | 说明 |
 | --- | --- |
 | GET /health | 进程存活检查，免认证 |
+| GET /v1/me | 当前会话的 id、displayName，可用 id 添加好友 |
 | POST /v1/plans | 仅 title 必填，返回 201 和计划摘要。每个方案可附加 address、reference 和 coordinates，坐标包含 longitude 和 latitude |
 | GET /v1/me/plans | 按当前登录账号返回 created、pending、joined、past 四组计划摘要，无需参数 |
 | GET /v1/plans/:id | 返回摘要、ownerId、本人 response、options。已接受成员另有 members 和 history |
@@ -29,7 +30,7 @@ Invoke-RestMethod -Uri $url -Headers $headers
 
 ## 我的计划
 
-各组按最近更新时间倒序排列。仅使用会话中的用户身份，已拒绝的邀请不进入列表。
+各组按最近更新时间倒序排列。仅使用会话中的用户身份，已拒绝的邀请不进入列表。传入 `?participants=1` 时，每个摘要额外返回 participants，为已参加者的昵称数组。待响应者收到 null，默认省略该字段。
 
 - created 包含我创建的全部计划，包括已取消和已归档的计划。
 - pending 包含我尚未响应且计划未结束的好友邀请。接受后移入 joined，拒绝或计划结束后移除。
@@ -90,12 +91,14 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 | kind | 附加字段 | 允许的操作者 |
 | --- | --- | --- |
 | transition | status 取 discussing、completed、cancelled 或 archived，须符合[状态图](architecture.md) | 任一已加入成员可从 draft 开启 discussing，其他操作仅限发起人 |
-| invite | userId | 所有已加入成员，可邀请自己的好友 |
+| invite | inviteeIds 非空数组，兼容原有单人 userId，两者只能传一个 | 所有已加入成员，可邀请自己的好友。整批只增加一个版本，任意一人不可邀请时整批回滚 |
 | respond | response 取 accepted 或 declined | 待响应者 |
-| setSchedule | meetingAt、meetingPlace、mealAt 至少提交一项。时间使用带时区的 ISO 格式。省略保留原值，集合字段传 null 可清除 | 发起人 |
+| setSchedule | timeZone、meetingAt、meetingPlace、mealAt 至少提交一项。时间使用带时区的 ISO 格式。省略保留原值，集合字段传 null 可清除 | 发起人 |
 | propose | places，每次提交 1 到 20 个地点，可多次提交 | 协商中的已接受成员 |
 | vote | optionId、布尔值 support，false 表示撤票 | 已接受成员 |
 | confirm | optionId 或 mealPlace 二选一，可跳过协商 | 发起人 |
+
+创建和修改安排时，timeZone 支持固定偏移（如 `+08:00`）与已有的 IANA 时区（如 `Asia/Shanghai`）。只提交时区会保留已存的时间点。Web 端更改时区时会同时提交按新偏移换算后的用餐和集合时间。
 
 手动进入 discussing 后，成员可提交 `{"kind":"propose","version":2,"places":[{"placeName":"甲餐厅"},{"placeName":"乙餐厅"}]}`。需要直接定地点时，发起人可在草稿阶段提交 `{"kind":"confirm","version":1,"mealPlace":{"placeName":"甲餐厅"}}`。
 
@@ -123,7 +126,17 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 
 手填地点可省略 reference。天气的日间和夜间温度使用摄氏度，高德取白天和夜间温度，和风取白天最高与夜间最低。展示天气时保留来源信息。
 
-服务端在根目录 .env 中配置 AMAP_KEY，或成对配置 QWEATHER_HOST 和 QWEATHER_KEY。和风主机仅填域名，不含协议与路径。以下示例需要两套凭证。
+服务端在根目录 `.env` 中配置高德的 `AMAP_KEY` 或和风天气的 JWT 凭据，也可以同时配置两者。和风天气已停用旧配置 `QWEATHER_KEY`，请按[身份认证文档](https://dev.qweather.com/docs/configuration/authentication/)在控制台上传 Ed25519 公钥，并填写以下配置。
+
+```dotenv
+QWEATHER_HOST=控制台的专属域名
+QWEATHER_DEVELOPER_ID=控制台设置中的开发者ID
+QWEATHER_PROJECT_ID=项目ID
+QWEATHER_KEY_ID=凭据ID
+QWEATHER_PRIVATE_KEY_FILE=qweather-private.local.pem
+```
+
+主机仅填域名，不含协议与路径。在控制台「设置」中查找以 Q 开头的 10 位开发者 ID（`iss`），在「项目管理」中查找项目 ID（`sub`）和凭据 ID（`kid`）。私钥文件使用 PEM 格式，路径相对于仓库根目录，也可使用绝对路径。私钥仅保存在服务端。服务端在每次请求时自动签发短期 JWT。以下供应商顺序示例需要两套凭证。
 
 ```dotenv
 PLACE_PROVIDERS=amap
