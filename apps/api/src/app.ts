@@ -4,6 +4,7 @@ import {
     createEnvironment,
     EnvironmentUnavailable,
 } from './environment/service.ts'
+import { createWeatherCache } from '@fan/core'
 import Fastify from 'fastify'
 import QRCode from 'qrcode'
 import type { InviteLink, InvitePreview } from '@fan/contracts'
@@ -245,10 +246,11 @@ export function buildApp(
     app.post('/v1/environment/routes', { preHandler: checkSession }, async (req) =>
         environment.routes(queries.routes.parse(req.body)),
     )
+    const weather = createWeatherCache(environment.weather)
     app.post('/v1/environment/weather', { preHandler: checkSession }, async (req) => {
-        const result = await environment.weather(queries.weather.parse(req.body))
+        const result = await weather(queries.weather.parse(req.body))
         if (!result) throw new Failure(404, 'forecast_unavailable')
-        return result
+        return { ...result.forecast, validForMs: Math.max(0, result.expiresAt - Date.now()) }
     })
     app.get('/health', async () => ({ ok: true }))
     app.get('/v1/me', async (req) =>

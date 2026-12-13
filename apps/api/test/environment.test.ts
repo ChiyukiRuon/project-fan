@@ -293,7 +293,9 @@ test('map adapter normalizes places, route units and administrative weather look
         await service.routes({ mode: 'driving', origin: coordinates, destination: coordinates }),
         [{ distanceMeters: 820, durationSeconds: 260 }],
     )
-    assert.equal((await service.weather(weather))?.nightTemperatureC, 12)
+    const forecast = await service.weather(weather)
+    assert.ok(forecast && 'nightTemperatureC' in forecast)
+    assert.equal(forecast.nightTemperatureC, 12)
     assert.equal(calls[3]?.searchParams.get('city'), '110101')
     assert.equal(calls.length, 4)
 })

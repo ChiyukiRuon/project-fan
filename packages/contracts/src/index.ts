@@ -67,7 +67,21 @@ export interface RouteEstimate {
 export interface WeatherQuery {
     coordinates: Coordinates
     date: string
+    mealAt?: string
 }
+
+export interface HourlyForecast {
+    date: string
+    forecastTime: string
+    condition: string
+    temperatureC: number
+    feelsLikeC?: number
+    precipitationProbability?: number
+    windScale?: number
+    attributions: string[]
+}
+
+export type WeatherForecast = DailyForecast | HourlyForecast
 
 export interface DailyForecast {
     date: string

@@ -16,7 +16,7 @@ import type {
     RouteQuery,
     RouteEstimate,
     WeatherQuery,
-    DailyForecast,
+    WeatherForecast,
 } from '@fan/contracts'
 
 type Transport = (
@@ -64,7 +64,8 @@ export function createClient(base: string, token: string, transport: Transport =
         mapImage: (query: MapQuery) =>
             request<{ image: string }>('environment/map', query).then((data) => data.image),
         routes: (query: RouteQuery) => request<RouteEstimate[]>('environment/routes', query),
-        weather: (query: WeatherQuery) => request<DailyForecast>('environment/weather', query),
+        weather: (query: WeatherQuery) =>
+            request<WeatherForecast & { validForMs: number }>('environment/weather', query),
     }
 }
 export type Client = ReturnType<typeof createClient>

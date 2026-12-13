@@ -7,7 +7,6 @@ import type { Providers } from './service.ts'
 
 export function configureEnvironment(env: NodeJS.ProcessEnv, request = fetch) {
     const registry: Record<string, Partial<{ [K in keyof Providers]: Providers[K][number] }>> = {}
-    if (env.AMAP_KEY) registry.amap = amap(env.AMAP_KEY, request)
     const { QWEATHER_HOST: host, QWEATHER_PROJECT_ID: projectId, QWEATHER_KEY_ID: keyId } = env
     const developerId = env.QWEATHER_DEVELOPER_ID
     if (host || developerId || projectId || keyId || env.QWEATHER_KEY) {
@@ -26,6 +25,8 @@ export function configureEnvironment(env: NodeJS.ProcessEnv, request = fetch) {
             ),
         }
     }
+
+    if (env.AMAP_KEY) registry.amap = amap(env.AMAP_KEY, request)
 
     function select<K extends keyof Providers>(
         capability: K,

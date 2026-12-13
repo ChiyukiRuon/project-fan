@@ -30,6 +30,8 @@ export {
     orderByDistance,
     formatDistance,
     formatWalkingRoute,
+    formatWeatherSummary,
+    weatherAdvice,
     MAP_OVERVIEW,
     MAP_ZOOM,
     projectToStaticMap,
@@ -50,6 +52,7 @@ export {
 } from './labels.ts'
 
 export { ERROR_MESSAGES, getErrorText } from './errors.ts'
+export { createWeatherCache, weatherTtlMs } from './weather.ts'
 
 export type {
     AccountViewProps,

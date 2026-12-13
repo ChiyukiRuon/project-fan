@@ -8,8 +8,9 @@ import type {
     RouteEstimate,
     RouteQuery,
     WeatherQuery,
-    DailyForecast,
+    WeatherForecast,
 } from '@fan/contracts'
+import { formatWeatherDate } from '@fan/core'
 import { z } from 'zod'
 
 export const coordinates = z.strictObject({
@@ -35,7 +36,13 @@ export const queries = {
         destination: coordinates,
         mode: z.enum(['walking', 'driving']),
     }),
-    weather: z.strictObject({ coordinates, date: z.iso.date() }),
+    weather: z
+        .strictObject({
+            coordinates,
+            date: z.iso.date(),
+            mealAt: z.iso.datetime({ offset: true }).optional(),
+        })
+        .refine(({ date, mealAt }) => !mealAt || formatWeatherDate(mealAt) === date),
 }
 
 export type Provider<Input, Output> = (input: Input, signal: AbortSignal) => Promise<Output>
@@ -46,7 +53,7 @@ export interface Providers {
     map: Provider<MapQuery, string>[]
     places: Provider<PlaceSearch, Place[]>[]
     routes: Provider<RouteQuery, RouteEstimate[]>[]
-    weather: Provider<WeatherQuery, DailyForecast | null>[]
+    weather: Provider<WeatherQuery, WeatherForecast | null>[]
 }
 
 export class EnvironmentUnavailable extends Error {}
