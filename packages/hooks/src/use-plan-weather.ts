@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Client } from '@fan/client'
-import type { PlanDetail, PlanSummary, WeatherForecast } from '@fan/contracts'
-import { createWeatherCache, formatWalkingRoute, formatWeatherDate, weatherTtlMs } from '@fan/core'
+import type { PlanSummary, WeatherForecast } from '@fan/contracts'
+import { createWeatherCache, formatWeatherDate, weatherTtlMs } from '@fan/core'
 
 const caches = new WeakMap<Client['weather'], ReturnType<typeof createWeatherCache>>()
 
@@ -66,34 +66,4 @@ export function usePlanWeather(
     }
     if (!enabled) return null
     return result?.key === key ? result.state : { message: '正在获取用餐时段天气…' }
-}
-
-export function usePlanEnvironment(
-    plan: PlanDetail,
-    api: Pick<Client, 'routes'>,
-    run: (task: () => Promise<void>) => void,
-) {
-    const [routeInfo, setRouteInfo] = useState('')
-
-    const destination = plan.mealPlace?.coordinates
-    const origin = plan.meetingPlace?.coordinates
-    const canQueryRoute = Boolean(destination && origin)
-
-    const queryWalkingRoute = useCallback(() => {
-        if (!destination || !origin) return
-        run(async () => {
-            const [route] = await api.routes({
-                origin,
-                destination,
-                mode: 'walking',
-            })
-            setRouteInfo(formatWalkingRoute(route))
-        })
-    }, [api, destination, origin, run])
-
-    return {
-        canQueryRoute,
-        routeInfo,
-        queryWalkingRoute,
-    }
 }
