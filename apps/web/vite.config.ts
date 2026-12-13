@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => {
         'AMAP_JS_',
         'QWEATHER_',
         'WEATHER_PROVIDERS',
+        'ROUTE_PROVIDERS',
     ])
     async function installMapProxy(server: ViteDevServer | PreviewServer) {
         const path = pathToFileURL(resolve('../api/src/amap-js.ts')).href
@@ -25,7 +26,7 @@ export default defineConfig(({ mode }) => {
     }
     return {
         server: {
-            host: '127.0.0.1',
+            host: '0.0.0.0',
             port: 5173,
             strictPort: true,
             proxy: { '/v1': 'http://127.0.0.1:' + (env.PORT || 3000) },
