@@ -50,13 +50,14 @@
 }
 
 .actionRow {
+    justify-content: flex-end;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
 }
 
-.envResults {
+.weather {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -66,22 +67,8 @@
     background: var(--surface-subtle);
 }
 
-.envItem {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    font-size: 13.5px;
-    color: var(--muted-strong);
-    line-height: 1.5;
-}
-
-.envIcon {
-    color: var(--accent);
-    flex: none;
-    margin-top: 2px;
-}
-
 .respondCard {
+    width: 100%;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -156,6 +143,10 @@
     flex: none;
 }
 
+.discuss {
+    align-self: flex-end;
+}
+
 .proposeBox {
     display: flex;
     flex-direction: column;
@@ -164,45 +155,6 @@
     border-radius: var(--radius-md);
     border: 1px solid var(--line);
     background: var(--surface-subtle);
-}
-
-.memberList {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.memberRow {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.memberName {
-    flex: 1;
-    min-width: 0;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--foreground);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.memberBadge {
-    font-size: 12px;
-    font-weight: 600;
-    padding: 2px 9px;
-    border-radius: var(--radius-pill);
-    flex: none;
-}
-
-.inviteBlock {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
 }
 
 .timeline {
@@ -246,15 +198,6 @@
     color: var(--muted);
 }
 
-.footerActions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
-}
-
 @media (max-width: 480px) {
     .optionCard {
         flex-direction: column;
@@ -263,5 +206,17 @@
 
     .optionActions {
         justify-content: flex-end;
+    }
+}
+
+@media (max-width: 420px) {
+    .planAction {
+        padding-inline: 10px;
+    }
+}
+
+@media (max-width: 380px) {
+    .planAction svg {
+        display: none;
     }
 }

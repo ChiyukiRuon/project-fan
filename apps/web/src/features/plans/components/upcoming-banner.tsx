@@ -1,17 +1,43 @@
 import { ArrowRight, CalendarDays, Clock3, MapPin } from 'lucide-react'
 import type { Client } from '@fan/client'
-import { formatPlanTime, type UpcomingBannerProps } from '@fan/core'
-import { usePlanWeather } from '@fan/hooks'
+import { formatDepartureTime, formatPlanTime, formatTravelDuration } from '@fan/core'
+import type { UpcomingBannerProps } from '@fan/core'
+import { useMyTravelTime, usePlanWeather } from '@fan/hooks'
 import { PlanWeather } from './plan-weather'
 import { PlanCardMap, type CardMapLoader } from './plan-card-map'
+import { travelModes } from './travel-modes'
 import styles from './upcoming-banner.module.css'
 
 interface WebUpcomingBannerProps extends UpcomingBannerProps {
     loadMap: CardMapLoader
-    api: Pick<Client, 'weather'>
+    api: Pick<Client, 'weather' | 'travelTimes'>
+    userId?: string
 }
 
-export function UpcomingBanner({ next, onPress, loadMap, api }: WebUpcomingBannerProps) {
+interface DepartureProps {
+    api: Pick<Client, 'travelTimes'>
+    planId: string
+    optionId: string
+    userId: string
+    mealAt: string
+}
+
+function Departure({ api, planId, optionId, userId, mealAt }: DepartureProps) {
+    const travel = useMyTravelTime(api, planId, optionId, userId)
+    if (!travel) return null
+    const { Icon, label } = travelModes[travel.mode]
+    return (
+        <span className={styles.departure}>
+            <Icon size={16} aria-hidden="true" />
+            <strong>建议 {formatDepartureTime(mealAt, travel.durationSeconds)} 出发</strong>
+            <span>
+                {label} · {formatTravelDuration(travel.durationSeconds)}
+            </span>
+        </span>
+    )
+}
+
+export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcomingBannerProps) {
     const center = next?.mealPlace?.coordinates
     const weather = usePlanWeather(next, api)
     return (
@@ -49,6 +75,16 @@ export function UpcomingBanner({ next, onPress, loadMap, api }: WebUpcomingBanne
                     <span className={styles.subtitle}>
                         发起一场新饭局，定好时间或让朋友投票选餐厅
                     </span>
+                )}
+
+                {next?.mealAt && next.selectedOptionId && userId && (
+                    <Departure
+                        api={api}
+                        planId={next.id}
+                        optionId={next.selectedOptionId}
+                        userId={userId}
+                        mealAt={next.mealAt}
+                    />
                 )}
 
                 {!next && (

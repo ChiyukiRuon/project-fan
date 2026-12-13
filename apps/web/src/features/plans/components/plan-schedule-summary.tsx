@@ -6,25 +6,8 @@ export function PlanScheduleSummary({ plan }: PlanScheduleSummaryProps) {
     const hasMeeting = Boolean(plan.meetingPlace || plan.meetingAt)
     return (
         <div className={styles.card}>
-            <div className={styles.row}>
-                <span className={styles.iconWrap} aria-hidden="true">
-                    <Utensils size={16} />
-                </span>
-                <div className={styles.info}>
-                    <span className={styles.label}>用餐安排</span>
-                    <span className={styles.primary}>{plan.mealPlace?.placeName ?? '地点待定'}</span>
-                    {plan.mealPlace?.address && (
-                        <span className={styles.secondary}>{plan.mealPlace.address}</span>
-                    )}
-                    <span className={styles.time}>
-                        <Clock3 size={13} aria-hidden="true" />
-                        {formatPlanTime(plan.mealAt)}
-                    </span>
-                </div>
-            </div>
-
             {hasMeeting && (
-                <div className={[styles.row, styles.divider].join(' ')}>
+                <div className={styles.row}>
                     <span className={styles.iconWrap} aria-hidden="true">
                         <Flag size={16} />
                     </span>
@@ -43,6 +26,25 @@ export function PlanScheduleSummary({ plan }: PlanScheduleSummaryProps) {
                     </div>
                 </div>
             )}
+
+            <div className={styles.row}>
+                <span className={styles.iconWrap} aria-hidden="true">
+                    <Utensils size={16} />
+                </span>
+                <div className={styles.info}>
+                    <span className={styles.label}>用餐安排</span>
+                    <span className={styles.primary}>
+                        {plan.mealPlace?.placeName ?? '地点待定'}
+                    </span>
+                    {plan.mealPlace?.address && (
+                        <span className={styles.secondary}>{plan.mealPlace.address}</span>
+                    )}
+                    <span className={styles.time}>
+                        <Clock3 size={13} aria-hidden="true" />
+                        {formatPlanTime(plan.mealAt)}
+                    </span>
+                </div>
+            </div>
         </div>
     )
 }

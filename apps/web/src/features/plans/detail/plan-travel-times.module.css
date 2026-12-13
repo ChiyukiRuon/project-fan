@@ -1,0 +1,154 @@
+.card,
+.destination,
+.suggestions {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+}
+
+.card {
+    padding: 10px 14px;
+}
+
+.header,
+.header h4,
+.row,
+.mode,
+.destination {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.header {
+    justify-content: space-between;
+}
+
+.header h4 {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.header svg,
+.destination svg,
+.duration,
+.editor .locate {
+    color: var(--accent-text);
+}
+
+.row {
+    border-top: 1px solid var(--line);
+    margin-top: 10px;
+    padding-top: 10px;
+    font-size: 14px;
+}
+
+.person {
+    min-width: 0;
+    flex: 1;
+}
+
+.person strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mode,
+.hint,
+.suggestions span,
+.person time {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.mode {
+    gap: 4px;
+}
+
+.person time {
+    font-size: 11px;
+}
+
+.editor,
+.field,
+.modes button,
+.suggestions button {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 6px;
+}
+
+.editor {
+    gap: 16px;
+}
+
+.editor .locate {
+    align-self: flex-end;
+}
+
+.destination {
+    padding: 12px;
+    background: var(--surface-subtle);
+    font-size: 14px;
+}
+
+.destination svg {
+    flex: none;
+}
+
+.suggestions {
+    max-height: 180px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.suggestions p,
+.suggestions button {
+    padding: 10px 12px;
+}
+
+.suggestions button {
+    gap: 2px;
+    width: 100%;
+    text-align: left;
+    font-size: 14px;
+}
+
+.suggestions button + button {
+    border-top: 1px solid var(--line);
+}
+
+.modes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.modes button {
+    align-items: center;
+    padding: 10px 0;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.suggestions button:hover,
+.modes button[aria-pressed='true'] {
+    color: var(--accent-text);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+}
+
+@media (max-width: 380px) {
+    .row {
+        gap: 6px;
+        font-size: 13px;
+    }
+
+    .mode svg {
+        display: none;
+    }
+}

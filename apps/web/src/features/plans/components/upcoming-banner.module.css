@@ -45,7 +45,7 @@
     opacity: 0.76;
 }
 
-.hero:has(.map img) :is(.title, .meta, .weather) {
+.hero:has(.map img) :is(.title, .meta, .weather, .departure) {
     max-width: 66%;
 }
 
@@ -115,6 +115,34 @@
     flex: none;
 }
 
+.departure {
+    position: relative;
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    margin-top: 5px;
+    padding-left: 22px;
+    font-size: 13px;
+    color: var(--hero-muted);
+}
+
+.departure svg {
+    position: absolute;
+    left: 0;
+    top: 3px;
+    color: var(--hero-eyebrow);
+}
+
+.departure strong {
+    color: var(--hero-fg);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    text-wrap: balance;
+}
+
 .cta {
     grid-column: 2;
     grid-row: 1 / 4;
@@ -146,7 +174,7 @@
         width: 45%;
     }
 
-    .hero:has(.map img) :is(.title, .meta, .weather) {
+    .hero:has(.map img) :is(.title, .meta, .weather, .departure) {
         max-width: 71%;
     }
 
@@ -174,5 +202,9 @@
         grid-row: 1;
         padding: 5px 12px;
         font-size: 13px;
+    }
+
+    .departure strong {
+        font-size: clamp(13px, 4vw, 15px);
     }
 }

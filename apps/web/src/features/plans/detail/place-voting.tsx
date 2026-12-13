@@ -31,7 +31,7 @@ export function PlaceVoting({ plan, can, api, onAct }: WebPlaceVotingProps) {
             {can.discuss && (
                 <Button
                     variant="secondary"
-                    fullWidth
+                    className={styles.discuss}
                     onPress={() => onAct({ kind: 'transition', status: 'discussing' })}
                 >
                     <MessageSquareMore size={16} />

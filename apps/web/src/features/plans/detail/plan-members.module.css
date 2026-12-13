@@ -1,0 +1,132 @@
+.card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    padding: 12px 14px;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.titleGroup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.titleIcon {
+    color: var(--accent-text);
+    flex: none;
+}
+
+.title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--foreground);
+}
+
+.countBadge {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface-muted);
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+}
+
+.errorWrap {
+    margin-top: 10px;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    border-top: 1px solid var(--line);
+}
+
+.row:last-child {
+    padding-bottom: 2px;
+}
+
+.person {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--foreground);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.updatedAt {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.memberBadge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    flex: none;
+}
+
+.travelInfo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.duration {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent-text);
+    white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+    .row {
+        gap: 8px;
+    }
+
+    .travelInfo {
+        gap: 6px;
+    }
+
+    .mode svg {
+        display: none;
+    }
+}

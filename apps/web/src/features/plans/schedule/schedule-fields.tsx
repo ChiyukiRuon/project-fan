@@ -16,6 +16,15 @@ export interface ScheduleFieldsProps {
 
 export default function ScheduleFields({ api, schedule, plan }: ScheduleFieldsProps) {
     const { meal, setMeal, meet, setMeet, place, setPlace, timeZone, setTimeZone } = schedule
+    const meetingTime = (
+        <ScheduleTimeInput
+            label="集合时间"
+            max={meal || undefined}
+            value={meet}
+            onChange={setMeet}
+        />
+    )
+    const meetingPlace = <PlaceField label="集合地点" api={api} value={place} onChange={setPlace} />
     return (
         <I18nProvider locale="zh-CN">
             <div className={styles.stack}>
@@ -26,18 +35,17 @@ export default function ScheduleFields({ api, schedule, plan }: ScheduleFieldsPr
                     value={meal}
                     onChange={setMeal}
                 />
-                <Disclosure
-                    title="集合安排"
-                    defaultOpen={Boolean(plan?.meetingAt || plan?.meetingPlace)}
-                >
-                    <ScheduleTimeInput
-                        label="集合时间"
-                        max={meal || undefined}
-                        value={meet}
-                        onChange={setMeet}
-                    />
-                    <PlaceField label="集合地点" api={api} value={place} onChange={setPlace} />
-                </Disclosure>
+                {plan ? (
+                    <>
+                        {meetingPlace}
+                        {meetingTime}
+                    </>
+                ) : (
+                    <Disclosure title="集合安排">
+                        {meetingTime}
+                        {meetingPlace}
+                    </Disclosure>
+                )}
             </div>
         </I18nProvider>
     )

@@ -69,6 +69,7 @@ function WorkspaceScreen() {
                     ) : (
                         <PlansView
                             api={api}
+                            userId={profile?.id}
                             groups={groups}
                             section={page}
                             onOpen={(id) => void showPlan(id)}

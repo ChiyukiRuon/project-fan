@@ -22,10 +22,11 @@ const EMPTY_ICONS = {
 } as const
 
 interface WebPlanListProps extends PlanListProps {
-    api: Pick<Client, 'mapImage' | 'weather'>
+    api: Pick<Client, 'mapImage' | 'weather' | 'travelTimes'>
+    userId?: string
 }
 
-export function PlansView({ api, groups, section, onOpen, onCreateNew }: WebPlanListProps) {
+export function PlansView({ api, userId, groups, section, onOpen, onCreateNew }: WebPlanListProps) {
     const loadMap = useMemo(() => createCardMapLoader(api), [api])
     const nextPlan = section === 'home' ? upcoming(groups) : undefined
     const plans = getPlansForSection(groups, section)
@@ -38,6 +39,7 @@ export function PlansView({ api, groups, section, onOpen, onCreateNew }: WebPlan
             {section === 'home' && (
                 <UpcomingBanner
                     next={nextPlan}
+                    userId={userId}
                     api={api}
                     loadMap={loadMap}
                     onPress={() => (nextPlan ? onOpen(nextPlan.id) : onCreateNew?.())}

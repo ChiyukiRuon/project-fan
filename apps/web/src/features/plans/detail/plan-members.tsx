@@ -1,63 +1,227 @@
-import type { ReactNode } from 'react'
+import { useState } from 'react'
+import { Button } from '@heroui/react'
+import { Route, Users } from 'lucide-react'
+import type { Client } from '@fan/client'
+import type { PlanDetail, Profile, TravelRequest, TravelTime } from '@fan/contracts'
 import {
+    formatTravelDuration,
     getAcceptedMemberCount,
-    getInvitableFriends,
     MEMBER_RESPONSE_LABELS,
-    type PlanMembersProps,
 } from '@fan/core'
 import { memberResponseTones } from '@fan/design-tokens'
-import { Avatar, Disclosure } from '../../../ui'
-import { FriendPicker } from '../../friends'
-import styles from './plan-detail.module.css'
+import { useTravelTimes } from '@fan/hooks'
+import { Avatar, ErrorBanner } from '../../../ui'
+import { travelModes } from '../components/travel-modes'
+import { TravelEditor } from './plan-travel-times'
+import styles from './plan-members.module.css'
 
-export interface WebPlanMembersProps extends PlanMembersProps {
-    shareSlot?: ReactNode
+const RESPONSE_ORDER: Record<'accepted' | 'invited' | 'declined', number> = {
+    accepted: 0,
+    invited: 1,
+    declined: 2,
 }
 
-export function PlanMembers({
+export interface WebPlanMembersProps {
+    plan: PlanDetail
+    me: Profile
+    friends: readonly Profile[]
+    api: Client
+    resolveName: (userId: string) => string
+}
+
+interface MembersCardProps extends WebPlanMembersProps {
+    canTravel: boolean
+    times: readonly TravelTime[]
+    saving: boolean
+    syncError: string
+    update?: (input: TravelRequest | null) => Promise<void>
+}
+
+function formatUpdatedAt(iso: string) {
+    return new Date(iso).toLocaleString('zh-CN', {
+        month: 'numeric',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    })
+}
+
+function MembersCard({
     plan,
-    can,
+    me,
     friends,
+    api,
     resolveName,
-    onAct,
-    shareSlot,
-}: WebPlanMembersProps) {
+    canTravel,
+    times,
+    saving,
+    syncError,
+    update,
+}: MembersCardProps) {
+    const [travelOpen, setTravelOpen] = useState(false)
+
     if (!plan.members) return null
 
     const acceptedCount = getAcceptedMemberCount(plan)
-    const invitableFriends = getInvitableFriends(plan, friends)
+    const travelByUser = new Map(times.map((item) => [item.userId, item]))
+    const mine = travelByUser.get(me.id)
+
+    const sortedMembers = [...plan.members].sort((a, b) => {
+        if (a.userId === me.id) return -1
+        if (b.userId === me.id) return 1
+        return RESPONSE_ORDER[a.response] - RESPONSE_ORDER[b.response]
+    })
+    const memberIds = new Set(plan.members.map((m) => m.userId))
+    const extraTimes = times.filter((item) => !memberIds.has(item.userId))
+
+    function getMemberDisplayName(userId: string, fallbackName?: string) {
+        if (userId === me.id) return '我'
+        const friend = friends.find((f) => f.id === userId)
+        if (friend) return friend.displayName
+        return fallbackName ?? resolveName(userId)
+    }
 
     return (
-        <Disclosure title="成员与邀请" badge={`${acceptedCount} 人参加`}>
-            <div className={styles.memberList}>
-                {plan.members.map((member) => {
-                    const displayName = resolveName(member.userId)
+        <section className={styles.card} aria-label="参加成员与行程时间">
+            <div className={styles.header}>
+                <div className={styles.titleGroup}>
+                    <Users size={17} className={styles.titleIcon} aria-hidden="true" />
+                    <h4 className={styles.title}>参加成员</h4>
+                    <span className={styles.countBadge}>{acceptedCount}</span>
+                </div>
+                {canTravel && (
+                    <Button size="sm" variant="secondary" onPress={() => setTravelOpen(true)}>
+                        <Route size={15} />
+                        {mine ? '更新行程' : '计算行程'}
+                    </Button>
+                )}
+            </div>
+
+            {syncError && (
+                <div className={styles.errorWrap}>
+                    <ErrorBanner message={syncError} />
+                </div>
+            )}
+
+            <div className={styles.list}>
+                {sortedMembers.map((member) => {
+                    const travel =
+                        member.response === 'accepted'
+                            ? travelByUser.get(member.userId)
+                            : undefined
+                    const displayName = getMemberDisplayName(member.userId, travel?.displayName)
                     const tone = memberResponseTones[member.response]
+
                     return (
-                        <div className={styles.memberRow} key={member.userId}>
+                        <div className={styles.row} key={member.userId}>
                             <Avatar name={displayName} size="sm" />
-                            <span className={styles.memberName}>{displayName}</span>
-                            <span
-                                className={styles.memberBadge}
-                                style={{ backgroundColor: tone.bg, color: tone.fg }}
-                            >
-                                {MEMBER_RESPONSE_LABELS[member.response]}
-                            </span>
+                            <div className={styles.person}>
+                                <span className={styles.name}>{displayName}</span>
+                                {travel && (
+                                    <time className={styles.updatedAt} dateTime={travel.updatedAt}>
+                                        {formatUpdatedAt(travel.updatedAt)} 更新
+                                    </time>
+                                )}
+                            </div>
+                            {travel ? (
+                                (() => {
+                                    const { label, Icon } = travelModes[travel.mode]
+                                    return (
+                                        <div className={styles.travelInfo}>
+                                            <span className={styles.mode}>
+                                                <Icon size={14} aria-hidden="true" />
+                                                {label}
+                                            </span>
+                                            <strong className={styles.duration}>
+                                                {formatTravelDuration(travel.durationSeconds)}
+                                            </strong>
+                                        </div>
+                                    )
+                                })()
+                            ) : (
+                                <span
+                                    className={styles.memberBadge}
+                                    style={{ backgroundColor: tone.bg, color: tone.fg }}
+                                >
+                                    {MEMBER_RESPONSE_LABELS[member.response]}
+                                </span>
+                            )}
+                        </div>
+                    )
+                })}
+
+                {extraTimes.map((travel) => {
+                    const displayName = getMemberDisplayName(travel.userId, travel.displayName)
+                    const { label, Icon } = travelModes[travel.mode]
+                    return (
+                        <div className={styles.row} key={travel.userId}>
+                            <Avatar name={displayName} size="sm" />
+                            <div className={styles.person}>
+                                <span className={styles.name}>{displayName}</span>
+                                <time className={styles.updatedAt} dateTime={travel.updatedAt}>
+                                    {formatUpdatedAt(travel.updatedAt)} 更新
+                                </time>
+                            </div>
+                            <div className={styles.travelInfo}>
+                                <span className={styles.mode}>
+                                    <Icon size={14} aria-hidden="true" />
+                                    {label}
+                                </span>
+                                <strong className={styles.duration}>
+                                    {formatTravelDuration(travel.durationSeconds)}
+                                </strong>
+                            </div>
                         </div>
                     )
                 })}
             </div>
 
-            {can.invite && (
-                <div className={styles.inviteBlock}>
-                    <FriendPicker
-                        key={plan.version}
-                        friends={invitableFriends}
-                        onConfirm={(inviteeIds) => onAct({ kind: 'invite', inviteeIds })}
-                    />
-                    {shareSlot}
-                </div>
+            {travelOpen && canTravel && plan.mealPlace && update && (
+                <TravelEditor
+                    api={api}
+                    destination={plan.mealPlace}
+                    existing={mine}
+                    saving={saving}
+                    update={update}
+                    onClose={() => setTravelOpen(false)}
+                />
             )}
-        </Disclosure>
+        </section>
     )
+}
+
+function PlanMembersWithTravel(props: WebPlanMembersProps & { optionId: string }) {
+    const { api, plan, optionId } = props
+    const { times, saving, syncError, update } = useTravelTimes(api, plan.id, optionId)
+    return (
+        <MembersCard
+            {...props}
+            canTravel
+            times={times}
+            saving={saving}
+            syncError={syncError}
+            update={update}
+        />
+    )
+}
+
+export function PlanMembers(props: WebPlanMembersProps) {
+    const { plan } = props
+    if (!plan.members) return null
+
+    const canTravel = Boolean(
+        plan.mealPlace && plan.selectedOptionId && plan.response === 'accepted' && !plan.outcome,
+    )
+
+    if (canTravel && plan.selectedOptionId) {
+        return (
+            <PlanMembersWithTravel
+                key={plan.selectedOptionId}
+                {...props}
+                optionId={plan.selectedOptionId}
+            />
+        )
+    }
+
+    return <MembersCard {...props} canTravel={false} times={[]} saving={false} syncError="" />
 }
