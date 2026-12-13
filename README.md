@@ -1,19 +1,25 @@
 # Project FAN · 饭计划
 
-统一管理聚餐的发起、协商、确认、提醒和归档。当前阶段提供后端原型、共享类型、数据库结构和集成测试。
+统一管理聚餐的发起、协商、确认、提醒和归档。提供响应式 Web 客户端、后端原型、跨端共享包和集成测试。
 
 | 工作区 | 职责 |
 | --- | --- |
 | apps/api | Node.js 24、TypeScript、Fastify、Zod、PostgreSQL |
 | packages/contracts | 共享计划类型和状态流转规则 |
-| apps/web | React 与 HeroUI 工作区占位 |
+| packages/client | 带类型的 HTTP 请求客户端 |
+| packages/core | 饭局分组、权限判断等纯函数 |
+| packages/hooks | React 与 React Native 共用的数据加载、计划操作和地点搜索 Hook |
+| packages/design-tokens | 跨端颜色、间距、字号和圆角 |
+| apps/web | React、TypeScript、HeroUI、Vite，适配桌面和手机浏览器 |
 | apps/mobile | React Native 工作区占位，目标为 iOS、Android 和鸿蒙 |
 
 [后端与数据库设计](docs/architecture.md) · [接口和联调示例](docs/api.md) · [数据库结构](apps/api/schema.sql)
 
 ## 本地开发
 
-使用 Node.js 24、pnpm 9.9.0 和 Docker Compose。以下命令在仓库根目录的 PowerShell 运行。已有 .env 时保留自己的配置。
+使用 Node.js 24 和 pnpm 9.9.0。在根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm web`，打开 http://127.0.0.1:5173 。开发服务器默认以演示账号进入，使用独立的内存数据库，重启后重置。无需 Docker 即可体验创建、邀请和地点投票。详见 [Web 开发与跨端复用](docs/web.md)。
+
+使用持久化数据库时，另开终端启动后端。以下命令在仓库根目录的 PowerShell 运行。已有 .env 时保留自己的配置。
 
 ```powershell
 pnpm install --frozen-lockfile

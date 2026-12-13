@@ -96,7 +96,7 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 | setSchedule | timeZone、meetingAt、meetingPlace、mealAt 至少提交一项。时间使用带时区的 ISO 格式。省略保留原值，集合字段传 null 可清除 | 发起人 |
 | propose | places，每次提交 1 到 20 个地点，可多次提交 | 协商中的已接受成员 |
 | vote | optionId、布尔值 support，false 表示撤票 | 已接受成员 |
-| confirm | optionId 或 mealPlace 二选一，可跳过协商 | 发起人 |
+| confirm | optionId 或 mealPlace 二选一，可跳过协商。饭局结束前可再次提交以更换用餐地点，保留原时间和提醒 | 发起人 |
 
 创建和修改安排时，timeZone 支持固定偏移（如 `+08:00`）与已有的 IANA 时区（如 `Asia/Shanghai`）。只提交时区会保留已存的时间点。Web 端更改时区时会同时提交按新偏移换算后的用餐和集合时间。
 
@@ -106,13 +106,20 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 
 ## 环境服务
 
-下列接口使用 Bearer 会话和 JSON 请求体。当前面向中国大陆，使用 GCJ-02 经纬度和北京时间日期。客户端无需指定供应商。
+下列接口使用 Bearer 会话，POST 请求使用 JSON 请求体。当前面向中国大陆，使用 GCJ-02 经纬度和北京时间日期。客户端无需指定供应商。
+
+`GET /v1/environment/cities` 返回手动选城列表。每项包含城市名 `name`、省份 `province`、搜索区域编码 `region` 和地图中心 `center`。服务端从[高德行政区域查询](https://lbs.amap.com/api/webservice/guide/api/district)获取数据，成功后在内存缓存 24 小时。
 
 | POST 路径 | 请求 | 返回 |
 | --- | --- | --- |
-| /v1/environment/places | keyword 必填，city 可选 | 地点数组，可直接作为计划 options 或单个 mealPlace、meetingPlace |
+| /v1/environment/convert-gps | 浏览器 GPS 坐标对象（WGS-84），含 longitude 和 latitude | [高德转换](https://lbs.amap.com/api/webservice/guide/api/convert)后的 GCJ-02 坐标对象 |
+| /v1/environment/map | center 为坐标对象，zoom 为 3 到 17 的整数 | image 为 512 × 288 的高德静态地图 Data URL |
+| /v1/environment/city | GCJ-02 坐标对象，含 longitude 和 latitude | name 为定位城市名称，region 为搜索区域标识，可直接传入 places 的 city |
+| /v1/environment/places | 三选一，传 keyword 和可选的 city、origin，传 center 和可选的 keyword，或只传 point | 关键词搜索指定 city 时限定该区域，附加 origin 时合并该市内靠近定位点的匹配地点。返回地点数组，客户端按直线距离排序 |
 | /v1/environment/routes | origin、destination 均为坐标对象，mode 取 walking 或 driving | 路线数组，每项含 distanceMeters 和 durationSeconds |
-| /v1/environment/weather | coordinates 和 YYYY-MM-DD 格式的 date | date、day、night、dayTemperatureC、nightTemperatureC 和来源 attributions |
+| /v1/environment/weather | coordinates、YYYY-MM-DD 格式的 date，可选带时区的 mealAt | 小时或每日预报、来源 attributions 和缓存剩余毫秒数 validForMs |
+
+地图选点复用地点查询接口，`center` 和 `point` 都是包含 `longitude` 和 `latitude` 的坐标对象。传 `center` 时使用[高德周边搜索](https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch)，半径 1500 米，关键词最多 80 个字符。传 `point` 时使用[逆地理编码](https://lbs.amap.com/api/webservice/guide/api/georegeo)，第一项保留点击坐标并用地址命名，后续最多返回 8 个周边地点。动态地图的独立凭据和同源代理见[地图选点](web.md#地图选点)。
 
 地点示例
 
@@ -124,7 +131,9 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 }
 ```
 
-手填地点可省略 reference。天气的日间和夜间温度使用摄氏度，高德取白天和夜间温度，和风取白天最高与夜间最低。展示天气时保留来源信息。
+手填地点可省略 reference。天气查询使用用餐地点坐标，date 是北京时间的自然日。传入 mealAt 时，date 必须与该时刻对应。和风天气按用餐所在小时返回 forecastTime、condition、temperatureC，以及可用的 feelsLikeC、precipitationProbability（0 到 1）和 windScale。预报范围最多 240 小时。
+
+省略 mealAt 或回退到高德时，每日预报包含 date、day、night、dayTemperatureC 和 nightTemperatureC。高德取白天和夜间温度，和风取白天最高与夜间最低。温度均为摄氏度。成功预报缓存 10 分钟，客户端按 validForMs 复用。展示天气时保留来源信息。
 
 服务端在根目录 `.env` 中配置高德的 `AMAP_KEY` 或和风天气的 JWT 凭据，也可以同时配置两者。和风天气已停用旧配置 `QWEATHER_KEY`，请按[身份认证文档](https://dev.qweather.com/docs/configuration/authentication/)在控制台上传 Ed25519 公钥，并填写以下配置。
 
@@ -144,4 +153,4 @@ ROUTE_PROVIDERS=amap
 WEATHER_PROVIDERS=qweather,amap
 ```
 
-重启 API 后生效。省略顺序时，按注册顺序启用有凭证且支持该能力的供应商，当前高德优先。显式设为空字符串可禁用单项能力。显式指定未配置或不支持该能力的供应商时启动报错。没有任何凭证时仍可使用聚餐功能。环境服务不可用返回 503 environment_unavailable，日期超出可用预报范围返回 404 forecast_unavailable。
+重启 API 后生效。省略顺序时，天气优先使用和风天气，其次使用高德。其他能力使用高德。仅启用已配置凭证的供应商。显式设为空字符串可禁用单项能力。显式指定未配置或不支持该能力的供应商时启动报错。没有任何凭证时仍可使用聚餐功能。环境服务不可用返回 503 environment_unavailable，日期超出可用预报范围返回 404 forecast_unavailable。
