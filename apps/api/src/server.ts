@@ -1,13 +1,14 @@
 import { parseArgs } from 'node:util'
 import { connect } from './db.ts'
 import { buildApp } from './app.ts'
-import { registerMapSdk } from './amap-js.ts'
-import { configureEnvironment } from './environment/config.ts'
+import { configureRauthy } from './modules/auth/rauthy.ts'
+import { registerMapSdk } from './modules/environment/amap-js.ts'
+import { configureEnvironment } from './modules/environment/config.ts'
 const { values } = parseArgs({
     options: { host: { type: 'string', default: '127.0.0.1' } },
 })
 const db = connect()
-const app = buildApp(db, undefined, configureEnvironment(process.env))
+const app = buildApp(db, undefined, configureEnvironment(process.env), configureRauthy(process.env))
 registerMapSdk(app, process.env)
 app.addHook('onClose', () => db.close())
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void app.close())

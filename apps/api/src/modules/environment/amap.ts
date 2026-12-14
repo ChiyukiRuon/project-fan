@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { coordinates } from './service.ts'
+import { coordinates } from '../../shared/schema.ts'
 import type { Providers } from './service.ts'
 import type { CityOption, Coordinates } from '@fan/contracts'
 

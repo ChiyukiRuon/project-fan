@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite'
 import { buildApp } from './app.ts'
-import { configureEnvironment } from './environment/config.ts'
+import { configureEnvironment } from './modules/environment/config.ts'
 import { digest, initializeDatabase } from './db.ts'
 import { createClient } from '@fan/client'
 

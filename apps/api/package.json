@@ -12,7 +12,9 @@
     "dependencies": {
         "@fan/contracts": "workspace:*",
         "@fan/core": "workspace:*",
+        "cookie": "^2.0.2",
         "fastify": "^5",
+        "openid-client": "^6.9.1",
         "pg": "^8",
         "qrcode": "^1.5.4",
         "zod": "^4"

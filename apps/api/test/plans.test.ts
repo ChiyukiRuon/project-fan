@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { buildApp } from '../src/app.ts'
 import { demoClient } from '../src/demo.ts'
 import type { RouteQuery } from '@fan/contracts'
-import { createEnvironment } from '../src/environment/service.ts'
+import { createEnvironment } from '../src/modules/environment/service.ts'
 import { connect, digest, initializeDatabase } from '../src/db.ts'
 import type { Database } from '../src/db.ts'
 import { randomUUID } from 'node:crypto'
@@ -113,6 +113,16 @@ test('plan lifecycle', async (t) => {
     await api('invalid', '/v1/me/plans', 401, undefined, 'GET')
     await request('owner', '', 404)
     await request('owner', '', 400, { title: '  ' })
+    await t.test(
+        'travel publishing validates the body, then the session, then the path',
+        async () => {
+            const path = '/invalid/travel-times/invalid'
+            const input = { origin: placeResult.coordinates, mode: 'walking' }
+            assert.deepEqual(await request('invalid', path, 400, {}), { error: 'invalid_request' })
+            assert.deepEqual(await request('invalid', path, 401, input), { error: 'unauthorized' })
+            assert.deepEqual(await request('owner', path, 400, input), { error: 'invalid_request' })
+        },
+    )
     await t.test(
         'travel times are per member, private to participants and tied to the selected place',
         async (t) => {
@@ -267,11 +277,12 @@ test('plan lifecycle', async (t) => {
             date: '2030-01-01',
         })
         await api('owner', base + 'weather', 404, { coordinates, date: '2030-01-01' })
-        await api('owner', base + 'routes', 503, {
+        const unavailable = await api('owner', base + 'routes', 503, {
             origin: coordinates,
             destination: coordinates,
             mode: 'walking',
         })
+        assert.deepEqual(unavailable, { error: 'environment_unavailable' })
         const plan = await request('owner', '', 201, {
             title: '地点',
             options: [

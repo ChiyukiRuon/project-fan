@@ -1,8 +1,21 @@
 CREATE TABLE users (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     display_name text NOT NULL CHECK (length(trim(display_name)) BETWEEN 1 AND 64),
-    created_at timestamptz NOT NULL DEFAULT now()
+    avatar_url text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    oidc_issuer text,
+    oidc_subject text,
+    CHECK ((oidc_issuer IS NULL) = (oidc_subject IS NULL)),
+    UNIQUE (oidc_issuer, oidc_subject)
 );
+
+CREATE TABLE oidc_logins (
+    state text PRIMARY KEY,
+    verifier_hash bytea NOT NULL,
+    nonce text NOT NULL,
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX oidc_logins_expiry ON oidc_logins(expires_at);
 
 CREATE TABLE sessions (
     token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),
@@ -10,6 +23,7 @@ CREATE TABLE sessions (
     expires_at timestamptz NOT NULL
 );
 CREATE INDEX sessions_user ON sessions(user_id);
+CREATE INDEX sessions_expiry ON sessions(expires_at);
 
 CREATE TABLE friendships (
     user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,

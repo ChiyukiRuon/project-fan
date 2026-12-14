@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import { test } from 'node:test'
 import { createWeatherCache, formatWeatherSummary, weatherAdvice } from '@fan/core'
-import { qweather } from '../src/environment/qweather.ts'
-import { queries } from '../src/environment/service.ts'
+import { qweather } from '../src/modules/environment/qweather.ts'
+import { queries } from '../src/modules/environment/schema.ts'
 
 const query = {
     date: '2030-01-02',

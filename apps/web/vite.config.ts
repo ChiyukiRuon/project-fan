@@ -15,8 +15,10 @@ export default defineConfig(({ mode }) => {
         'ROUTE_PROVIDERS',
     ])
     async function installMapProxy(server: ViteDevServer | PreviewServer) {
-        const path = pathToFileURL(resolve('../api/src/amap-js.ts')).href
-        const module: typeof import('../api/src/amap-js.ts') = await import(path)
+        const path = pathToFileURL(resolve('../api/src/modules/environment/amap-js.ts')).href
+        const module: typeof import('../api/src/modules/environment/amap-js.ts') = await import(
+            path
+        )
         const proxy = await module.createMapProxy(env)
         server.middlewares.use((req, res, next) => {
             if (req.url?.startsWith('/_AMapService/')) proxy.routing(req, res)

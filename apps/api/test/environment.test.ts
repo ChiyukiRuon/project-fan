@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createEnvironment, EnvironmentUnavailable, queries } from '../src/environment/service.ts'
-import { registerMapSdk } from '../src/amap-js.ts'
+import { createEnvironment, EnvironmentUnavailable } from '../src/modules/environment/service.ts'
+import { queries } from '../src/modules/environment/schema.ts'
+import { registerMapSdk } from '../src/modules/environment/amap-js.ts'
 import Fastify from 'fastify'
 import { distanceMeters, orderByDistance } from '@fan/core'
-import { configureEnvironment } from '../src/environment/config.ts'
+import { configureEnvironment } from '../src/modules/environment/config.ts'
 
 const coordinates = { longitude: 116.41, latitude: 39.92 }
 const weather = { coordinates, date: '2030-01-02' }
@@ -212,6 +213,21 @@ test('QWeather requires a developer ID before signing', () => {
             /QWEATHER_DEVELOPER_ID/,
         )
     }
+})
+
+test('QWeather resolves relative key paths from the repository root', () => {
+    const file = 'missing-test-key.pem'
+    assert.throws(
+        () =>
+            configureEnvironment({
+                QWEATHER_HOST: 'weather.example',
+                QWEATHER_KEY_ID: 'credential',
+                QWEATHER_PROJECT_ID: 'project',
+                QWEATHER_DEVELOPER_ID: 'Q123456789',
+                QWEATHER_PRIVATE_KEY_FILE: file,
+            }),
+        { code: 'ENOENT', path: join(import.meta.dirname, '../../..', file) },
+    )
 })
 
 test('QWeather rejects legacy API key configuration', () => {

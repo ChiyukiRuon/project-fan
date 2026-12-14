@@ -16,7 +16,8 @@ export function configureEnvironment(env: NodeJS.ProcessEnv, request = fetch) {
             throw new Error(
                 'QWEATHER_DEVELOPER_ID must be 10 alphanumeric characters starting with Q',
             )
-        const path = resolve(import.meta.dirname, '../../../..', env.QWEATHER_PRIVATE_KEY_FILE)
+        const repositoryRoot = resolve(import.meta.dirname, '../../../../..')
+        const path = resolve(repositoryRoot, env.QWEATHER_PRIVATE_KEY_FILE)
         registry.qweather = {
             weather: qweather(
                 host,
