@@ -16,12 +16,6 @@
     max-height: 25%;
 }
 
-.busyRow {
-    display: flex;
-    justify-content: center;
-    padding-top: 12px;
-}
-
 .centered {
     display: grid;
     place-items: center;

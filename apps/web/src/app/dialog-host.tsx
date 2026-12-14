@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Fieldset, Spinner } from '@heroui/react'
+import { Fieldset } from '@heroui/react'
 import { DIALOG_TITLES } from '@fan/core'
 import { ErrorBanner, ModalSheet } from '../ui'
 import { AccountPanel } from '../features/account'
@@ -49,16 +49,12 @@ export function DialogHost() {
             open={Boolean(currentDialog)}
             title={DIALOG_TITLES[dialog]}
             size={sheetSize}
+            busy={busy}
             onClose={closeDialog}
         >
-            {(busy || message) && (
+            {message && (
                 <div className={styles.feedback}>
-                    {busy && (
-                        <div className={styles.busyRow}>
-                            <Spinner size="sm" aria-label="处理中" />
-                        </div>
-                    )}
-                    {message && <ErrorBanner message={message} />}
+                    <ErrorBanner message={message} />
                 </div>
             )}
             <Fieldset className={styles.fieldset} disabled={busy}>

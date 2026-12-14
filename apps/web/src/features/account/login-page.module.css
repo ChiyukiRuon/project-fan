@@ -19,6 +19,13 @@
     box-shadow: 0 14px 48px rgb(25 63 40 / 7%);
 }
 
+.icon {
+    display: grid;
+    place-content: center;
+    width: 18px;
+    height: 18px;
+}
+
 .header {
     display: flex;
     flex-direction: column;

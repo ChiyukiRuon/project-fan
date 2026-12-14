@@ -46,8 +46,14 @@ export function LoginPage({ busy, error, hasInvitation, onLogin, providers }: Lo
                         isDisabled={busy}
                         onPress={() => onLogin(id)}
                     >
-                        {busy ? <Spinner size="sm" /> : <LogIn size={18} aria-hidden="true" />}使用{' '}
-                        {name} 登录
+                        <span className={styles.icon}>
+                            {busy ? (
+                                <Spinner size="sm" aria-label="登录中" />
+                            ) : (
+                                <LogIn size={18} aria-hidden="true" />
+                            )}
+                        </span>
+                        使用 {name} 登录
                     </Button>
                 ))}
                 {!providers.length && (

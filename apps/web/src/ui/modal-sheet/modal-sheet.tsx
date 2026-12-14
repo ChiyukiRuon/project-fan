@@ -1,10 +1,12 @@
-import { Modal } from '@heroui/react'
+import { Modal, Spinner } from '@heroui/react'
 import type { ReactNode } from 'react'
+import { useDelayedFlag } from '../use-delayed-flag'
 import styles from './modal-sheet.module.css'
 
 export interface ModalSheetProps {
     open: boolean
     title: string
+    busy?: boolean
     onClose: () => void
     size?: 'compact' | 'sm' | 'md' | 'lg' | 'xl'
     desktopPlacement?: 'top' | 'center'
@@ -14,11 +16,14 @@ export interface ModalSheetProps {
 export function ModalSheet({
     open,
     title,
+    busy,
     onClose,
     size = 'md',
     desktopPlacement = 'top',
     children,
 }: ModalSheetProps) {
+    const showBusy = useDelayedFlag(Boolean(busy))
+
     return (
         <Modal.Backdrop
             className={styles.backdrop}
@@ -35,7 +40,12 @@ export function ModalSheet({
                 >
                     <span className={styles.handle} aria-hidden="true" />
                     <Modal.Header className={styles.header}>
-                        <Modal.Heading className={styles.title}>{title}</Modal.Heading>
+                        <div className={styles.heading}>
+                            <Modal.Heading className={styles.title}>{title}</Modal.Heading>
+                            {showBusy && (
+                                <Spinner className={styles.busy} size="sm" aria-label="处理中" />
+                            )}
+                        </div>
                         <Modal.CloseTrigger aria-label="关闭" className={styles.close} />
                     </Modal.Header>
                     {children}
