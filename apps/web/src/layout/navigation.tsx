@@ -49,7 +49,11 @@ export function Navigation({
                     aria-label="切换或管理账号"
                     onClick={onOpenAccount}
                 >
-                    <Avatar name={profile?.displayName || '我'} size="md" />
+                    <Avatar
+                        name={profile?.displayName || '我'}
+                        avatarUrl={profile?.avatarUrl}
+                        size="md"
+                    />
                     <span className={styles.accountMeta}>
                         <strong className={styles.accountName}>
                             {profile?.displayName || '登录'}

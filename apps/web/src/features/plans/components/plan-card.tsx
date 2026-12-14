@@ -39,7 +39,13 @@ export function PlanCard({ plan, role, onOpen, loadMap }: WebPlanCardProps) {
             <div className={styles.footer}>
                 <div className={styles.participants}>
                     {plan.participants?.slice(0, 4).map((name, index) => (
-                        <Avatar key={index} name={name} size="sm" className={styles.avatar} />
+                        <Avatar
+                            key={index}
+                            name={name}
+                            avatarUrl={plan.participantAvatarUrls?.[index]}
+                            size="sm"
+                            className={styles.avatar}
+                        />
                     ))}
                     {plan.participants && (
                         <span className={styles.count}>{plan.participants.length} 人</span>

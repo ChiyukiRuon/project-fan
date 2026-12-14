@@ -30,16 +30,12 @@ export function FriendsView({ friends, onRemove, onAddNew }: FriendsViewProps) {
             <section className={styles.grid} aria-label="好友列表">
                 {friends.map((friend) => (
                     <article className={styles.card} key={friend.id}>
-                        <Avatar name={friend.displayName} size="md" />
+                        <Avatar name={friend.displayName} avatarUrl={friend.avatarUrl} size="md" />
                         <div className={styles.meta}>
                             <strong className={styles.name}>{friend.displayName}</strong>
                             <span className={styles.id}>{friend.id.slice(0, 8)}</span>
                         </div>
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            onPress={() => setPendingRemove(friend)}
-                        >
+                        <Button size="sm" variant="ghost" onPress={() => setPendingRemove(friend)}>
                             移除
                         </Button>
                     </article>

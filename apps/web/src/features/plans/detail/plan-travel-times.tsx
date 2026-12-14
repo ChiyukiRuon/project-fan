@@ -255,7 +255,7 @@ export function PlanTravelTimes({
                 const name = item.userId === userId ? '我' : item.displayName
                 return (
                     <div className={styles.row} key={item.userId}>
-                        <Avatar name={item.displayName} size="sm" />
+                        <Avatar name={item.displayName} avatarUrl={item.avatarUrl} size="sm" />
                         <div className={styles.person}>
                             <strong>{name}</strong>
                             <time dateTime={item.updatedAt}>

@@ -157,11 +157,7 @@ function PlanInviteContent({
                     invitableFriends.length === 0 ? (
                         <div className={styles.emptyBox}>
                             <p className={styles.emptyText}>暂无可邀请的应用内好友</p>
-                            <Button
-                                size="sm"
-                                variant="secondary"
-                                onPress={() => setTab('share')}
-                            >
+                            <Button size="sm" variant="secondary" onPress={() => setTab('share')}>
                                 <QrCode size={15} />
                                 使用二维码或链接邀请
                             </Button>
@@ -183,7 +179,11 @@ function PlanInviteContent({
                                         onChange={(checked) => toggleFriend(friend.id, checked)}
                                     >
                                         <Checkbox.Content className={styles.item}>
-                                            <Avatar name={friend.displayName} size="md" />
+                                            <Avatar
+                                                name={friend.displayName}
+                                                avatarUrl={friend.avatarUrl}
+                                                size="md"
+                                            />
                                             <Label className={styles.itemLabel}>
                                                 {friend.displayName}
                                             </Label>
@@ -194,7 +194,10 @@ function PlanInviteContent({
                                     </Checkbox>
                                 ))}
                                 {!results.length && (
-                                    <p className={styles.emptyText} style={{ padding: '18px 12px', textAlign: 'center' }}>
+                                    <p
+                                        className={styles.emptyText}
+                                        style={{ padding: '18px 12px', textAlign: 'center' }}
+                                    >
                                         没有匹配的好友
                                     </p>
                                 )}
@@ -212,11 +215,7 @@ function PlanInviteContent({
                             </div>
                         ) : link ? (
                             <div className={styles.shareCard}>
-                                <img
-                                    className={styles.qr}
-                                    src={link.qrCode}
-                                    alt="饭局邀请二维码"
-                                />
+                                <img className={styles.qr} src={link.qrCode} alt="饭局邀请二维码" />
                                 <a className={styles.url} href={link.url}>
                                     {link.url}
                                 </a>
@@ -235,10 +234,7 @@ function PlanInviteContent({
                                         </Button>
                                     )}
                                     {canCopy && (
-                                        <Button
-                                            size="sm"
-                                            onPress={() => void handleCopy()}
-                                        >
+                                        <Button size="sm" onPress={() => void handleCopy()}>
                                             {copied ? <Check size={15} /> : <Copy size={15} />}
                                             {copied ? '已复制链接' : '复制分享链接'}
                                         </Button>

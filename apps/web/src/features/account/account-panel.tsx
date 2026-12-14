@@ -42,7 +42,11 @@ export function AccountPanel({
                     {profile && (
                         <section className={styles.profileCard}>
                             <div className={styles.profileHead}>
-                                <Avatar name={profile.displayName} size="lg" />
+                                <Avatar
+                                    name={profile.displayName}
+                                    avatarUrl={profile.avatarUrl}
+                                    size="lg"
+                                />
                                 <div className={styles.profileInfo}>
                                     <div className={styles.nameRow}>
                                         <h3 className={styles.displayName}>

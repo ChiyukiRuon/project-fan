@@ -39,7 +39,11 @@ export function FriendPicker({ friends, selected, onConfirm }: FriendPickerProps
                                     onChange={(checked) => toggleFriend(friend.id, checked)}
                                 >
                                     <Checkbox.Content className={styles.item}>
-                                        <Avatar name={friend.displayName} size="md" />
+                                        <Avatar
+                                            name={friend.displayName}
+                                            avatarUrl={friend.avatarUrl}
+                                            size="md"
+                                        />
                                         <Label className={styles.itemLabel}>
                                             {friend.displayName}
                                         </Label>

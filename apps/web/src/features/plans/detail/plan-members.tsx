@@ -3,11 +3,7 @@ import { Button } from '@heroui/react'
 import { Route, Users } from 'lucide-react'
 import type { Client } from '@fan/client'
 import type { PlanDetail, Profile, TravelRequest, TravelTime } from '@fan/contracts'
-import {
-    formatTravelDuration,
-    getAcceptedMemberCount,
-    MEMBER_RESPONSE_LABELS,
-} from '@fan/core'
+import { formatTravelDuration, getAcceptedMemberCount, MEMBER_RESPONSE_LABELS } from '@fan/core'
 import { memberResponseTones } from '@fan/design-tokens'
 import { useTravelTimes } from '@fan/hooks'
 import { Avatar, ErrorBanner } from '../../../ui'
@@ -106,15 +102,20 @@ function MembersCard({
             <div className={styles.list}>
                 {sortedMembers.map((member) => {
                     const travel =
-                        member.response === 'accepted'
-                            ? travelByUser.get(member.userId)
-                            : undefined
+                        member.response === 'accepted' ? travelByUser.get(member.userId) : undefined
                     const displayName = getMemberDisplayName(member.userId, travel?.displayName)
                     const tone = memberResponseTones[member.response]
 
                     return (
                         <div className={styles.row} key={member.userId}>
-                            <Avatar name={displayName} size="sm" />
+                            <Avatar
+                                name={displayName}
+                                avatarUrl={
+                                    member.avatarUrl ??
+                                    friends.find((f) => f.id === member.userId)?.avatarUrl
+                                }
+                                size="sm"
+                            />
                             <div className={styles.person}>
                                 <span className={styles.name}>{displayName}</span>
                                 {travel && (
@@ -155,7 +156,7 @@ function MembersCard({
                     const { label, Icon } = travelModes[travel.mode]
                     return (
                         <div className={styles.row} key={travel.userId}>
-                            <Avatar name={displayName} size="sm" />
+                            <Avatar name={displayName} avatarUrl={travel.avatarUrl} size="sm" />
                             <div className={styles.person}>
                                 <span className={styles.name}>{displayName}</span>
                                 <time className={styles.updatedAt} dateTime={travel.updatedAt}>
