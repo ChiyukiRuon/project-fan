@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Button } from '@heroui/react'
 import { Check, Copy, LogOut, Sparkles, UserRoundCheck } from 'lucide-react'
 import type { AccountViewProps } from '@fan/core'
-import { Avatar, ModalBody, ModalFooter, TextField } from '../../ui'
+import { Avatar, ModalBody, ModalFooter } from '../../ui'
+import { TokenField } from './token-field'
 import styles from './account-panel.module.css'
 
 export function AccountPanel({
@@ -11,6 +12,7 @@ export function AccountPanel({
     isDemo,
     demoToken,
     onChangeAccount,
+    onLogout,
 }: AccountViewProps) {
     const [loginToken, setLoginToken] = useState('')
     const [copiedId, setCopiedId] = useState(false)
@@ -75,23 +77,18 @@ export function AccountPanel({
                         </section>
                     )}
 
-                    <TextField
-                        label="开发会话令牌"
-                        type="password"
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        placeholder="粘贴 pnpm seed 输出的 token"
-                        required
-                        value={loginToken}
-                        onChange={(event) => setLoginToken(event.target.value)}
-                    />
+                    {demoToken && <TokenField value={loginToken} onChange={setLoginToken} />}
                 </div>
             </ModalBody>
             <ModalFooter>
-                {token && (
-                    <Button type="button" variant="ghost" onPress={() => onChangeAccount('')}>
+                {(token || onLogout) && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        onPress={onLogout ?? (() => onChangeAccount(''))}
+                    >
                         <LogOut size={16} />
-                        退出登录
+                        {onLogout ? '退出饭计划' : '退出登录'}
                     </Button>
                 )}
                 {demoToken && token !== demoToken && (
@@ -114,12 +111,14 @@ export function AccountPanel({
                         切换到演示好友「柚子」
                     </Button>
                 )}
-                <Button
-                    type="submit"
-                    isDisabled={!loginToken.trim() || loginToken.trim() === token}
-                >
-                    登录
-                </Button>
+                {demoToken && (
+                    <Button
+                        type="submit"
+                        isDisabled={!loginToken.trim() || loginToken.trim() === token}
+                    >
+                        登录
+                    </Button>
+                )}
             </ModalFooter>
         </form>
     )

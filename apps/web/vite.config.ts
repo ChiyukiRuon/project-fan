@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '../../', [
         'PORT',
+        'RAUTHY_ISSUER',
         'AMAP_KEY',
         'AMAP_JS_',
         'QWEATHER_',
@@ -27,6 +28,7 @@ export default defineConfig(({ mode }) => {
         server.httpServer?.once('close', () => void proxy.close())
     }
     return {
+        define: { 'import.meta.env.FAN_RAUTHY': JSON.stringify(Boolean(env.RAUTHY_ISSUER)) },
         server: {
             host: '0.0.0.0',
             port: 5173,
@@ -44,6 +46,7 @@ export default defineConfig(({ mode }) => {
             {
                 name: 'fan-demo',
                 configureServer(server) {
+                    if (env.RAUTHY_ISSUER) return
                     type Demo = typeof import('../api/src/demo.ts')
                     let instance: ReturnType<Demo['startDemo']> | undefined
                     const path = pathToFileURL(resolve('../api/src/demo.ts')).href

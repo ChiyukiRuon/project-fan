@@ -19,6 +19,9 @@ export function DialogHost() {
         run,
         profile,
         token,
+        authenticated,
+        logout,
+        loginError,
         isDemo,
         changeAccount,
         friends,
@@ -41,7 +44,9 @@ export function DialogHost() {
     const { dialog, detail } = view
     if (!dialog) return null
 
-    const sheetSize = dialog === 'detail' || dialog === 'new' ? 'lg' : 'md'
+    const message = error || (!busy && dialog === 'invite' && loginError)
+    const sheetSize =
+        dialog === 'account' ? 'compact' : dialog === 'detail' || dialog === 'new' ? 'lg' : 'md'
 
     return (
         <ModalSheet
@@ -50,14 +55,14 @@ export function DialogHost() {
             size={sheetSize}
             onClose={closeDialog}
         >
-            {(busy || error) && (
+            {(busy || message) && (
                 <div className={styles.feedback}>
                     {busy && (
                         <div className={styles.busyRow}>
                             <Spinner size="sm" aria-label="处理中" />
                         </div>
                     )}
-                    {error && <ErrorBanner message={error} />}
+                    {message && <ErrorBanner message={message} />}
                 </div>
             )}
             <fieldset className={styles.fieldset} disabled={busy}>
@@ -68,6 +73,7 @@ export function DialogHost() {
                         isDemo={isDemo}
                         demoToken={DEMO_TOKEN}
                         onChangeAccount={changeAccount}
+                        onLogout={logout && (() => void run(logout))}
                     />
                 )}
 
@@ -76,9 +82,9 @@ export function DialogHost() {
                 {dialog === 'invite' && preview && (
                     <InvitationPreview
                         preview={preview}
-                        isAuthenticated={Boolean(token)}
+                        isAuthenticated={authenticated}
                         onJoin={() => void joinInvitation()}
-                        onRequireAuth={() => setDialog('account')}
+                        onRequireAuth={() => setDialog('')}
                     />
                 )}
 

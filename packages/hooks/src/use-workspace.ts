@@ -7,6 +7,8 @@ import { usePlanDetail } from './use-plan-detail.ts'
 
 export interface WorkspaceAdapter {
     token: string
+    browserUserId?: string
+    onSessionExpired?: () => void
     isDemo: boolean
     apiBaseUrl: string
     fallbackBaseUrl?: string
@@ -17,6 +19,8 @@ export interface WorkspaceAdapter {
 
 export function useWorkspace({
     token,
+    browserUserId,
+    onSessionExpired,
     isDemo,
     apiBaseUrl,
     fallbackBaseUrl,
@@ -24,17 +28,19 @@ export function useWorkspace({
     onChangeAccount,
     onClearInvitation,
 }: WorkspaceAdapter) {
-    const api = useMemo(() => createClient(apiBaseUrl, token), [apiBaseUrl, token])
+    const authenticated = Boolean(token || browserUserId)
+    const api = useMemo(
+        () => createClient(apiBaseUrl, browserUserId ? { userId: browserUserId } : token),
+        [apiBaseUrl, token, browserUserId],
+    )
     const { plans, groups, friends, refresh, profile } = useDashboard(api)
     const { detail, load, act: submitAction, clear } = usePlanDetail(api, refresh)
 
     const [page, setPage] = useState<NavTabId>('home')
-    const [dialog, setDialog] = useState<DialogId>(
-        invitationToken ? 'invite' : token ? '' : 'account',
-    )
+    const [dialog, setDialog] = useState<DialogId>(invitationToken ? 'invite' : '')
     const [preview, setPreview] = useState<InvitePreview>()
     const [error, setError] = useState('')
-    const [busy, setBusy] = useState(false)
+    const [busy, setBusy] = useState(authenticated || Boolean(invitationToken))
     const busyRef = useRef(false)
 
     const navigate = useCallback((next: NavTabId) => {
@@ -50,25 +56,31 @@ export function useWorkspace({
         clear()
     }, [clear, invitationToken, onClearInvitation])
 
-    const run = useCallback(async (task: () => Promise<void>): Promise<boolean> => {
-        if (busyRef.current) return false
-        busyRef.current = true
-        setBusy(true)
-        setError('')
-        try {
-            await task()
-            return true
-        } catch (err) {
-            setError(getErrorText(err))
-            if (err instanceof Error && err.message === 'unauthorized') setDialog('account')
-            return false
-        } finally {
-            busyRef.current = false
-            setBusy(false)
-        }
-    }, [])
+    const run = useCallback(
+        async (task: () => Promise<void>): Promise<boolean> => {
+            if (busyRef.current) return false
+            busyRef.current = true
+            setBusy(true)
+            setError('')
+            try {
+                await task()
+                return true
+            } catch (err) {
+                setError(getErrorText(err))
+                if (err instanceof Error && err.message === 'unauthorized') {
+                    onSessionExpired?.()
+                }
+                return false
+            } finally {
+                busyRef.current = false
+                setBusy(false)
+            }
+        },
+        [onSessionExpired],
+    )
 
     useEffect(() => {
+        if (!authenticated && !invitationToken) return
         void run(async () => {
             if (invitationToken && dialog === 'invite') {
                 try {
@@ -88,7 +100,7 @@ export function useWorkspace({
                     return
                 }
             }
-            if (token) await refresh()
+            if (authenticated) await refresh()
         })
         // Intentionally triggered when the API client identity changes (e.g. token switch).
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -163,6 +175,7 @@ export function useWorkspace({
 
     return {
         token,
+        authenticated,
         isDemo,
         changeAccount: onChangeAccount,
         api,

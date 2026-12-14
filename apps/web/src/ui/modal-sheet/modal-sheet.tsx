@@ -6,7 +6,7 @@ export interface ModalSheetProps {
     open: boolean
     title: string
     onClose: () => void
-    size?: 'sm' | 'md' | 'lg' | 'xl'
+    size?: 'compact' | 'sm' | 'md' | 'lg' | 'xl'
     children: ReactNode
 }
 

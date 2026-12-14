@@ -1,12 +1,13 @@
 import { Button, Spinner } from '@heroui/react'
-import { LogIn } from 'lucide-react'
+import { LogIn, RefreshCw } from 'lucide-react'
 import { NAV_TABS } from '@fan/core'
 import { AppShell, PageHeader } from '../layout'
 import { EmptyState, ErrorBanner } from '../ui'
+import { LoginPage } from '../features/account'
 import { FriendsView } from '../features/friends'
 import { PlansView } from '../features/plans'
 import { DialogHost } from './dialog-host'
-import { useBrowserSession } from './use-browser-session'
+import { DEMO_TOKEN, useBrowserSession } from './use-browser-session'
 import { useWorkspaceContext, WorkspaceProvider } from './workspace-provider'
 import styles from './app.module.css'
 
@@ -22,7 +23,11 @@ function WorkspaceScreen() {
         isDemo,
         page,
         busy,
-        token,
+        authenticated,
+        login,
+        loginError,
+        changeAccount,
+        invitationToken,
         navigate,
         setDialog,
         run,
@@ -31,77 +36,109 @@ function WorkspaceScreen() {
         removeFriend,
     } = useWorkspaceContext()
 
+    if (!authenticated) {
+        return (
+            <LoginPage
+                busy={busy}
+                error={error || loginError}
+                hasInvitation={Boolean(invitationToken)}
+                onLogin={login && (() => void run(login))}
+                demoToken={DEMO_TOKEN}
+                onChangeAccount={changeAccount}
+            />
+        )
+    }
+
     const currentTab = NAV_TABS.find((tab) => tab.id === page) ?? NAV_TABS[0]
 
     return (
-        <>
-            <AppShell
-                navigation={{
-                    activePage: page,
-                    pendingCount: plans?.pending.length ?? 0,
-                    profile,
-                    isDemo,
-                    onNavigate: navigate,
-                    onOpenAccount: () => setDialog('account'),
-                }}
-                header={
-                    <PageHeader
-                        title={currentTab.title}
-                        busy={busy}
-                        canRefresh={Boolean(token)}
-                        primaryLabel={page === 'friends' ? '添加好友' : '发起饭局'}
-                        onRefresh={() => void run(refresh)}
-                        onPrimaryAction={() =>
-                            setDialog(profile ? (page === 'friends' ? 'friend' : 'new') : 'account')
-                        }
-                    />
-                }
-            >
-                {!dialog && error && <ErrorBanner message={error} />}
+        <AppShell
+            navigation={{
+                activePage: page,
+                pendingCount: plans?.pending.length ?? 0,
+                profile,
+                isDemo,
+                onNavigate: navigate,
+                onOpenAccount: () => setDialog('account'),
+            }}
+            header={
+                <PageHeader
+                    title={currentTab.title}
+                    busy={busy}
+                    canRefresh={authenticated}
+                    primaryLabel={page === 'friends' ? '添加好友' : '发起饭局'}
+                    onRefresh={() => void run(refresh)}
+                    onPrimaryAction={() =>
+                        setDialog(profile ? (page === 'friends' ? 'friend' : 'new') : 'account')
+                    }
+                />
+            }
+        >
+            {!dialog && error && <ErrorBanner message={error} />}
 
-                {plans && groups ? (
-                    page === 'friends' ? (
-                        <FriendsView
-                            friends={friends}
-                            onRemove={(friend) => void removeFriend(friend.id)}
-                            onAddNew={() => setDialog('friend')}
-                        />
-                    ) : (
-                        <PlansView
-                            api={api}
-                            userId={profile?.id}
-                            groups={groups}
-                            section={page}
-                            onOpen={(id) => void showPlan(id)}
-                            onCreateNew={() => setDialog('new')}
-                        />
-                    )
-                ) : busy ? (
-                    <div className={styles.centered}>
-                        <Spinner size="lg" aria-label="加载工作区" />
-                    </div>
+            {plans && groups ? (
+                page === 'friends' ? (
+                    <FriendsView
+                        friends={friends}
+                        onRemove={(friend) => void removeFriend(friend.id)}
+                        onAddNew={() => setDialog('friend')}
+                    />
                 ) : (
-                    <EmptyState
-                        icon={<LogIn size={24} />}
-                        title="登录以管理你的饭局"
-                        description="输入开发会话令牌，或使用内置演示账号快速体验完整聚餐流程。"
-                        action={
-                            <Button onPress={() => setDialog('account')}>登录账号</Button>
-                        }
+                    <PlansView
+                        api={api}
+                        userId={profile?.id}
+                        groups={groups}
+                        section={page}
+                        onOpen={(id) => void showPlan(id)}
+                        onCreateNew={() => setDialog('new')}
                     />
-                )}
-            </AppShell>
-
-            <DialogHost />
-        </>
+                )
+            ) : busy ? (
+                <div className={styles.centered}>
+                    <Spinner size="lg" aria-label="加载工作区" />
+                </div>
+            ) : (
+                <EmptyState
+                    icon={<RefreshCw size={24} />}
+                    title="未能加载工作区"
+                    action={<Button onPress={() => void run(refresh)}>重新加载</Button>}
+                />
+            )}
+        </AppShell>
     )
 }
 
 export function App() {
     const session = useBrowserSession()
+    const target = session.configuredUrl
+    if (target)
+        return (
+            <EmptyState
+                icon={<LogIn size={24} />}
+                title="请从配置的地址打开饭计划"
+                description={`登录和回调需要使用同一地址。当前配置为 ${target.origin}。`}
+                action={<Button onPress={() => location.replace(target.href)}>前往饭计划</Button>}
+            />
+        )
+    if (session.unavailable)
+        return (
+            <EmptyState
+                icon={<LogIn size={24} />}
+                title="无法获取登录状态"
+                description="请检查网络和 API 服务后重试。"
+                action={<Button onPress={() => location.reload()}>重新加载</Button>}
+            />
+        )
+    if (session.pending)
+        return (
+            <div className={styles.centered}>
+                <Spinner aria-label="检查登录状态" />
+            </div>
+        )
     return (
-        <WorkspaceProvider key={session.token} {...session}>
+        <WorkspaceProvider key={session.browserUserId ?? session.token} {...session}>
             <WorkspaceScreen />
+            <DialogHost />
         </WorkspaceProvider>
     )
 }
