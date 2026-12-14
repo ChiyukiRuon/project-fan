@@ -17,6 +17,8 @@
 }
 
 .open {
+    will-change: auto;
+    transform: none;
     flex: 1;
     flex-direction: column;
     justify-content: flex-start;
@@ -30,6 +32,10 @@
     text-align: left;
     overflow-wrap: anywhere;
     font-weight: 400;
+}
+
+.card:has(.open[data-pressed='true']) {
+    transform: scale(0.99);
 }
 
 .card:has(.open:focus-visible) {

@@ -20,6 +20,8 @@
 .content {
     position: static;
     isolation: auto;
+    /* Keep the map and full-card hit area positioned against the card during a press. */
+    will-change: auto;
     transform: none;
     padding: 0;
     height: auto;
@@ -65,7 +67,7 @@
     max-width: 66%;
 }
 
-.hero:active {
+.hero:has(.content[data-pressed='true']) {
     transform: scale(0.99);
 }
 
