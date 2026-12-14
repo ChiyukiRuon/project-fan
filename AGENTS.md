@@ -1,5 +1,9 @@
 - All components **MUST** either use HeroUI directly or be built as wrappers around it; custom components are prohibited without authorization.
 - The project is currently in the development phase; there is no production environment, so migration issues do not need to be considered for any changes.
+- **Loading states MUST NOT cause layout shift or page flicker**:
+  - Scope loading/busy states to the specific control or section being updated; do not disable an entire dialog or page (`<Fieldset disabled={busy}>` / global `busy`) for isolated toggle or inline actions.
+  - Delay transient loading indicators (e.g., `useDelayedFlag`, ~150 ms) so fast requests do not flash a spinner or disabled opacity.
+  - Reserve fixed dimensions matching the final control for loading placeholders, and prefer caching last-known data (stale-while-revalidate) when reopening panels or dialogs to avoid empty-to-loaded height jumps.
 
 
 # Documents

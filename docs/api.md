@@ -16,6 +16,15 @@ Web 与 API 使用同一源。浏览器发起登录、换取令牌和退出时�
 
 `X-Fan-User` 使用当前标签页从会话接口取得的 userId。服务端校验它与 Cookie 对应的账号是否一致，防止其他标签页换人后误操作。业务请求无需携带该字段。
 
+## MCP 设置
+
+使用当前账号的饭计划访问令牌请求以下接口。响应禁止缓存。MCP Token 不能代替登录令牌，当前尚未提供 MCP 工具服务。
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| GET /v1/me/mcp | 默认返回 `{ enabled: false }`。开启后返回 `{ enabled: true, token }` |
+| POST /v1/me/mcp | 请求体为 `{ enabled: boolean }`，返回更新后的设置。重复开启保留现有 Token，关闭后立即撤销，再次开启会生成新 Token |
+
 ## 计划接口示例
 
 以下示例使用饭计划签发的有效访问令牌。请勿将令牌写入脚本或提交到仓库。
@@ -40,7 +49,8 @@ Invoke-RestMethod -Uri $url -Headers $headers
 | 方法与路径 | 说明 |
 | --- | --- |
 | GET /health | 进程存活检查，免认证 |
-| GET /v1/me | 当前会话的 id、displayName 和可选的头像链接 avatarUrl，可用 id 添加好友 |
+| GET /v1/me | 返回当前账号的 id、displayName、可选的头像链接 avatarUrl 和偏好交通方式 preferredRouteMode（默认 driving）。可用 id 添加好友 |
+| POST /v1/me/preferred-route-mode | 提交 `{"mode":"transit"}` 更新自己的偏好，成功返回 204。支持 walking、bicycling、transit、driving。偏好仅本人可见，修改后不会重新计算或更改已共享的行程 |
 | POST /v1/plans | 仅 title 必填，返回 201 和计划摘要。每个方案可附加 address、reference 和 coordinates，坐标包含 longitude 和 latitude |
 | GET /v1/me/plans | 按当前登录账号返回 created、pending、joined、past 四组计划摘要，无需参数 |
 | GET /v1/plans/:id | 返回摘要、ownerId、本人 response、options。已接受成员另有 members 和 history |
@@ -96,7 +106,7 @@ $share.url
 
 每个计划只有一个入口 ID。分享地址和二维码内容均指向 /invite，片段格式为 `#入口ID.来源标记`。标记区分分享者和渠道，客户端应直接展示返回的二维码。自行用 url 生成二维码会被记作链接。转发保留原分享者和渠道。
 
-成员列表返回 inviterId 与 inviteMethod。friend 表示应用内好友邀请，link 和 qr 分别代表链接与二维码。后两者只有成功加入时才记录 accepted，重复加入不会改写来源。
+只有已加入的成员能查看成员列表。每条记录包含 userId、displayName、response、inviterId 和 inviteMethod，便于核对非好友的昵称。仅已加入且设置了头像的成员会附带 avatarUrl。friend 表示应用内好友邀请，link 和 qr 分别代表链接与二维码。后两者只有成功加入时才记录 accepted，重复加入不会改写来源。
 
 PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地址。将链接或二维码地址中 # 后的完整内容作为 token 提交给预览或加入接口。
 

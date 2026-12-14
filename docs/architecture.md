@@ -29,7 +29,11 @@
 
 新增登录方式时，实现 [LoginProvider](../apps/api/src/modules/auth/provider.ts) 并在 `server.ts` 的 providers 列表中注册。每个提供方使用独立的回调地址。适配器负责生成授权请求、验证回调和返回可信的签发方、主体标识、显示名及头像。相同的签发方与主体标识对应同一个本地账号。Web 从会话接口读取登录按钮的名称和 ID。
 
-[令牌模块](../apps/api/src/modules/auth/tokens.ts) 独立于 Fastify 和具体的登录服务。服务端可用 `issueToken` 为已验证的本地用户签发令牌，使用 `parseBearer` 解析请求头，在事务中通过 `verifyToken` 取得用户 ID，并通过 `revokeToken` 撤销单个令牌。未来的 MCP 服务可以复用这些函数和现有业务权限检查。当前没有注册 MCP 路由。
+[令牌模块](../apps/api/src/modules/auth/tokens.ts) 独立于 Fastify 和具体的登录服务。服务端可用 `issueToken` 为已验证的本地用户签发令牌，使用 `parseBearer` 解析请求头，在事务中通过 `verifyToken` 取得用户 ID，并通过 `revokeToken` 撤销单个令牌。
+
+[MCP 凭证模块](../apps/api/src/modules/auth/mcp.ts) 使用独立的 `verifyMcpToken` 校验凭证。启用时为账号生成随机值，结合用户 ID 和服务端密钥计算 HMAC-SHA256，使用户能在设置中再次查看相同的 Token。关闭时删除随机值。当前只开放[凭证管理接口](api.md#mcp-设置)，尚未注册 MCP 工具端点。
+
+可通过 `MCP_TOKEN_SECRET` 指定至少 32 个字符的随机密钥。未配置时，首次签发会在 `apps/api/.env.mcp.local` 生成本机密钥。多个 API 实例需配置相同密钥。更换密钥并重启后，旧 Token 失效。重新运行 `pnpm dev` 会随测试库重建清空 MCP 设置。
 
 ## 聚餐规则
 
@@ -64,6 +68,7 @@ stateDiagram-v2
 erDiagram
     users ||--o{ browser_sessions : owns
     users ||--o{ access_tokens : owns
+    users ||--o| mcp_tokens : enables
     browser_sessions |o--o{ access_tokens : issues
     users ||--o{ friendships : owns
     users ||--o{ friendships : added_as_friend
@@ -88,6 +93,7 @@ erDiagram
 | users | 本地 UUID 标识用户。Rauthy 按签发方和主体标识（iss、sub）唯一绑定，同名用户互相独立。登录时同步显示名，从 ID Token 或校验过主体的 UserInfo 读取 picture，头像仅在 avatar_url 存储链接 |
 | browser_sessions | 保存浏览器会话凭证的 SHA-256 摘要、用户 ID 和到期时间。每次换取令牌时验证会话尚未过期、账号一致，再将有效期延长至 30 天后。退出或重新登录时删除旧会话，级联撤销关联令牌 |
 | access_tokens | 保存随机 Bearer 令牌的 SHA-256 摘要、用户 ID、到期时间及可选的浏览器会话关联。独立令牌不依赖浏览器 |
+| mcp_tokens | 仅为开启 MCP 的用户保存用户 ID 和唯一随机值，不保存完整 Token |
 | login_challenges | 保存登录提供方、一次性 state、PKCE 校验码摘要、nonce 和到期时间。回调原子消费匹配的记录，随后在事务外调用对应登录方验证身份 |
 | friendships | 以 (user_id, friend_id) 为主键，禁止添加自己。A 添加 B 后即可邀请 B，B 的好友列表不变。删除好友仅影响自己的列表和后续邀请，已发出的聚餐邀请仍有效 |
 | plans.invite_id | 唯一的随机入口 ID。每个成员拥有独立的链接和二维码来源标记，服务端校验标记与计划的关联并识别邀请人和渠道。预览不会生成邀请记录。重置时统一更换入口 ID |
