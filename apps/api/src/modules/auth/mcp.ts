@@ -12,7 +12,7 @@ async function loadKey() {
         if (configured.length < 32) throw new Error('MCP_TOKEN_SECRET requires 32+ characters')
         return configured
     }
-    const file = new URL('../../../.env.mcp.local', import.meta.url)
+    const file = new URL('../../../.mcp-signing.key', import.meta.url)
     try {
         await writeFile(file, randomBytes(32), { flag: 'wx', mode: 0o600 })
     } catch (error) {

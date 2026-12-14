@@ -33,7 +33,7 @@
 
 [MCP 凭证模块](../apps/api/src/modules/auth/mcp.ts) 使用独立的 `verifyMcpToken` 校验凭证。启用时为账号生成随机值，结合用户 ID 和服务端密钥计算 HMAC-SHA256，使用户能在设置中再次查看相同的 Token。关闭时删除随机值。当前只开放[凭证管理接口](api.md#mcp-设置)，尚未注册 MCP 工具端点。
 
-可通过 `MCP_TOKEN_SECRET` 指定至少 32 个字符的随机密钥。未配置时，首次签发会在 `apps/api/.env.mcp.local` 生成本机密钥。多个 API 实例需配置相同密钥。更换密钥并重启后，旧 Token 失效。重新运行 `pnpm dev` 会随测试库重建清空 MCP 设置。
+可通过 `MCP_TOKEN_SECRET` 指定至少 32 个字符的随机密钥。未配置时，首次签发会在 `apps/api/.mcp-signing.key` 生成本机密钥。多个 API 实例需配置相同密钥。更换密钥并重启后，旧 Token 失效。重新运行 `pnpm dev` 会随测试库重建清空 MCP 设置。
 
 ## 聚餐规则
 
