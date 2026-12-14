@@ -27,7 +27,8 @@ export function useWorkspace({
         () => createClient(apiBaseUrl, browserUserId ? { userId: browserUserId } : token),
         [apiBaseUrl, token, browserUserId],
     )
-    const { plans, groups, friends, refresh, profile } = useDashboard(api)
+    const { plans, groups, friends, addPlanFriend, refresh, profile, routePreference } =
+        useDashboard(api, onSessionExpired)
     const { detail, load, act: submitAction, clear } = usePlanDetail(api, refresh)
 
     const [page, setPage] = useState<NavTabId>('home')
@@ -155,6 +156,7 @@ export function useWorkspace({
         authenticated,
         api,
         profile,
+        routePreference,
         plans,
         groups,
         friends,
@@ -175,6 +177,7 @@ export function useWorkspace({
         submitPlanAction,
         createPlan,
         joinInvitation,
+        addPlanFriend,
         addFriend,
         removeFriend,
         invitationToken,

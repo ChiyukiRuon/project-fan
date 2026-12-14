@@ -3,7 +3,7 @@ import { useWorkspace, type WorkspaceState } from '@fan/hooks'
 import { clearInvitationUrl, readInvitationToken, type BrowserSession } from './use-browser-session'
 
 type WebWorkspace = WorkspaceState &
-    Pick<BrowserSession, 'providers' | 'login' | 'logout' | 'loginError'>
+    Pick<BrowserSession, 'providers' | 'login' | 'logout' | 'loginError' | 'onSessionExpired'>
 const WorkspaceContext = createContext<WebWorkspace | null>(null)
 
 export interface WorkspaceProviderProps extends BrowserSession {
@@ -28,7 +28,9 @@ export function WorkspaceProvider({
     })
 
     return (
-        <WorkspaceContext.Provider value={{ ...workspace, providers, login, logout, loginError }}>
+        <WorkspaceContext.Provider
+            value={{ ...workspace, providers, login, logout, loginError, onSessionExpired }}
+        >
             {children}
         </WorkspaceContext.Provider>
     )

@@ -1,7 +1,7 @@
 import { Button, Chip } from '@heroui/react'
-import { ChevronsUpDown, History, Inbox, LayoutGrid, UsersRound } from 'lucide-react'
+import { Settings2, History, Inbox, LayoutGrid, UsersRound } from 'lucide-react'
 import type { Profile } from '@fan/contracts'
-import { NAV_TABS, type NavTabId } from '@fan/core'
+import { DIALOG_TITLES, NAV_TABS, type NavTabId } from '@fan/core'
 import { Avatar } from '../ui'
 import styles from './navigation.module.css'
 
@@ -46,7 +46,7 @@ export function Navigation({
                     variant="ghost"
                     type="button"
                     className={styles.account}
-                    aria-label="管理账号"
+                    aria-label={DIALOG_TITLES.account}
                     onPress={onOpenAccount}
                 >
                     <Avatar
@@ -59,7 +59,7 @@ export function Navigation({
                             {profile?.displayName || '登录'}
                         </strong>
                     </span>
-                    <ChevronsUpDown
+                    <Settings2
                         size={16}
                         className={styles.accountChevron}
                         aria-hidden="true"

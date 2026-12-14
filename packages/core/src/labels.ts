@@ -72,7 +72,7 @@ export type NavTabId = NavTabMeta['id']
 export const DIALOG_TITLES = {
     new: '发起饭局',
     detail: '饭局详情',
-    account: '我的账号',
+    account: '设置',
     friend: '添加好友',
     invite: '饭局邀请',
 } as const

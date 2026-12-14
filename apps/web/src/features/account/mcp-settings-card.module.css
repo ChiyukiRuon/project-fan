@@ -1,0 +1,69 @@
+.card {
+    margin-top: 12px;
+    padding: 16px;
+    gap: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+}
+
+.switch {
+    width: 100%;
+}
+
+.row,
+.tokenRow {
+    display: flex;
+    align-items: center;
+}
+
+.row {
+    gap: 6px;
+    width: 100%;
+    justify-content: space-between;
+}
+
+.controlSlot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 1.25rem;
+    flex: none;
+}
+
+.title {
+    font-weight: 700;
+    font-size: 16px;
+}
+
+.hint {
+    padding-inline-start: 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.token {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    font-size: 14px;
+}
+
+.tokenRow {
+    background: var(--surface);
+    border-radius: var(--radius-control);
+    padding: 4px 4px 4px 12px;
+    gap: 2px;
+}
+
+.value {
+    flex: 1;
+    min-width: 0;
+    margin-inline-end: 4px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow-x: auto;
+    -webkit-user-select: all;
+    user-select: all;
+}

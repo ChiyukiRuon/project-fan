@@ -2,6 +2,7 @@ import type {
     CreatePlan,
     InviteLink,
     InvitePreview,
+    MyProfile,
     Place,
     PlanAction,
     PlanDetail,
@@ -102,7 +103,7 @@ export interface InvitationPreviewViewProps {
 }
 
 export interface AccountViewProps {
-    profile?: Profile
+    profile?: MyProfile
     onLogout: () => void
 }
 

@@ -1,12 +1,26 @@
 import { useState } from 'react'
-import { Button, Card, Typography } from '@heroui/react'
+import { Button, Card, Spinner, Typography } from '@heroui/react'
 import { LogOut } from 'lucide-react'
 import type { AccountViewProps } from '@fan/core'
-import { Avatar, ModalBody, ModalFooter } from '../../ui'
+import type { WorkspaceState } from '@fan/hooks'
+import { Avatar, ModalBody, ModalFooter, useDelayedFlag } from '../../ui'
+import { TravelModePicker } from '../plans/components/travel-mode-picker'
+import { McpSettingsCard, type McpSettingsProps } from './mcp-settings-card'
 import styles from './account-panel.module.css'
 
-export function AccountPanel({ profile, onLogout }: AccountViewProps) {
+type AccountPanelProps = AccountViewProps &
+    McpSettingsProps &
+    Pick<WorkspaceState, 'routePreference'>
+
+export function AccountPanel({
+    profile,
+    routePreference,
+    onLogout,
+    api,
+    onSessionExpired,
+}: AccountPanelProps) {
     const [copiedId, setCopiedId] = useState(false)
+    const showSaving = useDelayedFlag(routePreference.saving)
 
     async function copyFriendId(target: Element) {
         if (!profile || copiedId) return
@@ -37,7 +51,7 @@ export function AccountPanel({ profile, onLogout }: AccountViewProps) {
                         <Avatar
                             name={profile.displayName}
                             avatarUrl={profile.avatarUrl}
-                            size="md"
+                            size="lg"
                         />
                         <div className={styles.profileInfo}>
                             <Typography.Heading level={3} className={styles.displayName}>
@@ -68,6 +82,26 @@ export function AccountPanel({ profile, onLogout }: AccountViewProps) {
                         </div>
                     </Card>
                 )}
+                {profile && (
+                    <Card variant="secondary" className={styles.preferenceCard}>
+                        <Typography.Heading level={3} className={styles.preferenceTitle}>
+                            偏好交通方式
+                            {showSaving && <Spinner size="sm" aria-label="正在保存交通方式" />}
+                        </Typography.Heading>
+                        <TravelModePicker
+                            label="偏好交通方式"
+                            value={profile.preferredRouteMode}
+                            disabled={showSaving}
+                            onChange={routePreference.save}
+                        />
+                        {routePreference.error && (
+                            <Typography.Paragraph role="alert" className={styles.preferenceError}>
+                                {routePreference.error}
+                            </Typography.Paragraph>
+                        )}
+                    </Card>
+                )}
+                {profile && <McpSettingsCard api={api} onSessionExpired={onSessionExpired} />}
             </ModalBody>
             <ModalFooter>
                 <Button type="button" variant="ghost" onPress={onLogout}>

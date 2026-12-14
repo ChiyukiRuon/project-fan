@@ -17,9 +17,11 @@ export function DialogHost() {
         closeDialog,
         run,
         profile,
+        routePreference,
         authenticated,
         logout,
         loginError,
+        onSessionExpired,
         friends,
         api,
         preview,
@@ -59,7 +61,13 @@ export function DialogHost() {
             )}
             <Fieldset className={styles.fieldset} disabled={busy}>
                 {dialog === 'account' && (
-                    <AccountPanel profile={profile} onLogout={() => void run(logout)} />
+                    <AccountPanel
+                        api={api}
+                        onSessionExpired={onSessionExpired}
+                        profile={profile}
+                        routePreference={routePreference}
+                        onLogout={() => void run(logout)}
+                    />
                 )}
 
                 {dialog === 'friend' && <AddFriendForm onSubmit={addFriend} />}
