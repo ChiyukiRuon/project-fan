@@ -25,7 +25,11 @@ type Transport = (
     url: string,
     init: { method: 'GET' | 'POST' | 'DELETE'; headers: Record<string, string>; body?: string },
 ) => Promise<Response>
-export function createClient(base: string, token: string, transport: Transport = fetch) {
+export function createClient(
+    base: string,
+    session: string | { userId: string },
+    transport: Transport = fetch,
+) {
     async function request<T>(
         path: string,
         body?: unknown,
@@ -34,7 +38,9 @@ export function createClient(base: string, token: string, transport: Transport =
         const response = await transport(base + '/v1/' + path, {
             method,
             headers: {
-                ...(token && { authorization: 'Bearer ' + token }),
+                ...(typeof session === 'string'
+                    ? session && { authorization: 'Bearer ' + session }
+                    : { 'x-fan-user': session.userId }),
                 ...(body ? { 'Content-Type': 'application/json' } : {}),
             },
             body: JSON.stringify(body),

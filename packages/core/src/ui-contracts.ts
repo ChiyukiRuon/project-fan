@@ -18,6 +18,7 @@ import type { Permissions, PlanGroups, PlanSection } from './plans.ts'
 
 export interface AvatarProps {
     name: string
+    avatarUrl?: string | null
     size?: 'sm' | 'md' | 'lg'
 }
 
@@ -106,6 +107,8 @@ export interface AccountViewProps {
     isDemo: boolean
     demoToken: string
     onChangeAccount: (token: string) => void
+    onLogin?: () => void
+    onLogout?: () => void
 }
 
 export interface NewPlanFormProps {

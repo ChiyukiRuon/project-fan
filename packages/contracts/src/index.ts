@@ -72,6 +72,7 @@ export interface TravelRequest {
 export interface TravelTime {
     userId: string
     displayName: string
+    avatarUrl?: string
     mode: RouteMode
     durationSeconds: number
     updatedAt: string
@@ -135,6 +136,7 @@ export interface CreatePlan {
 
 export interface PlanSummary {
     participants?: string[] | null
+    participantAvatarUrls?: (string | null)[]
     id: string
     title: string
     status: PlanStatus
@@ -158,6 +160,7 @@ export interface MyPlans {
 export interface Profile {
     id: string
     displayName: string
+    avatarUrl?: string
 }
 
 export interface PlanDetail extends PlanSummary {
@@ -175,6 +178,7 @@ export interface PlanDetail extends PlanSummary {
     }[]
     members?: {
         userId: string
+        avatarUrl?: string
         response: 'invited' | 'accepted' | 'declined'
         inviterId: string | null
         inviteMethod: InviteMethod | null
