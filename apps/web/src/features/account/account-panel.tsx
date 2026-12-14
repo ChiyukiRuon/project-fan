@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@heroui/react'
+import { Button, Card, Chip, Form, Typography } from '@heroui/react'
 import { Check, Copy, LogOut, Sparkles, UserRoundCheck } from 'lucide-react'
 import type { AccountViewProps } from '@fan/core'
 import { Avatar, ModalBody, ModalFooter } from '../../ui'
@@ -31,7 +31,7 @@ export function AccountPanel({
     }
 
     return (
-        <form
+        <Form
             className={styles.form}
             onSubmit={(event) => {
                 event.preventDefault()
@@ -42,7 +42,11 @@ export function AccountPanel({
             <ModalBody>
                 <div className={styles.root}>
                     {profile && (
-                        <section className={styles.profileCard}>
+                        <Card
+                            render={(props) => <section {...props} />}
+                            variant="secondary"
+                            className={styles.profileCard}
+                        >
                             <div className={styles.profileHead}>
                                 <Avatar
                                     name={profile.displayName}
@@ -51,16 +55,25 @@ export function AccountPanel({
                                 />
                                 <div className={styles.profileInfo}>
                                     <div className={styles.nameRow}>
-                                        <h3 className={styles.displayName}>
+                                        <Typography.Heading
+                                            level={3}
+                                            className={styles.displayName}
+                                        >
                                             {profile.displayName}
-                                        </h3>
-                                        {isDemo && <span className={styles.demoTag}>演示账号</span>}
+                                        </Typography.Heading>
+                                        {isDemo && (
+                                            <Chip size="sm" className={styles.demoTag}>
+                                                演示账号
+                                            </Chip>
+                                        )}
                                     </div>
                                     <span className={styles.idLabel}>我的好友 ID</span>
                                 </div>
                             </div>
                             <div className={styles.idBox}>
-                                <code className={styles.idCode}>{profile.id}</code>
+                                <Typography.Code className={styles.idCode}>
+                                    {profile.id}
+                                </Typography.Code>
                                 {canCopy && (
                                     <Button
                                         type="button"
@@ -74,7 +87,7 @@ export function AccountPanel({
                                     </Button>
                                 )}
                             </div>
-                        </section>
+                        </Card>
                     )}
 
                     {demoToken && <TokenField value={loginToken} onChange={setLoginToken} />}
@@ -120,6 +133,6 @@ export function AccountPanel({
                     </Button>
                 )}
             </ModalFooter>
-        </form>
+        </Form>
     )
 }

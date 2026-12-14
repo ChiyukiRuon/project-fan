@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@heroui/react'
+import { Button, Card, Typography } from '@heroui/react'
 import { Check, X } from 'lucide-react'
 import type { Client } from '@fan/client'
 import type { PlanAction, PlanDetail as PlanDetailModel, Profile } from '@fan/contracts'
@@ -39,7 +39,9 @@ export function PlanDetailView({ plan, me, friends, api, onAct }: PlanDetailView
                 <div className={styles.root}>
                     <div className={styles.heroHeader}>
                         <div className={styles.titleRow}>
-                            <h3 className={styles.title}>{plan.title}</h3>
+                            <Typography.Heading level={3} className={styles.title}>
+                                {plan.title}
+                            </Typography.Heading>
                             <StatusBadge status={plan.status} />
                         </div>
                         <span className={styles.host}>{resolveName(plan.ownerId)} 发起</span>
@@ -71,7 +73,7 @@ export function PlanDetailView({ plan, me, friends, api, onAct }: PlanDetailView
 
             {can.respond && (
                 <ModalFooter>
-                    <div className={styles.respondCard}>
+                    <Card variant="secondary" className={styles.respondCard}>
                         <span className={styles.respondHint}>你收到了这场饭局的邀请</span>
                         <div className={styles.actionRow}>
                             <Button
@@ -88,7 +90,7 @@ export function PlanDetailView({ plan, me, friends, api, onAct }: PlanDetailView
                                 接受邀请
                             </Button>
                         </div>
-                    </div>
+                    </Card>
                 </ModalFooter>
             )}
 

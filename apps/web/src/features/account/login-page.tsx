@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Spinner } from '@heroui/react'
+import { Button, Card, Form, Spinner, Typography } from '@heroui/react'
 import { LogIn, Sparkles } from 'lucide-react'
 import type { AccountViewProps } from '@fan/core'
 import { ErrorBanner } from '../../ui'
@@ -27,17 +27,26 @@ export function LoginPage({
 
     return (
         <main className={styles.page}>
-            <section className={styles.card} aria-labelledby="login-title">
+            <Card
+                render={(props) => <section {...props} />}
+                className={styles.card}
+                aria-labelledby="login-title"
+            >
                 <header className={styles.header}>
                     <img src="/icon.svg" alt="" width={68} height={68} />
-                    <h1 id="login-title" className={styles.title}>
+                    <Typography.Heading
+                        level={1}
+                        align="center"
+                        id="login-title"
+                        className={styles.title}
+                    >
                         登录饭计划
-                    </h1>
-                    <p>
+                    </Typography.Heading>
+                    <Typography.Paragraph align="center">
                         {hasInvitation
                             ? '登录以继续接受邀请。'
                             : '和好友约时间、选餐厅，一起吃顿饭。'}
-                    </p>
+                    </Typography.Paragraph>
                 </header>
 
                 {error && <ErrorBanner message={error} />}
@@ -48,7 +57,7 @@ export function LoginPage({
                     </Button>
                 )}
                 {demoToken && (
-                    <form
+                    <Form
                         className={styles.form}
                         onSubmit={(event) => {
                             event.preventDefault()
@@ -69,14 +78,14 @@ export function LoginPage({
                             <Sparkles size={16} aria-hidden="true" />
                             使用演示账号
                         </Button>
-                    </form>
+                    </Form>
                 )}
                 {!onLogin && !demoToken && (
                     <Button fullWidth variant="secondary" onPress={() => location.reload()}>
                         重新加载
                     </Button>
                 )}
-            </section>
+            </Card>
         </main>
     )
 }

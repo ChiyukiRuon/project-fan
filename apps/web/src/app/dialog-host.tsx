@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Spinner } from '@heroui/react'
+import { Fieldset, Spinner } from '@heroui/react'
 import { DIALOG_TITLES } from '@fan/core'
 import { ErrorBanner, ModalSheet } from '../ui'
 import { AccountPanel } from '../features/account'
@@ -65,7 +65,7 @@ export function DialogHost() {
                     {message && <ErrorBanner message={message} />}
                 </div>
             )}
-            <fieldset className={styles.fieldset} disabled={busy}>
+            <Fieldset className={styles.fieldset} disabled={busy}>
                 {dialog === 'account' && (
                     <AccountPanel
                         profile={profile}
@@ -107,7 +107,7 @@ export function DialogHost() {
                         onAct={submitPlanAction}
                     />
                 )}
-            </fieldset>
+            </Fieldset>
         </ModalSheet>
     )
 }

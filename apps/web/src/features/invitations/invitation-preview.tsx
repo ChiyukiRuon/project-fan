@@ -1,4 +1,4 @@
-import { Button } from '@heroui/react'
+import { Button, Typography } from '@heroui/react'
 import { Users } from 'lucide-react'
 import type { InvitationPreviewViewProps } from '@fan/core'
 import { ModalBody, ModalFooter } from '../../ui'
@@ -17,7 +17,9 @@ export function InvitationPreview({
             <ModalBody>
                 <div className={styles.root}>
                     <div className={styles.head}>
-                        <h3 className={styles.title}>{preview.title}</h3>
+                        <Typography.Heading level={3} className={styles.title}>
+                            {preview.title}
+                        </Typography.Heading>
                         <StatusBadge status={preview.status} />
                     </div>
 

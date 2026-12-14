@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input, Label } from '@heroui/react'
+import { Button, Checkbox, EmptyState, Input, Label } from '@heroui/react'
 import { UserPlus } from 'lucide-react'
 import type { FriendPickerProps } from '@fan/core'
 import { useFriendPicker } from '@fan/hooks'
@@ -10,7 +10,7 @@ export function FriendPicker({ friends, selected, onConfirm }: FriendPickerProps
         useFriendPicker(friends, selected)
 
     if (!friends.length) {
-        return <p className={styles.emptyNotice}>暂无可邀请的好友</p>
+        return <EmptyState className={styles.emptyNotice}>暂无可邀请的好友</EmptyState>
     }
 
     return (
@@ -54,7 +54,9 @@ export function FriendPicker({ friends, selected, onConfirm }: FriendPickerProps
                                 </Checkbox>
                             ))}
                             {!results.length && (
-                                <p className={styles.emptyNotice}>没有匹配的好友</p>
+                                <EmptyState className={styles.emptyNotice}>
+                                    没有匹配的好友
+                                </EmptyState>
                             )}
                         </div>
                     </div>

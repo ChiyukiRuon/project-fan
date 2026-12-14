@@ -16,3 +16,9 @@
     flex: none;
     margin-top: 2px;
 }
+
+.message {
+    color: inherit;
+    font: inherit;
+    overflow-wrap: anywhere;
+}

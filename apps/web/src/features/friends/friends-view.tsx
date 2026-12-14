@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@heroui/react'
+import { Button, Card } from '@heroui/react'
 import { UserPlus, UsersRound } from 'lucide-react'
 import type { Profile } from '@fan/contracts'
 import type { FriendsViewProps } from '@fan/core'
@@ -29,7 +29,11 @@ export function FriendsView({ friends, onRemove, onAddNew }: FriendsViewProps) {
         <>
             <section className={styles.grid} aria-label="好友列表">
                 {friends.map((friend) => (
-                    <article className={styles.card} key={friend.id}>
+                    <Card
+                        render={(props) => <article {...props} />}
+                        className={styles.card}
+                        key={friend.id}
+                    >
                         <Avatar name={friend.displayName} avatarUrl={friend.avatarUrl} size="md" />
                         <div className={styles.meta}>
                             <strong className={styles.name}>{friend.displayName}</strong>
@@ -38,7 +42,7 @@ export function FriendsView({ friends, onRemove, onAddNew }: FriendsViewProps) {
                         <Button size="sm" variant="ghost" onPress={() => setPendingRemove(friend)}>
                             移除
                         </Button>
-                    </article>
+                    </Card>
                 ))}
             </section>
 

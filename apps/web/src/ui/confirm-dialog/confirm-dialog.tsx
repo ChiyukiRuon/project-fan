@@ -1,4 +1,5 @@
-import { Button } from '@heroui/react'
+import { Button, Typography } from '@heroui/react'
+import { useState } from 'react'
 import type { ConfirmRequest } from '@fan/core'
 import { ModalBody, ModalFooter, ModalSheet } from '../modal-sheet/modal-sheet'
 import styles from './confirm-dialog.module.css'
@@ -9,7 +10,14 @@ export interface ConfirmDialogProps {
     onConfirm: () => void
 }
 
-export function ConfirmDialog({ request, onCancel, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({
+    request: currentRequest,
+    onCancel,
+    onConfirm,
+}: ConfirmDialogProps) {
+    // Keep the last message visible until the exit animation finishes.
+    const [request, setRequest] = useState(currentRequest)
+    if (currentRequest && currentRequest !== request) setRequest(currentRequest)
     if (!request) return null
     const danger = request.tone === 'danger'
     const confirm = (
@@ -18,9 +26,17 @@ export function ConfirmDialog({ request, onCancel, onConfirm }: ConfirmDialogPro
         </Button>
     )
     return (
-        <ModalSheet open title={request.title} size="sm" onClose={onCancel}>
+        <ModalSheet
+            open={Boolean(currentRequest)}
+            title={request.title}
+            size="sm"
+            desktopPlacement="center"
+            onClose={onCancel}
+        >
             <ModalBody>
-                <p className={styles.description}>{request.description}</p>
+                <Typography.Paragraph className={styles.description}>
+                    {request.description}
+                </Typography.Paragraph>
             </ModalBody>
             <ModalFooter>
                 <div className={styles.actions}>

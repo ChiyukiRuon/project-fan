@@ -1,4 +1,4 @@
-import { Button } from '@heroui/react'
+import { Button, Typography } from '@heroui/react'
 import { Plus, RefreshCw } from 'lucide-react'
 import styles from './page-header.module.css'
 
@@ -21,7 +21,9 @@ export function PageHeader({
 }: PageHeaderProps) {
     return (
         <header className={styles.header}>
-            <h1 className={styles.title}>{title}</h1>
+            <Typography.Heading level={1} className={styles.title}>
+                {title}
+            </Typography.Heading>
             <div className={styles.actions}>
                 <Button
                     isIconOnly

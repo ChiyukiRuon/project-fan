@@ -1,3 +1,4 @@
+import { Link, Surface } from '@heroui/react'
 import { Cloud, CloudRain, CloudSnow, CloudSun, Sun } from 'lucide-react'
 import { formatWeatherSummary, weatherAdvice } from '@fan/core'
 import type { usePlanWeather } from '@fan/hooks'
@@ -18,10 +19,10 @@ function weatherIcon(condition: string) {
 export function PlanWeather({ weather, mealAt }: PlanWeatherProps) {
     if ('message' in weather) {
         return (
-            <div className={styles.row} role="status">
+            <Surface variant="transparent" className={styles.row} role="status">
                 <CloudSun size={16} aria-hidden="true" />
                 {weather.message}
-            </div>
+            </Surface>
         )
     }
     const { forecast } = weather
@@ -36,7 +37,7 @@ export function PlanWeather({ weather, mealAt }: PlanWeatherProps) {
         )
 
     return (
-        <div className={styles.root} role="group" aria-label="用餐天气">
+        <Surface variant="transparent" className={styles.root} role="group" aria-label="用餐天气">
             <div className={styles.row}>
                 <Icon size={16} aria-hidden="true" />
                 <strong>{summary}</strong>
@@ -44,11 +45,16 @@ export function PlanWeather({ weather, mealAt }: PlanWeatherProps) {
                     {showProvider && <span>和风天气</span>}
                     {sources.map((source) =>
                         source.startsWith('https://') ? (
-                            <a key={source} href={source} rel="noopener noreferrer" target="_blank">
+                            <Link
+                                key={source}
+                                href={source}
+                                rel="noopener noreferrer"
+                                target="_blank"
+                            >
                                 {source.startsWith('https://developer.qweather.com/')
                                     ? '和风天气'
                                     : source}
-                            </a>
+                            </Link>
                         ) : (
                             <span key={source}>{source}</span>
                         ),
@@ -56,6 +62,6 @@ export function PlanWeather({ weather, mealAt }: PlanWeatherProps) {
                 </span>
             </div>
             <div className={styles.tip}>{weatherAdvice(forecast, mealAt)}</div>
-        </div>
+        </Surface>
     )
 }

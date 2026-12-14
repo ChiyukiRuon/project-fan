@@ -6,6 +6,8 @@
 }
 
 .card {
+    gap: 0;
+    box-shadow: none;
     padding: 10px 14px;
 }
 
@@ -110,6 +112,10 @@
 }
 
 .suggestions button {
+    align-items: flex-start;
+    height: auto;
+    white-space: normal;
+    font-weight: 400;
     gap: 2px;
     width: 100%;
     text-align: left;
@@ -127,6 +133,8 @@
 }
 
 .modes button {
+    width: 100%;
+    height: auto;
     align-items: center;
     padding: 10px 0;
     border-radius: var(--radius-control);
@@ -136,7 +144,7 @@
 }
 
 .suggestions button:hover,
-.modes button[aria-pressed='true'] {
+.modes button[data-selected] {
     color: var(--accent-text);
     background: var(--accent-soft);
     border-color: var(--accent);

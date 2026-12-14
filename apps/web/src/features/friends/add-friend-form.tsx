@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@heroui/react'
+import { Button, Form } from '@heroui/react'
 import { ModalBody, ModalFooter, TextField } from '../../ui'
 import styles from './add-friend-form.module.css'
 
@@ -10,7 +10,7 @@ export interface AddFriendFormProps {
 export function AddFriendForm({ onSubmit }: AddFriendFormProps) {
     const [friendId, setFriendId] = useState('')
     return (
-        <form
+        <Form
             className={styles.form}
             onSubmit={async (event) => {
                 event.preventDefault()
@@ -26,9 +26,9 @@ export function AddFriendForm({ onSubmit }: AddFriendFormProps) {
                     placeholder="输入对方的好友 UUID"
                     autoCapitalize="none"
                     autoCorrect="off"
-                    required
+                    isRequired
                     value={friendId}
-                    onChange={(event) => setFriendId(event.target.value)}
+                    onChange={setFriendId}
                 />
             </ModalBody>
             <ModalFooter>
@@ -36,6 +36,6 @@ export function AddFriendForm({ onSubmit }: AddFriendFormProps) {
                     添加好友
                 </Button>
             </ModalFooter>
-        </form>
+        </Form>
     )
 }

@@ -5,6 +5,7 @@
 }
 
 .card {
+    flex-direction: row;
     display: flex;
     align-items: center;
     gap: 12px;

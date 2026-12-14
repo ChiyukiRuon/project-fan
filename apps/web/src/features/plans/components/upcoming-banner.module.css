@@ -1,4 +1,6 @@
 .hero {
+    gap: 0;
+    box-shadow: none;
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -16,6 +18,15 @@
 }
 
 .content {
+    position: static;
+    isolation: auto;
+    transform: none;
+    padding: 0;
+    height: auto;
+    background: transparent;
+    color: inherit;
+    font-weight: 400;
+    white-space: normal;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -34,6 +45,11 @@
 .weather {
     margin-top: 10px;
     color: var(--hero-muted);
+    pointer-events: none;
+}
+
+.weather a {
+    pointer-events: auto;
 }
 
 .hero .map {

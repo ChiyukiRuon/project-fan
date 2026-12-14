@@ -1,3 +1,4 @@
+import { Button, EmptyState, Spinner, ToggleButton } from '@heroui/react'
 import { useState } from 'react'
 import { Check, ChevronDown, LocateFixed } from 'lucide-react'
 import type { PlaceClient } from '@fan/client'
@@ -50,10 +51,11 @@ export function CityPicker({ api, current, detected, onSelect }: CityPickerProps
 
     return (
         <>
-            <button
+            <Button
+                variant="ghost"
                 type="button"
                 className={styles.trigger}
-                onClick={() => {
+                onPress={() => {
                     setOpen(true)
                     setQuery('')
                     void load()
@@ -61,14 +63,14 @@ export function CityPicker({ api, current, detected, onSelect }: CityPickerProps
             >
                 {current ? '切换城市' : '选择城市'}
                 <ChevronDown size={15} />
-            </button>
+            </Button>
             <ModalSheet open={open} title="选择城市" onClose={() => setOpen(false)}>
                 <ModalBody>
                     <TextField
                         label="城市或省份"
                         placeholder="输入城市或省份名称"
                         value={query}
-                        onChange={(event) => setQuery(event.target.value)}
+                        onChange={setQuery}
                         onKeyDown={(event) => {
                             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
                             event.preventDefault()
@@ -78,38 +80,38 @@ export function CityPicker({ api, current, detected, onSelect }: CityPickerProps
                     />
                     <div className={styles.list} key={query}>
                         {detected && (
-                            <button
-                                type="button"
+                            <ToggleButton
+                                variant="ghost"
                                 className={styles.detected}
-                                aria-pressed={sameCity(current, detected)}
-                                onClick={() => choose(null)}
+                                isSelected={sameCity(current, detected)}
+                                onPress={() => choose(null)}
                             >
                                 <LocateFixed size={16} />
                                 {detected.name}
                                 <span>当前定位</span>
                                 {sameCity(current, detected) && <Check size={16} />}
-                            </button>
+                            </ToggleButton>
                         )}
-                        {loading && <p role="status">正在加载…</p>}
+                        {loading && <Spinner aria-label="正在加载城市" />}
                         {failed && (
-                            <button type="button" onClick={load}>
+                            <Button variant="ghost" type="button" onPress={load}>
                                 获取城市失败，点击重试
-                            </button>
+                            </Button>
                         )}
                         {!matchesDetected && matches?.length === 0 && (
-                            <p role="status">未找到相关城市</p>
+                            <EmptyState role="status">未找到相关城市</EmptyState>
                         )}
                         {matches?.map((city) => (
-                            <button
+                            <ToggleButton
+                                variant="ghost"
                                 key={city.region}
-                                type="button"
-                                aria-pressed={sameCity(current, city)}
-                                onClick={() => choose(city)}
+                                isSelected={sameCity(current, city)}
+                                onPress={() => choose(city)}
                             >
                                 {city.name}
                                 {city.name !== city.province && <span>{city.province}</span>}
                                 {sameCity(current, city) && <Check size={16} />}
-                            </button>
+                            </ToggleButton>
                         ))}
                     </div>
                 </ModalBody>

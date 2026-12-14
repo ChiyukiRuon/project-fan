@@ -32,6 +32,10 @@
     font-size: 14px;
 }
 
+.nearby {
+    height: auto;
+}
+
 .nearby,
 .tip {
     position: absolute;
@@ -73,7 +77,9 @@
     background: #1677ff;
     border: 2px solid white;
     border-radius: 50%;
-    box-shadow: 0 0 0 7px rgb(22 119 255 / 18%), 0 1px 4px rgb(0 0 0 / 20%);
+    box-shadow:
+        0 0 0 7px rgb(22 119 255 / 18%),
+        0 1px 4px rgb(0 0 0 / 20%);
 }
 
 .marker {
@@ -83,10 +89,12 @@
     font-size: 13px;
 }
 
-.marker[data-selected='true'] {
+.marker[data-selected] {
     color: var(--accent-foreground);
     background: var(--accent);
-    box-shadow: 0 0 0 5px var(--accent-soft), 0 2px 8px rgb(0 0 0 / 22%);
+    box-shadow:
+        0 0 0 5px var(--accent-soft),
+        0 2px 8px rgb(0 0 0 / 22%);
 }
 
 .map {
@@ -122,6 +130,7 @@
 .zoomBtn {
     display: grid;
     place-items: center;
+    padding: 0;
     width: 30px;
     height: 30px;
     background: var(--surface);
@@ -146,7 +155,7 @@
     transform: translate(-50%, -50%) scale(0.92);
 }
 
-.pin[aria-pressed='true'] {
+.pin[data-selected] {
     background: var(--accent);
     color: var(--accent-foreground);
     z-index: 2;

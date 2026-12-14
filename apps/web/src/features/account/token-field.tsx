@@ -13,9 +13,9 @@ export function TokenField({ value, onChange }: TokenFieldProps) {
             autoCapitalize="none"
             autoCorrect="off"
             placeholder="粘贴 pnpm seed 输出的 token"
-            required
+            isRequired
             value={value}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={onChange}
         />
     )
 }

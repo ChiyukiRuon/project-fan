@@ -7,12 +7,21 @@ export interface ModalSheetProps {
     title: string
     onClose: () => void
     size?: 'compact' | 'sm' | 'md' | 'lg' | 'xl'
+    desktopPlacement?: 'top' | 'center'
     children: ReactNode
 }
 
-export function ModalSheet({ open, title, onClose, size = 'md', children }: ModalSheetProps) {
+export function ModalSheet({
+    open,
+    title,
+    onClose,
+    size = 'md',
+    desktopPlacement = 'top',
+    children,
+}: ModalSheetProps) {
     return (
         <Modal.Backdrop
+            className={styles.backdrop}
             isOpen={open}
             onOpenChange={(next) => {
                 if (!next) onClose()
@@ -20,12 +29,15 @@ export function ModalSheet({ open, title, onClose, size = 'md', children }: Moda
             variant="blur"
         >
             <Modal.Container placement="auto" size="lg" className={styles.container}>
-                <Modal.Dialog className={[styles.sheet, styles[size]].join(' ')}>
+                <Modal.Dialog
+                    className={[styles.sheet, styles[size]].join(' ')}
+                    data-desktop-placement={desktopPlacement}
+                >
                     <span className={styles.handle} aria-hidden="true" />
-                    <div className={styles.header}>
+                    <Modal.Header className={styles.header}>
                         <Modal.Heading className={styles.title}>{title}</Modal.Heading>
                         <Modal.CloseTrigger aria-label="关闭" className={styles.close} />
-                    </div>
+                    </Modal.Header>
                     {children}
                 </Modal.Dialog>
             </Modal.Container>
@@ -34,9 +46,9 @@ export function ModalSheet({ open, title, onClose, size = 'md', children }: Moda
 }
 
 export function ModalBody({ children }: { children: ReactNode }) {
-    return <div className={styles.body}>{children}</div>
+    return <Modal.Body className={styles.body}>{children}</Modal.Body>
 }
 
 export function ModalFooter({ children }: { children: ReactNode }) {
-    return <div className={styles.footer}>{children}</div>
+    return <Modal.Footer className={styles.footer}>{children}</Modal.Footer>
 }

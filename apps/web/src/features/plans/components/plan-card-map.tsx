@@ -1,3 +1,4 @@
+import { Surface } from '@heroui/react'
 import { useEffect, useRef, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import type { Client } from '@fan/client'
@@ -63,7 +64,9 @@ export function PlanCardMap({ center, loadMap, className }: PlanCardMapProps) {
     }, [longitude, latitude, loadMap])
 
     return (
-        <span
+        <Surface<'span'>
+            render={(props) => <span {...props} />}
+            variant="transparent"
             ref={layer}
             className={[styles.map, className].filter(Boolean).join(' ')}
             aria-hidden="true"
@@ -74,6 +77,6 @@ export function PlanCardMap({ center, loadMap, className }: PlanCardMapProps) {
                     <MapPin className={styles.marker} size={26} />
                 </>
             )}
-        </span>
+        </Surface>
     )
 }

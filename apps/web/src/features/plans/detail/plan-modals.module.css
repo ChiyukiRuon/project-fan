@@ -20,48 +20,30 @@
     gap: 6px;
 }
 
-.mealField select {
-    max-width: 100%;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    color: var(--muted-strong);
-    background: var(--surface-subtle);
-    font-size: 14px;
+.options {
+    width: var(--trigger-width);
+    overflow-wrap: anywhere;
 }
 
 .tabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-    padding: 4px;
+    width: 100%;
     border-radius: var(--radius-control);
     background: var(--surface-muted);
-    margin-bottom: 16px;
 }
 
 .tab {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    height: auto;
     gap: 6px;
-    padding: 8px 12px;
-    border: none;
-    border-radius: calc(var(--radius-control) - 3px);
-    background: transparent;
-    color: var(--muted);
+    padding: 8px 4px;
     font-size: 14px;
     font-weight: 600;
-    transition:
-        background-color var(--duration-fast) ease,
-        color var(--duration-fast) ease,
-        box-shadow var(--duration-fast) ease;
 }
 
-.tab[aria-selected='true'] {
-    background: var(--surface);
-    color: var(--foreground);
-    box-shadow: 0 1px 3px rgba(20, 42, 30, 0.08);
+.panel,
+.sharePanel {
+    padding: 8px 0 0;
 }
 
 .footerRow {

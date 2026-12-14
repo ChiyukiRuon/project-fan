@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Checkbox, Input, Label, Spinner } from '@heroui/react'
+import {
+    Button,
+    Card,
+    Checkbox,
+    EmptyState,
+    Input,
+    Label,
+    Link,
+    Spinner,
+    Tabs,
+    Typography,
+} from '@heroui/react'
 import { Check, Copy, Link2, QrCode, RotateCcw, Users } from 'lucide-react'
 import type { Client } from '@fan/client'
 import type { InviteLink, PlanDetail, Profile } from '@fan/contracts'
@@ -130,82 +141,83 @@ function PlanInviteContent({
     return (
         <>
             <ModalBody>
-                <div className={styles.tabs} role="tablist" aria-label="邀请方式">
-                    <button
-                        type="button"
-                        role="tab"
-                        className={styles.tab}
-                        aria-selected={tab === 'friends'}
-                        onClick={() => setTab('friends')}
-                    >
-                        <Users size={15} aria-hidden="true" />
-                        应用内好友
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        className={styles.tab}
-                        aria-selected={tab === 'share'}
-                        onClick={() => setTab('share')}
-                    >
-                        <QrCode size={15} aria-hidden="true" />
-                        二维码与链接
-                    </button>
-                </div>
-
-                {tab === 'friends' ? (
-                    invitableFriends.length === 0 ? (
-                        <div className={styles.emptyBox}>
-                            <p className={styles.emptyText}>暂无可邀请的应用内好友</p>
-                            <Button size="sm" variant="secondary" onPress={() => setTab('share')}>
-                                <QrCode size={15} />
-                                使用二维码或链接邀请
-                            </Button>
-                        </div>
-                    ) : (
-                        <div className={styles.picker}>
-                            <Input
-                                aria-label="搜索好友"
-                                placeholder="按昵称搜索好友"
-                                enterKeyHint="search"
-                                value={query}
-                                onChange={(event) => setQuery(event.target.value)}
-                            />
-                            <div className={styles.list}>
-                                {results.map((friend) => (
-                                    <Checkbox
-                                        key={friend.id}
-                                        isSelected={selectedIds.includes(friend.id)}
-                                        onChange={(checked) => toggleFriend(friend.id, checked)}
-                                    >
-                                        <Checkbox.Content className={styles.item}>
-                                            <Avatar
-                                                name={friend.displayName}
-                                                avatarUrl={friend.avatarUrl}
-                                                size="md"
-                                            />
-                                            <Label className={styles.itemLabel}>
-                                                {friend.displayName}
-                                            </Label>
-                                            <Checkbox.Control>
-                                                <Checkbox.Indicator />
-                                            </Checkbox.Control>
-                                        </Checkbox.Content>
-                                    </Checkbox>
-                                ))}
-                                {!results.length && (
-                                    <p
-                                        className={styles.emptyText}
-                                        style={{ padding: '18px 12px', textAlign: 'center' }}
-                                    >
-                                        没有匹配的好友
-                                    </p>
-                                )}
+                <Tabs
+                    selectedKey={tab}
+                    onSelectionChange={(key) => {
+                        if (key === 'friends' || key === 'share') setTab(key)
+                    }}
+                >
+                    <Tabs.List aria-label="邀请方式" className={styles.tabs}>
+                        <Tabs.Tab id="friends" className={styles.tab}>
+                            <Users size={15} aria-hidden="true" />
+                            应用内好友
+                            <Tabs.Indicator />
+                        </Tabs.Tab>
+                        <Tabs.Tab id="share" className={styles.tab}>
+                            <QrCode size={15} aria-hidden="true" />
+                            二维码与链接
+                            <Tabs.Indicator />
+                        </Tabs.Tab>
+                    </Tabs.List>
+                    <Tabs.Panel id="friends" className={styles.panel}>
+                        {invitableFriends.length === 0 ? (
+                            <EmptyState className={styles.emptyBox}>
+                                <Typography.Paragraph align="center" className={styles.emptyText}>
+                                    暂无可邀请的应用内好友
+                                </Typography.Paragraph>
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    onPress={() => setTab('share')}
+                                >
+                                    <QrCode size={15} />
+                                    使用二维码或链接邀请
+                                </Button>
+                            </EmptyState>
+                        ) : (
+                            <div className={styles.picker}>
+                                <Input
+                                    aria-label="搜索好友"
+                                    placeholder="按昵称搜索好友"
+                                    enterKeyHint="search"
+                                    value={query}
+                                    onChange={(event) => setQuery(event.target.value)}
+                                />
+                                <div className={styles.list}>
+                                    {results.map((friend) => (
+                                        <Checkbox
+                                            key={friend.id}
+                                            isSelected={selectedIds.includes(friend.id)}
+                                            onChange={(checked) => toggleFriend(friend.id, checked)}
+                                        >
+                                            <Checkbox.Content className={styles.item}>
+                                                <Avatar
+                                                    name={friend.displayName}
+                                                    avatarUrl={friend.avatarUrl}
+                                                    size="md"
+                                                />
+                                                <Label className={styles.itemLabel}>
+                                                    {friend.displayName}
+                                                </Label>
+                                                <Checkbox.Control>
+                                                    <Checkbox.Indicator />
+                                                </Checkbox.Control>
+                                            </Checkbox.Content>
+                                        </Checkbox>
+                                    ))}
+                                    {!results.length && (
+                                        <EmptyState
+                                            className={styles.emptyText}
+                                            style={{ padding: '18px 12px', textAlign: 'center' }}
+                                        >
+                                            没有匹配的好友
+                                        </EmptyState>
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                    )
-                ) : (
-                    <div className={styles.sharePanel}>
+                        )}
+                    </Tabs.Panel>
+                    <Tabs.Panel id="share" className={styles.sharePanel}>
                         <ErrorBanner message={shareError} />
 
                         {shareLoading ? (
@@ -214,14 +226,14 @@ function PlanInviteContent({
                                 <span>正在生成分享链接与二维码…</span>
                             </div>
                         ) : link ? (
-                            <div className={styles.shareCard}>
+                            <Card variant="secondary" className={styles.shareCard}>
                                 <img className={styles.qr} src={link.qrCode} alt="饭局邀请二维码" />
-                                <a className={styles.url} href={link.url}>
+                                <Link className={styles.url} href={link.url}>
                                     {link.url}
-                                </a>
-                                <p className={styles.shareHint}>
+                                </Link>
+                                <Typography.Paragraph align="center" className={styles.shareHint}>
                                     扫码或打开链接即可预览并加入这场饭局
-                                </p>
+                                </Typography.Paragraph>
                                 <div className={styles.shareActions}>
                                     {allowReset && (
                                         <Button
@@ -240,14 +252,14 @@ function PlanInviteContent({
                                         </Button>
                                     )}
                                 </div>
-                            </div>
+                            </Card>
                         ) : (
-                            <div className={styles.emptyBox}>
-                                <p className={styles.emptyText}>
+                            <EmptyState className={styles.emptyBox}>
+                                <Typography.Paragraph align="center" className={styles.emptyText}>
                                     {resetDone
                                         ? '原邀请链接已失效，可重新生成新链接'
                                         : '点击生成饭局分享链接与二维码'}
-                                </p>
+                                </Typography.Paragraph>
                                 <Button
                                     size="sm"
                                     variant="secondary"
@@ -256,9 +268,8 @@ function PlanInviteContent({
                                     <Link2 size={15} />
                                     {resetDone ? '生成新链接' : '生成分享链接'}
                                 </Button>
-                            </div>
+                            </EmptyState>
                         )}
-
                         <ConfirmDialog
                             request={
                                 confirmReset
@@ -274,8 +285,8 @@ function PlanInviteContent({
                             onCancel={() => setConfirmReset(false)}
                             onConfirm={() => void handleReset()}
                         />
-                    </div>
-                )}
+                    </Tabs.Panel>
+                </Tabs>
             </ModalBody>
 
             {tab === 'friends' && invitableFriends.length > 0 && (
@@ -309,10 +320,8 @@ export function PlanInviteModal({
     onInviteFriends,
     onClose,
 }: PlanInviteModalProps) {
-    if (!open) return null
-
     return (
-        <ModalSheet open title="邀请好友" onClose={onClose} size="md">
+        <ModalSheet open={open} title="邀请好友" onClose={onClose} size="md">
             <PlanInviteContent
                 plan={plan}
                 friends={friends}

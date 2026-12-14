@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '@heroui/react'
+import { Button, Card, Fieldset, ToggleButton, ToggleButtonGroup, Typography } from '@heroui/react'
 import { LocateFixed, MapPin, Route } from 'lucide-react'
 import type { Client, PlaceClient } from '@fan/client'
 import { routeModes } from '@fan/contracts'
@@ -31,23 +31,30 @@ function TravelPlace({ api, label, value, onChange }: TravelPlaceProps) {
     return (
         <div className={styles.field}>
             <PlaceField api={api} label={label} value={value} onChange={onChange} />
-            {value?.coordinates && value.address && <p className={styles.hint}>{value.address}</p>}
+            {value?.coordinates && value.address && (
+                <Typography.Paragraph className={styles.hint}>{value.address}</Typography.Paragraph>
+            )}
             {keyword && (
                 <div className={styles.suggestions}>
                     {results.slice(0, 5).map((place, index) => (
-                        <button key={index} type="button" onClick={() => onChange(place)}>
+                        <Button
+                            variant="ghost"
+                            key={index}
+                            type="button"
+                            onPress={() => onChange(place)}
+                        >
                             <strong>{place.placeName}</strong>
                             {place.address && <span>{place.address}</span>}
-                        </button>
+                        </Button>
                     ))}
                     {status !== 'success' && (
-                        <p className={styles.hint} role="status">
+                        <Typography.Paragraph className={styles.hint} role="status">
                             {status === 'error'
                                 ? '搜索暂不可用，请稍后重试'
                                 : status === 'empty'
                                   ? '未找到地点，请补充城市或在地图上选点'
                                   : '正在搜索地点…'}
-                        </p>
+                        </Typography.Paragraph>
                     )}
                 </div>
             )}
@@ -56,6 +63,7 @@ function TravelPlace({ api, label, value, onChange }: TravelPlaceProps) {
 }
 
 export interface TravelEditorProps {
+    open: boolean
     api: PlaceClient
     destination: Place
     existing?: TravelTime
@@ -64,14 +72,28 @@ export interface TravelEditorProps {
     onClose: () => void
 }
 
-export function TravelEditor({
+export function TravelEditor({ open, ...props }: TravelEditorProps) {
+    return (
+        <ModalSheet
+            open={open}
+            title="计算行程时间"
+            onClose={() => {
+                if (!props.saving) props.onClose()
+            }}
+        >
+            <TravelEditorContent {...props} />
+        </ModalSheet>
+    )
+}
+
+function TravelEditorContent({
     api,
     destination,
     existing,
     saving,
     update,
     onClose,
-}: TravelEditorProps) {
+}: Omit<TravelEditorProps, 'open'>) {
     const [mode, setMode] = useState<RouteMode>(existing?.mode ?? 'driving')
     const [origin, setOrigin] = useState<Place>()
     const [target, setTarget] = useState<Place | undefined>(destination)
@@ -118,15 +140,9 @@ export function TravelEditor({
     }
 
     return (
-        <ModalSheet
-            open
-            title="计算行程时间"
-            onClose={() => {
-                if (!saving) onClose()
-            }}
-        >
+        <>
             <ModalBody>
-                <fieldset className={styles.editor} disabled={saving}>
+                <Fieldset className={styles.editor} disabled={saving}>
                     <div className={styles.field}>
                         <TravelPlace
                             label="出发地址"
@@ -156,7 +172,9 @@ export function TravelEditor({
                             <div>
                                 <strong>{destination.placeName}</strong>
                                 {destination.address && (
-                                    <p className={styles.hint}>{destination.address}</p>
+                                    <Typography.Paragraph className={styles.hint}>
+                                        {destination.address}
+                                    </Typography.Paragraph>
                                 )}
                             </div>
                         </div>
@@ -168,32 +186,40 @@ export function TravelEditor({
                                 value={target}
                                 onChange={setTarget}
                             />
-                            <p className={styles.hint}>
+                            <Typography.Paragraph className={styles.hint}>
                                 饭局地点没有坐标，请选中对应位置，仅用于本次计算。
-                            </p>
+                            </Typography.Paragraph>
                         </div>
                     )}
-                    <div className={styles.modes} role="group" aria-label="交通方式">
+                    <ToggleButtonGroup
+                        className={styles.modes}
+                        fullWidth
+                        isDetached
+                        selectionMode="single"
+                        disallowEmptySelection
+                        isDisabled={saving}
+                        aria-label="交通方式"
+                        selectedKeys={[mode]}
+                        onSelectionChange={(keys) => {
+                            const next = routeModes.find((option) => keys.has(option))
+                            if (next) setMode(next)
+                        }}
+                    >
                         {routeModes.map((option) => {
                             const { label, Icon } = travelModes[option]
                             return (
-                                <button
-                                    key={option}
-                                    type="button"
-                                    aria-pressed={mode === option}
-                                    onClick={() => setMode(option)}
-                                >
+                                <ToggleButton variant="ghost" key={option} id={option}>
                                     <Icon size={19} aria-hidden="true" />
                                     {label}
-                                </button>
+                                </ToggleButton>
                             )
                         })}
-                    </div>
-                    <p className={styles.hint}>
+                    </ToggleButtonGroup>
+                    <Typography.Paragraph className={styles.hint}>
                         选择搜索结果或地图点位后计算。成员可见交通方式与预计用时，出发地址不会共享。
-                    </p>
+                    </Typography.Paragraph>
                     <ErrorBanner message={error} />
-                </fieldset>
+                </Fieldset>
             </ModalBody>
             <ModalFooter>
                 {existing && (
@@ -215,7 +241,7 @@ export function TravelEditor({
                     {saving ? '处理中…' : '计算行程'}
                 </Button>
             </ModalFooter>
-        </ModalSheet>
+        </>
     )
 }
 
@@ -239,12 +265,16 @@ export function PlanTravelTimes({
     const mine = times.find((item) => item.userId === userId)
 
     return (
-        <section className={styles.card} aria-label="行程时间">
+        <Card
+            render={(props) => <section {...props} />}
+            className={styles.card}
+            aria-label="行程时间"
+        >
             <div className={styles.header}>
-                <h4>
+                <Typography.Heading level={4}>
                     <Route size={17} aria-hidden="true" />
                     行程时间
-                </h4>
+                </Typography.Heading>
                 <Button size="sm" variant="secondary" onPress={() => setOpen(true)}>
                     {mine ? '更新行程' : '计算行程'}
                 </Button>
@@ -278,16 +308,15 @@ export function PlanTravelTimes({
                     </div>
                 )
             })}
-            {open && (
-                <TravelEditor
-                    api={api}
-                    destination={destination}
-                    existing={mine}
-                    saving={saving}
-                    update={update}
-                    onClose={() => setOpen(false)}
-                />
-            )}
-        </section>
+            <TravelEditor
+                open={open}
+                api={api}
+                destination={destination}
+                existing={mine}
+                saving={saving}
+                update={update}
+                onClose={() => setOpen(false)}
+            />
+        </Card>
     )
 }

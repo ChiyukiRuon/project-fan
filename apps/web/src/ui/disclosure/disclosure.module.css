@@ -6,7 +6,7 @@
 }
 
 .summary {
-    list-style: none;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -18,8 +18,8 @@
     transition: background-color var(--duration-fast) ease;
 }
 
-.summary::-webkit-details-marker {
-    display: none;
+.root [data-slot='disclosure-body'] {
+    padding: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -54,11 +54,6 @@
 .chevron {
     color: var(--muted);
     flex: none;
-    transition: transform var(--duration-normal) var(--ease-out);
-}
-
-.root[open] .chevron {
-    transform: rotate(180deg);
 }
 
 .content {

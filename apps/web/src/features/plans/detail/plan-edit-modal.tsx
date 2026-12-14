@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@heroui/react'
+import { Button, Fieldset, ListBox, Select } from '@heroui/react'
 import type { PlaceClient } from '@fan/client'
 import type { Place, PlanAction, PlanDetail } from '@fan/contracts'
 import type { Permissions } from '@fan/core'
@@ -73,7 +73,7 @@ function PlanEditContent({ plan, can, api, onAct, onClose }: Omit<PlanEditModalP
     return (
         <>
             <ModalBody>
-                <fieldset className={styles.editFields} disabled={saving}>
+                <Fieldset className={styles.editFields} disabled={saving}>
                     {can.confirm && (
                         <div className={styles.mealField}>
                             <PlaceField
@@ -86,26 +86,49 @@ function PlanEditContent({ plan, can, api, onAct, onClose }: Omit<PlanEditModalP
                                 }}
                             />
                             {options.length > 0 && (
-                                <select
+                                <Select
                                     aria-label="候选地点"
-                                    value={optionId ?? ''}
-                                    onChange={(event) => chooseOption(event.target.value)}
+                                    placeholder="从候选地点选择"
+                                    fullWidth
+                                    value={optionId ?? null}
+                                    isDisabled={saving}
+                                    onChange={(key) => {
+                                        if (typeof key === 'string') chooseOption(key)
+                                    }}
                                 >
-                                    <option disabled value="">
-                                        从候选地点选择
-                                    </option>
-                                    {options.map((option) => (
-                                        <option key={option.id} value={option.id}>
-                                            {option.placeName} · {option.votes} 票
-                                            {option.address && ' · ' + option.address}
-                                        </option>
-                                    ))}
-                                </select>
+                                    <Select.Trigger>
+                                        <Select.Value />
+                                        <Select.Indicator />
+                                    </Select.Trigger>
+                                    <Select.Popover className={styles.options}>
+                                        <ListBox>
+                                            {options.map((option) => {
+                                                const text = [
+                                                    option.placeName,
+                                                    option.votes + ' 票',
+                                                    option.address,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')
+                                                return (
+                                                    <ListBox.Item
+                                                        key={option.id}
+                                                        id={option.id}
+                                                        textValue={text}
+                                                    >
+                                                        {text}
+                                                        <ListBox.ItemIndicator />
+                                                    </ListBox.Item>
+                                                )
+                                            })}
+                                        </ListBox>
+                                    </Select.Popover>
+                                </Select>
                             )}
                         </div>
                     )}
                     <ScheduleFields api={api} plan={plan} schedule={schedule} />
-                </fieldset>
+                </Fieldset>
             </ModalBody>
             <ModalFooter>
                 <Button variant="ghost" isDisabled={saving} onPress={onClose}>
@@ -120,10 +143,8 @@ function PlanEditContent({ plan, can, api, onAct, onClose }: Omit<PlanEditModalP
 }
 
 export function PlanEditModal({ open, plan, can, api, onAct, onClose }: PlanEditModalProps) {
-    if (!open) return null
-
     return (
-        <ModalSheet open title="编辑饭局" onClose={onClose} size="md">
+        <ModalSheet open={open} title="编辑饭局" onClose={onClose} size="md">
             <PlanEditContent
                 key={plan.version}
                 plan={plan}

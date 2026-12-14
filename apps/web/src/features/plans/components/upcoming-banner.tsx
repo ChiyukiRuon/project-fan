@@ -1,3 +1,4 @@
+import { Button, Card, Chip, Surface } from '@heroui/react'
 import { ArrowRight, CalendarDays, Clock3, MapPin } from 'lucide-react'
 import type { Client } from '@fan/client'
 import { formatDepartureTime, formatPlanTime, formatTravelDuration } from '@fan/core'
@@ -27,13 +28,17 @@ function Departure({ api, planId, optionId, userId, mealAt }: DepartureProps) {
     if (!travel) return null
     const { Icon, label } = travelModes[travel.mode]
     return (
-        <span className={styles.departure}>
+        <Surface<'span'>
+            render={(props) => <span {...props} />}
+            variant="transparent"
+            className={styles.departure}
+        >
             <Icon size={16} aria-hidden="true" />
             <strong>建议 {formatDepartureTime(mealAt, travel.durationSeconds)} 出发</strong>
             <span>
                 {label} · {formatTravelDuration(travel.durationSeconds)}
             </span>
-        </span>
+        </Surface>
     )
 }
 
@@ -41,8 +46,8 @@ export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcom
     const center = next?.mealPlace?.coordinates
     const weather = usePlanWeather(next, api)
     return (
-        <div className={styles.hero}>
-            <button type="button" className={styles.content} onClick={onPress}>
+        <Card className={styles.hero}>
+            <Button variant="ghost" className={styles.content} onPress={onPress}>
                 {center && (
                     <PlanCardMap
                         key={center.longitude + ',' + center.latitude}
@@ -88,17 +93,17 @@ export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcom
                 )}
 
                 {!next && (
-                    <span className={styles.cta}>
+                    <Chip className={styles.cta}>
                         发起饭局
                         <ArrowRight size={15} aria-hidden="true" />
-                    </span>
+                    </Chip>
                 )}
-            </button>
+            </Button>
             {weather && next?.mealAt && (
                 <div className={styles.weather}>
                     <PlanWeather weather={weather} mealAt={next.mealAt} />
                 </div>
             )}
-        </div>
+        </Card>
     )
 }

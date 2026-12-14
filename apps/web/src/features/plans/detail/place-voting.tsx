@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@heroui/react'
+import { Button, Card, Chip, Typography } from '@heroui/react'
 import { CheckCircle2, MapPinPlus, MessageSquareMore, ThumbsUp } from 'lucide-react'
 import type { PlaceClient } from '@fan/client'
 import type { Place, PlanAction } from '@fan/contracts'
@@ -41,16 +41,20 @@ export function PlaceVoting({ plan, can, api, onAct }: WebPlaceVotingProps) {
 
             {options.length > 0 && (
                 <div className={styles.subBlock}>
-                    <h4 className={styles.sectionTitle}>候选地点</h4>
+                    <Typography.Heading level={4} className={styles.sectionTitle}>
+                        候选地点
+                    </Typography.Heading>
                     <div className={styles.optionList}>
                         {options.map((option) => (
-                            <div className={styles.optionCard} key={option.id}>
+                            <Card variant="secondary" className={styles.optionCard} key={option.id}>
                                 <div className={styles.optionInfo}>
                                     <div className={styles.optionTitleRow}>
                                         <strong className={styles.optionName}>
                                             {option.placeName}
                                         </strong>
-                                        <span className={styles.votePill}>{option.votes} 票</span>
+                                        <Chip size="sm" className={styles.votePill}>
+                                            {option.votes} 票
+                                        </Chip>
                                     </div>
                                     {option.address && (
                                         <span className={styles.optionAddress}>
@@ -99,7 +103,7 @@ export function PlaceVoting({ plan, can, api, onAct }: WebPlaceVotingProps) {
                                         </Button>
                                     )}
                                 </div>
-                            </div>
+                            </Card>
                         ))}
                     </div>
                 </div>

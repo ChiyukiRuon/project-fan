@@ -1,3 +1,4 @@
+import { Button, Chip } from '@heroui/react'
 import { ChevronsUpDown, History, Inbox, LayoutGrid, UsersRound } from 'lucide-react'
 import type { Profile } from '@fan/contracts'
 import { NAV_TABS, type NavTabId } from '@fan/core'
@@ -43,11 +44,12 @@ export function Navigation({
                     <span className={styles.brandName}>饭计划</span>
                 </div>
 
-                <button
+                <Button
+                    variant="ghost"
                     type="button"
                     className={styles.account}
                     aria-label="切换或管理账号"
-                    onClick={onOpenAccount}
+                    onPress={onOpenAccount}
                 >
                     <Avatar
                         name={profile?.displayName || '我'}
@@ -65,7 +67,7 @@ export function Navigation({
                         className={styles.accountChevron}
                         aria-hidden="true"
                     />
-                </button>
+                </Button>
             </div>
 
             <nav className={styles.nav} aria-label="主导航">
@@ -73,25 +75,27 @@ export function Navigation({
                     const Icon = TAB_ICONS[id]
                     const active = activePage === id
                     return (
-                        <button
+                        <Button
+                            variant="ghost"
                             key={id}
                             type="button"
                             className={styles.tab}
                             aria-current={active ? 'page' : undefined}
-                            onClick={() => onNavigate(id)}
+                            onPress={() => onNavigate(id)}
                         >
                             <Icon size={20} className={styles.tabIcon} aria-hidden="true" />
                             <span className={styles.tabLabelFull}>{title}</span>
                             <span className={styles.tabLabelShort}>{shortTitle}</span>
                             {id === 'pending' && pendingCount > 0 && (
-                                <span
+                                <Chip
+                                    size="sm"
                                     className={styles.badge}
                                     aria-label={`${pendingCount} 条待处理邀请`}
                                 >
                                     {pendingCount > 99 ? '99+' : pendingCount}
-                                </span>
+                                </Chip>
                             )}
-                        </button>
+                        </Button>
                     )
                 })}
             </nav>

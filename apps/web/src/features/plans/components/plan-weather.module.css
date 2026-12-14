@@ -1,3 +1,9 @@
+.root,
+.row,
+.sources a {
+    color: inherit;
+}
+
 .root {
     display: grid;
     gap: 3px;
@@ -35,6 +41,7 @@
 }
 
 .sources a {
+    font-size: inherit;
     position: relative;
     text-decoration: underline;
     text-underline-offset: 3px;

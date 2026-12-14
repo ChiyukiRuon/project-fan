@@ -30,6 +30,11 @@
     font-size: 14px;
 }
 
+.header p {
+    font: inherit;
+    color: inherit;
+}
+
 .title {
     margin-top: var(--space-sm);
     font-size: var(--text-heading);

@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Button } from '@heroui/react'
+import {
+    Button,
+    Chip,
+    EmptyState,
+    Form,
+    Spinner,
+    ToggleButton,
+    ToggleButtonGroup,
+} from '@heroui/react'
 import { List, Map as MapIcon, MapPin, Search } from 'lucide-react'
 import type { PlaceClient } from '@fan/client'
 import type { Coordinates, Place } from '@fan/contracts'
@@ -135,9 +143,7 @@ export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
                 maxLength={160}
                 placeholder="输入地点名称"
                 value={value?.placeName ?? ''}
-                onChange={(event) =>
-                    onChange(event.target.value ? { placeName: event.target.value } : undefined)
-                }
+                onChange={(placeName) => onChange(placeName ? { placeName } : undefined)}
             />
             <Button
                 type="button"
@@ -151,7 +157,7 @@ export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
 
             <ModalSheet title="地图选点" open={open} size="xl" onClose={closePicker}>
                 <ModalBody>
-                    <form
+                    <Form
                         className={styles.modalForm}
                         onSubmit={(event) => {
                             event.preventDefault()
@@ -168,7 +174,7 @@ export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
                                 placeholder="输入城市、商圈或店名"
                                 maxLength={80}
                                 value={keyword}
-                                onChange={(event) => updateKeyword(event.target.value)}
+                                onChange={updateKeyword}
                             />
                             <Button
                                 type="submit"
@@ -190,29 +196,33 @@ export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
                             />
                         </div>
 
-                        <div className={styles.modeSwitch} role="group" aria-label="视图切换">
-                            <button
-                                type="button"
-                                className={styles.modeOption}
-                                aria-pressed={mobileView === 'list'}
-                                onClick={() => setMobileView('list')}
-                            >
+                        <ToggleButtonGroup
+                            className={styles.modeSwitch}
+                            fullWidth
+                            isDetached
+                            selectionMode="single"
+                            disallowEmptySelection
+                            aria-label="视图切换"
+                            selectedKeys={[mobileView]}
+                            onSelectionChange={(keys) => {
+                                if (keys.has('list')) setMobileView('list')
+                                else if (keys.has('map')) setMobileView('map')
+                            }}
+                        >
+                            <ToggleButton variant="ghost" className={styles.modeOption} id="list">
                                 <List size={15} />
                                 <span>列表</span>
                                 {places.length > 0 && (
-                                    <span className={styles.modeCount}>{places.length}</span>
+                                    <Chip size="sm" className={styles.modeCount}>
+                                        {places.length}
+                                    </Chip>
                                 )}
-                            </button>
-                            <button
-                                type="button"
-                                className={styles.modeOption}
-                                aria-pressed={mobileView === 'map'}
-                                onClick={() => setMobileView('map')}
-                            >
+                            </ToggleButton>
+                            <ToggleButton variant="ghost" className={styles.modeOption} id="map">
                                 <MapIcon size={15} />
                                 <span>地图</span>
-                            </button>
-                        </div>
+                            </ToggleButton>
+                        </ToggleButtonGroup>
 
                         <div className={styles.browse} data-mobile-view={mobileView}>
                             <div className={styles.mapPane}>
@@ -240,37 +250,37 @@ export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
 
                             <div className={styles.listPane}>
                                 {!places.length && (
-                                    <div className={styles.status} role="status">
-                                        {status === 'loading' && <p>搜索中…</p>}
+                                    <EmptyState className={styles.status} role="status">
+                                        {status === 'loading' && <Spinner aria-label="搜索中" />}
                                         {status === 'empty' && <p>找不到相关地点</p>}
                                         {status === 'error' && <p>{getErrorText(error)}</p>}
                                         {status === 'idle' && !selected && !noRegion && (
                                             <>
                                                 <MapPin size={24} />
                                                 <p>搜索后，在地图或列表中选择</p>
-                                                <button
+                                                <Button
+                                                    variant="ghost"
                                                     type="button"
                                                     className={styles.openMapBtn}
-                                                    onClick={() => setMobileView('map')}
+                                                    onPress={() => setMobileView('map')}
                                                 >
                                                     <MapIcon size={15} />
                                                     在地图上直接选点
-                                                </button>
+                                                </Button>
                                             </>
                                         )}
-                                    </div>
+                                    </EmptyState>
                                 )}
-
                                 {places.length > 0 && (
                                     <div ref={resultsRef} className={styles.results}>
                                         {places.map((place, placeIndex) => (
-                                            <button
+                                            <ToggleButton
+                                                variant="ghost"
                                                 id={resultId + placeIndex}
                                                 className={styles.result}
                                                 key={placeIndex}
-                                                type="button"
-                                                aria-pressed={index === placeIndex}
-                                                onClick={() => setIndex(placeIndex)}
+                                                isSelected={index === placeIndex}
+                                                onPress={() => setIndex(placeIndex)}
                                             >
                                                 <span className={styles.resultHeading}>
                                                     <span className={styles.resultTitle}>
@@ -298,13 +308,13 @@ export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
                                                         {place.address}
                                                     </span>
                                                 )}
-                                            </button>
+                                            </ToggleButton>
                                         ))}
                                     </div>
                                 )}
                             </div>
                         </div>
-                    </form>
+                    </Form>
                 </ModalBody>
                 <ModalFooter>
                     <div className={styles.footer}>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@heroui/react'
+import { Button, Form } from '@heroui/react'
 import type { PlaceClient } from '@fan/client'
 import type { Place } from '@fan/contracts'
 import type { NewPlanFormProps } from '@fan/core'
@@ -21,7 +21,7 @@ export function NewPlanForm({ api, friends, onSubmit }: WebNewPlanFormProps) {
     const [inviteeIds, setInviteeIds] = useState<string[]>([])
 
     return (
-        <form
+        <Form
             className={styles.form}
             onSubmit={(event) => {
                 event.preventDefault()
@@ -40,11 +40,11 @@ export function NewPlanForm({ api, friends, onSubmit }: WebNewPlanFormProps) {
                     <TextField
                         name="title"
                         label="饭局名称"
-                        required
+                        isRequired
                         maxLength={100}
                         placeholder="必填"
                         value={title}
-                        onChange={(event) => setTitle(event.target.value)}
+                        onChange={setTitle}
                     />
 
                     <PlaceField label="用餐地点" api={api} value={place} onChange={setPlace} />
@@ -65,6 +65,6 @@ export function NewPlanForm({ api, friends, onSubmit }: WebNewPlanFormProps) {
                     创建饭局
                 </Button>
             </ModalFooter>
-        </form>
+        </Form>
     )
 }

@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Button, Spinner, ToggleButton } from '@heroui/react'
 import { LocateFixed, ScanSearch } from 'lucide-react'
 import type { Client } from '@fan/client'
 import type { Coordinates, Place } from '@fan/contracts'
 import { projectToStaticMap } from '@fan/core'
+import type { StaticMapPosition } from '@fan/core'
 import { useStaticMap } from '@fan/hooks'
 import { loadMapSdk, readPoint } from './amap-sdk'
 import styles from './place-map.module.css'
@@ -26,6 +29,35 @@ interface InteractiveProps extends PlaceMapProps {
 type Sdk = NonNullable<Window['AMap']>
 type MapView = InstanceType<Sdk['Map']>
 
+interface MapPinProps {
+    index: number
+    label: string
+    selected: boolean
+    onSelect: (index: number) => void
+    position?: StaticMapPosition
+}
+
+function MapPin({ index, label, selected, onSelect, position }: MapPinProps) {
+    return (
+        <ToggleButton
+            variant="ghost"
+            isIconOnly
+            excludeFromTabOrder
+            className={position ? styles.pin : styles.marker}
+            style={
+                position
+                    ? { left: position.xPercent + '%', top: position.yPercent + '%' }
+                    : undefined
+            }
+            aria-label={label}
+            isSelected={selected}
+            onPress={() => onSelect(index)}
+        >
+            {index + 1}
+        </ToggleButton>
+    )
+}
+
 export function PlaceMap(props: InteractiveProps) {
     if (!props.enabled) return null
     return <InteractiveMap {...props} />
@@ -39,10 +71,16 @@ function InteractiveMap(props: InteractiveProps) {
     const [view, setView] = useState<{ sdk: Sdk; map: MapView } | null>()
     const initial = useRef(places[selectedIndex]?.coordinates ?? location)
     const activeMap = useRef<MapView | null>(null)
-    const select = useRef(onSelect)
-    useEffect(() => {
-        select.current = onSelect
-    }, [onSelect])
+    // The SDK positions the hosts. React owns the controls inside them.
+    const pins = useMemo(() => {
+        if (!view) return []
+        return places.flatMap(({ coordinates, placeName }, index) => {
+            if (!coordinates) return []
+            const host = document.createElement('span')
+            host.title = placeName
+            return [{ coordinates, placeName, index, host }]
+        })
+    }, [view, places])
 
     useEffect(() => {
         let active = true
@@ -131,23 +169,16 @@ function InteractiveMap(props: InteractiveProps) {
     useEffect(() => {
         if (!view || view.map !== activeMap.current) return
         const { sdk, map } = view
-        const markers = places.flatMap((place, index) => {
-            if (!place.coordinates) return []
-            const content = document.createElement('span')
-            content.className = styles.marker!
-            content.textContent = String(index + 1)
-            content.title = place.placeName
-            content.dataset.selected = String(index === selectedIndex)
-            const marker = new sdk.Marker({
-                position: [place.coordinates.longitude, place.coordinates.latitude],
-                content,
-                anchor: 'center',
-                bubble: false,
-                zIndex: index === selectedIndex ? 200 : 100,
-            })
-            marker.on('click', () => select.current(index))
-            return [marker]
-        })
+        const markers = pins.map(
+            ({ coordinates, host, index }) =>
+                new sdk.Marker({
+                    position: [coordinates.longitude, coordinates.latitude],
+                    content: host,
+                    anchor: 'center',
+                    bubble: false,
+                    zIndex: index === selectedIndex ? 200 : 100,
+                }),
+        )
         if (!markers.length) return
         interacted.current = true
         map.add(markers)
@@ -161,7 +192,7 @@ function InteractiveMap(props: InteractiveProps) {
         return () => {
             if (activeMap.current === map) map.remove(markers)
         }
-    }, [view, places, selectedIndex])
+    }, [view, pins, places, selectedIndex])
 
     if (view === null) return <StaticMap {...props} />
     return (
@@ -169,42 +200,61 @@ function InteractiveMap(props: InteractiveProps) {
             <div ref={container} className={styles.canvas} aria-label="高德动态地图" />
             {view ? (
                 <>
+                    {pins.map(({ host, placeName, index }) =>
+                        createPortal(
+                            <MapPin
+                                index={index}
+                                label={placeName}
+                                selected={selectedIndex === index}
+                                onSelect={onSelect}
+                            />,
+                            host,
+                            index,
+                        ),
+                    )}
                     {onNearby && (
-                        <button
+                        <Button
+                            variant="ghost"
                             type="button"
                             className={styles.nearby}
-                            onClick={() => {
+                            onPress={() => {
                                 interacted.current = true
                                 onNearby(readPoint(view.map.getCenter()))
                             }}
                         >
                             <ScanSearch size={16} />
                             搜此区域
-                        </button>
+                        </Button>
                     )}
                     <div className={styles.zoom}>
-                        <button
+                        <Button
+                            variant="ghost"
+                            isIconOnly
                             type="button"
                             className={styles.zoomBtn}
                             aria-label="放大"
-                            onClick={() => view.map.zoomIn()}
+                            onPress={() => view.map.zoomIn()}
                         >
                             +
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            isIconOnly
                             type="button"
                             className={styles.zoomBtn}
                             aria-label="缩小"
-                            onClick={() => view.map.zoomOut()}
+                            onPress={() => view.map.zoomOut()}
                         >
                             −
-                        </button>
+                        </Button>
                         {location && (
-                            <button
+                            <Button
+                                variant="ghost"
+                                isIconOnly
                                 type="button"
                                 className={styles.zoomBtn}
                                 aria-label="回到我的位置"
-                                onClick={() =>
+                                onPress={() =>
                                     view.map.setZoomAndCenter(
                                         16,
                                         [location.longitude, location.latitude],
@@ -213,13 +263,13 @@ function InteractiveMap(props: InteractiveProps) {
                                 }
                             >
                                 <LocateFixed size={17} />
-                            </button>
+                            </Button>
                         )}
                     </div>
                 </>
             ) : (
                 <p role="status" className={styles.loading}>
-                    地图加载中…
+                    <Spinner aria-label="地图加载中" />
                 </p>
             )}
         </div>
@@ -245,52 +295,47 @@ function StaticMap({
                     <img src={image} alt="高德地图" className={styles.image} onError={markError} />
                     {places.map((place, index) => {
                         if (!place.coordinates) return null
-                        const { xPercent, yPercent } = projectToStaticMap(
-                            place.coordinates,
-                            center,
-                            zoom,
-                        )
                         return (
-                            <button
+                            <MapPin
                                 key={index}
-                                type="button"
-                                tabIndex={-1}
-                                className={styles.pin}
-                                style={{ left: `${xPercent}%`, top: `${yPercent}%` }}
-                                aria-label={place.placeName}
-                                aria-pressed={selectedIndex === index}
-                                onClick={() => onSelect(index)}
-                            >
-                                {index + 1}
-                            </button>
+                                index={index}
+                                label={place.placeName}
+                                selected={selectedIndex === index}
+                                onSelect={onSelect}
+                                position={projectToStaticMap(place.coordinates, center, zoom)}
+                            />
                         )
                     })}
                     {!isOverview && (
                         <div className={styles.zoom}>
-                            <button
+                            <Button
+                                variant="ghost"
+                                isIconOnly
                                 type="button"
                                 className={styles.zoomBtn}
-                                disabled={!canZoomIn}
+                                isDisabled={!canZoomIn}
                                 aria-label="放大"
-                                onClick={zoomIn}
+                                onPress={zoomIn}
                             >
                                 +
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                isIconOnly
                                 type="button"
                                 className={styles.zoomBtn}
-                                disabled={!canZoomOut}
+                                isDisabled={!canZoomOut}
                                 aria-label="缩小"
-                                onClick={zoomOut}
+                                onPress={zoomOut}
                             >
                                 −
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </>
             ) : (
                 <p className={styles.fallback}>
-                    {image === null ? '地图暂不可用' : '地图加载中…'}
+                    {image === null ? '地图暂不可用' : <Spinner aria-label="地图加载中" />}
                 </p>
             )}
         </div>

@@ -1,3 +1,4 @@
+import { Card } from '@heroui/react'
 import { Clock3, Flag, Utensils } from 'lucide-react'
 import { formatPlanTime, type PlanScheduleSummaryProps } from '@fan/core'
 import styles from './plan-schedule-summary.module.css'
@@ -5,7 +6,7 @@ import styles from './plan-schedule-summary.module.css'
 export function PlanScheduleSummary({ plan }: PlanScheduleSummaryProps) {
     const hasMeeting = Boolean(plan.meetingPlace || plan.meetingAt)
     return (
-        <div className={styles.card}>
+        <Card variant="secondary" className={styles.card}>
             {hasMeeting && (
                 <div className={styles.row}>
                     <span className={styles.iconWrap} aria-hidden="true">
@@ -45,6 +46,6 @@ export function PlanScheduleSummary({ plan }: PlanScheduleSummaryProps) {
                     </span>
                 </div>
             </div>
-        </div>
+        </Card>
     )
 }

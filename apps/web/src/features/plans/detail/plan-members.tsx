@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@heroui/react'
+import { Button, Card, Chip, Typography } from '@heroui/react'
 import { Route, Users } from 'lucide-react'
 import type { Client } from '@fan/client'
 import type { PlanDetail, Profile, TravelRequest, TravelTime } from '@fan/contracts'
@@ -78,12 +78,21 @@ function MembersCard({
     }
 
     return (
-        <section className={styles.card} aria-label="参加成员与行程时间">
+        <Card
+            render={(props) => <section {...props} />}
+            variant="secondary"
+            className={styles.card}
+            aria-label="参加成员与行程时间"
+        >
             <div className={styles.header}>
                 <div className={styles.titleGroup}>
                     <Users size={17} className={styles.titleIcon} aria-hidden="true" />
-                    <h4 className={styles.title}>参加成员</h4>
-                    <span className={styles.countBadge}>{acceptedCount}</span>
+                    <Typography.Heading level={4} className={styles.title}>
+                        参加成员
+                    </Typography.Heading>
+                    <Chip size="sm" className={styles.countBadge}>
+                        {acceptedCount}
+                    </Chip>
                 </div>
                 {canTravel && (
                     <Button size="sm" variant="secondary" onPress={() => setTravelOpen(true)}>
@@ -140,12 +149,13 @@ function MembersCard({
                                     )
                                 })()
                             ) : (
-                                <span
+                                <Chip
+                                    size="sm"
                                     className={styles.memberBadge}
                                     style={{ backgroundColor: tone.bg, color: tone.fg }}
                                 >
                                     {MEMBER_RESPONSE_LABELS[member.response]}
-                                </span>
+                                </Chip>
                             )}
                         </div>
                     )
@@ -177,8 +187,9 @@ function MembersCard({
                 })}
             </div>
 
-            {travelOpen && canTravel && plan.mealPlace && update && (
+            {canTravel && plan.mealPlace && update && (
                 <TravelEditor
+                    open={travelOpen}
                     api={api}
                     destination={plan.mealPlace}
                     existing={mine}
@@ -187,7 +198,7 @@ function MembersCard({
                     onClose={() => setTravelOpen(false)}
                 />
             )}
-        </section>
+        </Card>
     )
 }
 
