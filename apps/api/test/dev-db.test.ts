@@ -18,7 +18,7 @@ test('development targets a separate local database only', () => {
     assert.throws(() => developmentUrl({ NODE_ENV: 'production' }))
 })
 
-test('a new run restores the copied profile and Hangzhou plans without any sessions', async (t) => {
+test('a new run restores the copied profile, Hangzhou plans and only active browser sessions', async (t) => {
     const db = new PGlite()
     t.after(() => db.close())
     const profile = {
@@ -32,9 +32,13 @@ test('a new run restores the copied profile and Hangzhou plans without any sessi
     await db.exec('CREATE TABLE public.users (id int); INSERT INTO public.users VALUES (1)')
     const reset = () => db.transaction((sql) => resetFixtures(sql, profile))
     await reset()
-    await db.exec(`DELETE FROM fixture.friendships;
+    await db.exec(`INSERT INTO fixture.browser_sessions
+        SELECT repeat('a',32)::bytea,id,now()+interval '1 day' FROM fixture.users WHERE oidc_subject IS NOT NULL;
+        INSERT INTO fixture.browser_sessions
+        SELECT repeat('b',32)::bytea,id,now() FROM fixture.users WHERE oidc_subject IS NOT NULL;
+        DELETE FROM fixture.friendships;
         UPDATE fixture.plans SET title='修改过';
-        INSERT INTO fixture.sessions SELECT repeat('x',32)::bytea,id,now() FROM fixture.users LIMIT 1`)
+        INSERT INTO fixture.access_tokens SELECT repeat('x',32)::bytea,id,now() FROM fixture.users LIMIT 1`)
     await reset()
     assert.deepEqual((await db.query('SELECT * FROM public.users')).rows, [{ id: 1 }])
     await db.transaction(async (sql) => {
@@ -45,7 +49,10 @@ test('a new run restores the copied profile and Hangzhou plans without any sessi
         assert.deepEqual(rows, [
             { display_name: profile.display_name, avatar_url: profile.avatar_url },
         ])
-        assert.equal((await sql.query('SELECT FROM sessions')).rows.length, 0)
+        assert.equal((await sql.query('SELECT FROM access_tokens')).rows.length, 0)
+        assert.deepEqual((await sql.query('SELECT user_id FROM browser_sessions')).rows, [
+            { user_id: profile.id },
+        ])
         assert.equal(
             (await sql.query('SELECT FROM friendships WHERE user_id=$1', [profile.id])).rows.length,
             6,
@@ -67,6 +74,8 @@ test('a new run restores the copied profile and Hangzhou plans without any sessi
         assert.equal(dinner?.mealPlace?.reference?.provider, 'amap')
         assert.ok(dinner?.mealPlace?.coordinates)
     })
+    await db.transaction((sql) => resetFixtures(sql, profile, 'https://other.example.com'))
+    assert.equal((await db.query('SELECT FROM fixture.browser_sessions')).rows.length, 0)
     await db.exec('COMMENT ON SCHEMA fixture IS NULL')
     await assert.rejects(reset(), /unmanaged/)
     assert.equal((await db.query('SELECT * FROM fixture.users')).rows.length, 7)

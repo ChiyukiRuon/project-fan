@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-
-export const DEMO_TOKEN = import.meta.env.DEV && !import.meta.env.FAN_RAUTHY ? 'demo0' : ''
-
-export function isDemoToken(token: string) {
-    return Boolean(DEMO_TOKEN) && /^demo[0-6]$/.test(token)
-}
+import type { BrowserSessionStatus } from '@fan/contracts'
 
 export function readInvitationToken() {
     return location.pathname === '/invite' ? location.hash.slice(1) : ''
@@ -27,16 +22,16 @@ function restoreInvitation() {
     return result === 'failed' ? '登录未完成，请重试' : ''
 }
 
-async function login() {
-    const response = await fetch('/v1/auth/rauthy/login', { method: 'POST' })
+async function login(provider: string) {
+    const response = await fetch('/v1/auth/' + encodeURIComponent(provider) + '/login', {
+        method: 'POST',
+    })
     const data = await response.json()
     if (!response.ok) throw new Error(data.error)
     // Keep the invitation fragment in this tab, away from both OIDC endpoints.
     sessionStorage.setItem(pendingInvite, readInvitationToken())
     location.assign(data.url)
 }
-
-type SessionStatus = { rauthy: boolean; userId: string | null; webOrigin?: string }
 
 // Switch origins before starting PKCE so the verifier cookie and callback share a host.
 function configuredWebUrl(webOrigin?: string) {
@@ -59,15 +54,11 @@ function isLoopbackAlias(target: URL) {
 }
 
 export function useBrowserSession() {
-    const [token, setToken] = useState(() =>
-        DEMO_TOKEN ? (sessionStorage.getItem('fan-token') ?? DEMO_TOKEN) : '',
-    )
-    const [status, setStatus] = useState<SessionStatus>()
+    const [status, setStatus] = useState<BrowserSessionStatus>()
     const [error, setError] = useState(restoreInvitation)
     const [unavailable, setUnavailable] = useState(false)
 
     useEffect(() => {
-        if (DEMO_TOKEN) return
         const controller = new AbortController()
         fetch('/v1/auth/session', {
             signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
@@ -75,7 +66,7 @@ export function useBrowserSession() {
         })
             .then(async (response) => {
                 if (!response.ok) throw new Error('session_unavailable')
-                const session: SessionStatus = await response.json()
+                const session: BrowserSessionStatus = await response.json()
                 const target = configuredWebUrl(session.webOrigin)
                 if (target && isLoopbackAlias(target)) {
                     location.replace(target.href)
@@ -89,36 +80,36 @@ export function useBrowserSession() {
         return () => controller.abort()
     }, [])
 
-    const changeAccount = useCallback((nextToken: string) => {
-        sessionStorage.setItem('fan-token', nextToken)
-        setError('')
-        setToken(nextToken)
+    const clearSession = useCallback(() => {
+        setStatus((current) => current && { ...current, userId: null })
     }, [])
 
     const onSessionExpired = useCallback(() => {
-        if (DEMO_TOKEN) changeAccount('')
-        else setStatus({ rauthy: true, userId: null })
+        clearSession()
         setError('登录已失效，请重新登录')
-    }, [changeAccount])
+    }, [clearSession])
 
     async function logout() {
-        const response = await fetch('/v1/auth/logout', { method: 'POST' })
-        if (!response.ok) throw new Error('logout_failed')
+        if (!status?.userId) return
+        const response = await fetch('/v1/auth/logout', {
+            method: 'POST',
+            headers: { 'x-fan-user': status.userId },
+        })
+        if (!response.ok && response.status !== 401) throw new Error('logout_failed')
         setError('')
-        setStatus({ rauthy: true, userId: null })
+        clearSession()
     }
 
     return {
-        token,
-        changeAccount,
-        pending: !DEMO_TOKEN && !status,
+        providers: status?.providers ?? [],
+        pending: !status,
         unavailable,
         configuredUrl: configuredWebUrl(status?.webOrigin),
         browserUserId: status?.userId ?? undefined,
-        onSessionExpired: status?.userId || token ? onSessionExpired : undefined,
-        login: status?.rauthy ? login : undefined,
-        logout: status?.userId ? logout : undefined,
-        loginError: status && !status.rauthy ? '服务端尚未配置 Rauthy 登录' : error,
+        onSessionExpired,
+        login,
+        logout,
+        loginError: status && !status.providers.length ? '服务端尚未配置登录方式' : error,
     }
 }
 

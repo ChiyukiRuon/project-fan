@@ -1,3 +1,20 @@
+export interface LoginProviderInfo {
+    id: string
+    name: string
+}
+
+export interface BrowserSessionStatus {
+    providers: LoginProviderInfo[]
+    webOrigin?: string
+    userId: string | null
+}
+
+export interface AccessToken {
+    tokenType: 'Bearer'
+    accessToken: string
+    expiresIn: number
+}
+
 export const transitions = {
     draft: ['discussing', 'confirmed', 'cancelled'],
     discussing: ['draft', 'confirmed', 'cancelled'],

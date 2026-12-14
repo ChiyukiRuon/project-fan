@@ -4,7 +4,7 @@
 
 后端采用模块化单体架构。一个 Fastify 进程处理 HTTP 请求，PostgreSQL 统一保存用户、聚餐和待处理任务。客户端通过 `packages/contracts` 共享计划类型和状态规则。
 
-已实现 [Rauthy 登录](web.md#rauthy-登录)、开发会话、单向好友、创建与查询计划、好友邀请、分享链接与二维码、响应、多选投票、确认、完成、取消、归档、事件记录和提醒入库。[Web 客户端](web.md) 已接入聚餐流程。候选项编辑、后台任务和原生客户端仍待开发。
+已实现 [Rauthy 登录](web.md#rauthy-登录)、本地 Bearer 鉴权、单向好友、创建与查询计划、好友邀请、分享链接与二维码、响应、多选投票、确认、完成、取消、归档、事件记录和提醒入库。[Web 客户端](web.md) 已接入聚餐流程。候选项编辑、后台任务和原生客户端仍待开发。
 
 ## 后端模块
 
@@ -14,7 +14,7 @@
 
 | 目录 | 负责的功能 |
 | --- | --- |
-| `auth/` | Rauthy 登录、回调、会话校验和退出 |
+| `auth/` | 第三方登录适配、浏览器会话、Bearer 令牌签发与校验、退出 |
 | `users/` | 用户资料、头像链接同步、单向好友 |
 | `plans/` | 计划创建与查询、好友邀请、成员响应、投票、状态变更、事件和提醒 |
 | `invitations/` | 分享链接与二维码、匿名预览、加入和重置入口 |
@@ -24,6 +24,12 @@
 每个模块通过 `routes.ts` 注册路由，`controller.ts` 处理 HTTP 参数与响应，`service.ts` 执行业务规则。需要访问数据库时由模块内的 `repository.ts` 封装 SQL。复杂的请求校验放在 `schema.ts`，聚餐权限与状态规则见 `plans/rules.ts`。
 
 受保护的数据库操作通过 `auth/session.ts` 在同一事务中校验会话、执行业务操作。跨模块调用传递当前事务的 `Sql`，例如通过分享链接加入时，邀请模块锁定计划，计划模块更新成员、版本、事件和提醒。发布出行时间时，服务先校验成员和目的地，释放数据库连接后查询路线，写入前再开启事务复核会话、成员和目的地。
+
+## 登录方式和鉴权复用
+
+新增登录方式时，实现 [LoginProvider](../apps/api/src/modules/auth/provider.ts) 并在 `server.ts` 的 providers 列表中注册。每个提供方使用独立的回调地址。适配器负责生成授权请求、验证回调和返回可信的签发方、主体标识、显示名及头像。相同的签发方与主体标识对应同一个本地账号。Web 从会话接口读取登录按钮的名称和 ID。
+
+[令牌模块](../apps/api/src/modules/auth/tokens.ts) 独立于 Fastify 和具体的登录服务。服务端可用 `issueToken` 为已验证的本地用户签发令牌，使用 `parseBearer` 解析请求头，在事务中通过 `verifyToken` 取得用户 ID，并通过 `revokeToken` 撤销单个令牌。未来的 MCP 服务可以复用这些函数和现有业务权限检查。当前没有注册 MCP 路由。
 
 ## 聚餐规则
 
@@ -56,7 +62,9 @@ stateDiagram-v2
 
 ```mermaid
 erDiagram
-    users ||--o{ sessions : owns
+    users ||--o{ browser_sessions : owns
+    users ||--o{ access_tokens : owns
+    browser_sessions |o--o{ access_tokens : issues
     users ||--o{ friendships : owns
     users ||--o{ friendships : added_as_friend
     users ||--o{ plans : hosts
@@ -78,8 +86,9 @@ erDiagram
 | 数据 | 约束与查询策略 |
 | --- | --- |
 | users | 本地 UUID 标识用户。Rauthy 按签发方和主体标识（iss、sub）唯一绑定，同名用户互相独立。登录时同步显示名，从 ID Token 或校验过主体的 UserInfo 读取 picture，头像仅在 avatar_url 存储链接 |
-| sessions | 会话只存随机令牌的 SHA-256 摘要、用户 ID 和到期时间 |
-| oidc_logins | 存储一次性 state、PKCE 校验码摘要、nonce 和到期时间。回调原子消费匹配的记录，随后在事务外向 Rauthy 换取令牌并校验 ID Token |
+| browser_sessions | 保存浏览器会话凭证的 SHA-256 摘要、用户 ID 和到期时间。每次换取令牌时验证会话尚未过期、账号一致，再将有效期延长至 30 天后。退出或重新登录时删除旧会话，级联撤销关联令牌 |
+| access_tokens | 保存随机 Bearer 令牌的 SHA-256 摘要、用户 ID、到期时间及可选的浏览器会话关联。独立令牌不依赖浏览器 |
+| login_challenges | 保存登录提供方、一次性 state、PKCE 校验码摘要、nonce 和到期时间。回调原子消费匹配的记录，随后在事务外调用对应登录方验证身份 |
 | friendships | 以 (user_id, friend_id) 为主键，禁止添加自己。A 添加 B 后即可邀请 B，B 的好友列表不变。删除好友仅影响自己的列表和后续邀请，已发出的聚餐邀请仍有效 |
 | plans.invite_id | 唯一的随机入口 ID。每个成员拥有独立的链接和二维码来源标记，服务端校验标记与计划的关联并识别邀请人和渠道。预览不会生成邀请记录。重置时统一更换入口 ID |
 | plans、plan_members | 以 owner_id 判定管理权限，成员按计划与用户唯一。inviter_id 指向本计划成员。仅 friend 可处于待响应或已拒绝状态，link 和 qr 只在接受时写入。重复加入不改变首次记录 |

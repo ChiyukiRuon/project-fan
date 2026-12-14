@@ -2,24 +2,27 @@
 
 ## 登录与会话
 
-按 [Rauthy 登录配置](web.md#rauthy-登录) 启用浏览器登录。Web 与 API 使用同一源，登录与退出请求的 Origin 必须匹配 `PUBLIC_URL`。
+受保护的业务接口只接受 `Authorization: Bearer <accessToken>`。令牌由饭计划签发。直接提交浏览器 Cookie、用户 ID 或外部登录服务的访问令牌会返回 401。邀请预览和健康检查仍可匿名访问。
+
+Web 与 API 使用同一源。浏览器发起登录、换取令牌和退出时，Origin 必须匹配 `PUBLIC_URL`。下表中的 `{provider}` 取自登录方式列表的 id，目前支持 [Rauthy](web.md#rauthy-登录)（`rauthy`）。
 
 | 方法与路径 | 说明 |
 | --- | --- |
-| GET /v1/auth/session | 返回 `{ rauthy, userId, webOrigin }`。未登录或会话过期时 userId 为 null。启用 Rauthy 时 webOrigin 取自 PUBLIC_URL。未启用时 rauthy 为 false，省略 webOrigin，以下三个路由不注册 |
-| POST /v1/auth/rauthy/login | 无请求体。返回 `{ url }` 并设置 10 分钟有效的 HttpOnly 校验 Cookie，浏览器跳转到 url |
-| GET /v1/auth/rauthy/callback | 仅供 Rauthy 回调。成功后设置会话 Cookie 并跳转至 `/?login=success`，授权失败时跳转至 `/?login=failed` |
-| POST /v1/auth/logout | 无请求体。撤销当前浏览器的饭计划会话并清除 Cookie，返回 204 |
+| GET /v1/auth/session | 返回 `{ providers: [{ id, name }], userId, webOrigin }`。未登录或会话过期时 userId 为 null。没有登录方式时 providers 为空，省略 webOrigin |
+| POST /v1/auth/{provider}/login | 无请求体。返回 `{ url }` 并设置 10 分钟有效的 HttpOnly 校验 Cookie，浏览器跳转到 url |
+| GET /v1/auth/{provider}/callback | 供登录方回调。成功后设置 30 天有效的 HttpOnly 会话 Cookie 并跳转至 `/?login=success`，授权失败时跳转至 `/?login=failed` |
+| POST /v1/auth/token | 携带会话 Cookie 和 `X-Fan-User`，无请求体。返回 `{ tokenType: 'Bearer', accessToken, expiresIn }`，expiresIn 为 900 秒。成功时同步续期浏览器会话和 Cookie，有效期从本次换取起算 30 天 |
+| POST /v1/auth/logout | 携带会话 Cookie 和 `X-Fan-User` 时，撤销整个浏览器会话并清除 Cookie。显式携带 Authorization 时只撤销该 Bearer 令牌。成功返回 204 |
 
-受保护的接口接受 Cookie 会话或 `Authorization: Bearer <token>`。Cookie 请求同时发送 `X-Fan-User`，值取自会话接口返回的 userId。服务端从会话中确定身份，若请求头与会话账号不符则返回 401，避免标签页切换账号后误操作。显式提供 Authorization 时只校验 Bearer 令牌。
+`X-Fan-User` 使用当前标签页从会话接口取得的 userId。服务端校验它与 Cookie 对应的账号是否一致，防止其他标签页换人后误操作。业务请求无需携带该字段。
 
-## 开发令牌示例
+## 计划接口示例
 
-运行 [本地开发步骤](../README.md) 后，在另一个 PowerShell 终端执行。令牌来自 pnpm seed 的 token 字段。再次执行 pnpm seed 可创建受邀用户。
+以下示例使用饭计划签发的有效访问令牌。请勿将令牌写入脚本或提交到仓库。
 
 ```powershell
 $base = 'http://127.0.0.1:3000/v1/plans'
-$headers = @{ Authorization = 'Bearer ' + (Read-Host '输入开发令牌') }
+$headers = @{ Authorization = 'Bearer ' + (Read-Host '输入饭计划访问令牌') }
 $body = @{
     title = '周末晚餐'
     timeZone = 'Asia/Shanghai'
@@ -121,7 +124,7 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 
 ## 行程时间
 
-新建数据库和演示服务已经包含行程表。已有 PostgreSQL 数据库在升级时执行一次 [001-plan-travel-times.sql](../apps/api/migrations/001-plan-travel-times.sql)。
+新建数据库已经包含行程表。已有 PostgreSQL 数据库在升级时执行一次 [001-plan-travel-times.sql](../apps/api/migrations/001-plan-travel-times.sql)。
 
 `/v1/plans/:id/travel-times/:optionId` 需登录，`optionId` 取饭局当前的 `selectedOptionId`。仅限未结束饭局中已加入的成员，允许用餐时间待定。三个操作均返回当前成员行程数组，包含 `userId`、`displayName`、`mode`、`durationSeconds`、`updatedAt`。
 

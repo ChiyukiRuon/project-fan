@@ -11,7 +11,6 @@ export async function sampleUser(sql: Sql, name: string) {
     return String(rows[0]!.id)
 }
 
-// The same scenarios serve the anonymous demo and the isolated local PostgreSQL database.
 export async function seedPlans(sql: Sql, me: string) {
     const users = [me]
     for (const name of ['阿哲', '桃子', '小雨', '可乐', '林一', '柚子']) {

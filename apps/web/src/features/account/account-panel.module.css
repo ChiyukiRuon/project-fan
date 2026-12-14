@@ -1,12 +1,7 @@
-.root {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
 .profileCard {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
     gap: 12px;
     padding: 16px;
     border-radius: var(--radius-md);
@@ -14,71 +9,62 @@
     border: 1px solid var(--line);
 }
 
-.profileHead {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
 .profileInfo {
     min-width: 0;
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.nameRow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
 }
 
 .displayName {
     overflow-wrap: anywhere;
     margin: 0;
     font-size: 18px;
+    line-height: 20px;
     font-weight: 700;
     color: var(--foreground);
 }
 
-.demoTag {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: var(--radius-pill);
-    background: var(--accent-soft);
-    color: var(--accent-text);
-}
-
-.idLabel {
-    font-size: 12px;
-    color: var(--muted);
-}
-
-.idBox {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
+.idButton {
+    display: block;
+    text-align: left;
+    width: 100%;
+    height: 24px;
+    /* Keep the tap target larger than the visible ID line. */
+    margin-block: -2px -6px;
+    padding: 0;
+    background: transparent;
     border-radius: var(--radius-control);
-    background: var(--surface);
-    border: 1px solid var(--line);
-}
-
-.idCode {
-    flex: 1;
-    min-width: 0;
     font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    color: var(--muted-strong);
-    word-break: break-all;
+    color: var(--muted);
+    white-space: nowrap;
+    -webkit-user-select: all;
+    user-select: all;
 }
 
-.form {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    flex: 1;
+.idText {
+    display: block;
+    width: fit-content;
+    max-width: calc(100% + 4px);
+    margin-inline-start: -4px;
+    padding: 1px 4px;
+    border-radius: 5px;
+    transition: background-color var(--duration-fast) ease;
+}
+
+.idButton:is([data-hovered], [data-pressed]) .idText {
+    background: var(--button-bg-hover);
+}
+
+.idPrefix,
+.idSuffix {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.idPrefix {
+    max-width: calc(100% - 6ch);
+    overflow: hidden;
+    text-overflow: ellipsis;
 }

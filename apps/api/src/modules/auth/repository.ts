@@ -1,42 +1,90 @@
 import type { Sql } from '../../db.ts'
 import { digest } from '../../db.ts'
+import type { LoginChallenge } from './provider.ts'
 
-export async function sessionUserId(sql: Sql, token: string) {
+export async function tokenUserId(sql: Sql, token: string) {
     const { rows } = await sql.query(
-        'SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()',
+        'SELECT user_id FROM access_tokens WHERE token_hash=$1 AND expires_at>now()',
         [digest(token)],
     )
     return rows.length ? String(rows[0]!.user_id) : null
 }
 
-export async function storeLogin(sql: Sql, state: string, verifier: string, nonce: string) {
-    await sql.query('DELETE FROM oidc_logins WHERE expires_at<=now()')
-    await sql.query("INSERT INTO oidc_logins VALUES ($1,$2,$3,now()+interval '10 minutes')", [
-        state,
-        digest(verifier),
-        nonce,
-    ])
+export async function storeLogin(
+    sql: Sql,
+    provider: string,
+    { state, verifier, nonce }: LoginChallenge,
+) {
+    await sql.query('DELETE FROM login_challenges WHERE expires_at<=now()')
+    await sql.query(
+        `INSERT INTO login_challenges(state, provider, verifier_hash, nonce, expires_at)
+         VALUES ($1,$2,$3,$4,now()+interval '10 minutes')`,
+        [state, provider, digest(verifier), nonce],
+    )
 }
 
-export async function consumeLogin(sql: Sql, state: string, verifier: string) {
+export async function consumeLogin(sql: Sql, provider: string, state: string, verifier: string) {
     const { rows } = await sql.query(
-        `DELETE FROM oidc_logins WHERE state=$1 AND verifier_hash=$2 AND expires_at>now()
+        `DELETE FROM login_challenges WHERE provider=$1 AND state=$2 AND verifier_hash=$3 AND expires_at>now()
          RETURNING nonce`,
-        [state, digest(verifier)],
+        [provider, state, digest(verifier)],
     )
     return rows.length ? String(rows[0]!.nonce) : null
 }
 
-export async function rotateSession(sql: Sql, userId: string, token: string, previous?: string) {
-    await sql.query('DELETE FROM sessions WHERE expires_at<=now() OR token_hash=$1', [
+export async function browserUserId(sql: Sql, session: string) {
+    const { rows } = await sql.query(
+        'SELECT user_id FROM browser_sessions WHERE session_hash=$1 AND expires_at>now()',
+        [digest(session)],
+    )
+    return rows.length ? String(rows[0]!.user_id) : null
+}
+
+export async function rotateBrowserSession(
+    sql: Sql,
+    userId: string,
+    session: string,
+    maxAge: number,
+    previous?: string,
+) {
+    await sql.query('DELETE FROM browser_sessions WHERE expires_at<=now() OR session_hash=$1', [
         previous ? digest(previous) : null,
     ])
-    await sql.query("INSERT INTO sessions VALUES ($1,$2,now()+interval '1 day')", [
-        digest(token),
+    await sql.query("INSERT INTO browser_sessions VALUES ($1,$2,now()+$3*interval '1 second')", [
+        digest(session),
         userId,
+        maxAge,
     ])
 }
 
-export async function deleteSession(sql: Sql, token: string) {
-    await sql.query('DELETE FROM sessions WHERE token_hash=$1', [digest(token)])
+export async function deleteBrowserSession(sql: Sql, session: string) {
+    await sql.query('DELETE FROM browser_sessions WHERE session_hash=$1', [digest(session)])
+}
+
+export async function storeToken(
+    sql: Sql,
+    token: string,
+    userId: string,
+    lifetime: number,
+    browser?: { session: string; maxAge: number },
+) {
+    const browserHash = browser ? digest(browser.session) : null
+    if (browser) {
+        const { rows } = await sql.query(
+            `UPDATE browser_sessions SET expires_at=now()+$3*interval '1 second'
+             WHERE session_hash=$1 AND user_id::text=$2 AND expires_at>now() RETURNING user_id`,
+            [browserHash, userId, browser.maxAge],
+        )
+        if (!rows.length) return false
+    }
+    await sql.query('DELETE FROM access_tokens WHERE expires_at<=now()')
+    await sql.query(
+        "INSERT INTO access_tokens(token_hash,user_id,expires_at,browser_hash) VALUES ($1,$2,now()+$3*interval '1 second',$4)",
+        [digest(token), userId, lifetime, browserHash],
+    )
+    return true
+}
+
+export async function deleteToken(sql: Sql, token: string) {
+    await sql.query('DELETE FROM access_tokens WHERE token_hash=$1', [digest(token)])
 }

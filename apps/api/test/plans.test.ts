@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildApp } from '../src/app.ts'
-import { demoClient } from '../src/demo.ts'
+import { testClient } from './test-client.ts'
 import type { RouteQuery } from '@fan/contracts'
 import { createEnvironment } from '../src/modules/environment/service.ts'
 import { connect, digest, initializeDatabase } from '../src/db.ts'
@@ -66,7 +66,7 @@ test('plan lifecycle', async (t) => {
             name,
         ])
         const id = String(rows[0]!.id)
-        await query("INSERT INTO sessions VALUES ($1,$2,now()+interval '1 day')", [
+        await query("INSERT INTO access_tokens VALUES ($1,$2,now()+interval '1 day')", [
             digest(name),
             id,
         ])
@@ -150,9 +150,9 @@ test('plan lifecycle', async (t) => {
             t.after(() => travelApp.close())
             await account('traveler')
             const memberId = await account('passenger')
-            const host = demoClient(travelApp, 'traveler')
-            const member = demoClient(travelApp, 'passenger')
-            const outsider = demoClient(travelApp, 'guest')
+            const host = testClient(travelApp, 'traveler')
+            const member = testClient(travelApp, 'passenger')
+            const outsider = testClient(travelApp, 'guest')
             await host.add(memberId)
             const plan = await host.create({
                 title: 'Travel',

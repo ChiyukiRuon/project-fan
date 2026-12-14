@@ -6,26 +6,20 @@ import { useDashboard } from './use-dashboard.ts'
 import { usePlanDetail } from './use-plan-detail.ts'
 
 export interface WorkspaceAdapter {
-    token: string
+    token?: string
     browserUserId?: string
     onSessionExpired?: () => void
-    isDemo: boolean
     apiBaseUrl: string
-    fallbackBaseUrl?: string
     invitationToken: string
-    onChangeAccount: (nextToken: string) => void
     onClearInvitation?: () => void
 }
 
 export function useWorkspace({
-    token,
+    token = '',
     browserUserId,
     onSessionExpired,
-    isDemo,
     apiBaseUrl,
-    fallbackBaseUrl,
     invitationToken,
-    onChangeAccount,
     onClearInvitation,
 }: WorkspaceAdapter) {
     const authenticated = Boolean(token || browserUserId)
@@ -82,24 +76,8 @@ export function useWorkspace({
     useEffect(() => {
         if (!authenticated && !invitationToken) return
         void run(async () => {
-            if (invitationToken && dialog === 'invite') {
-                try {
-                    setPreview(await api.preview(invitationToken))
-                } catch (err) {
-                    if (
-                        !isDemo ||
-                        fallbackBaseUrl === undefined ||
-                        !(err instanceof Error) ||
-                        err.message !== 'invite_unavailable'
-                    ) {
-                        throw err
-                    }
-                    // A fresh client defaults to demo mode, but may have opened a real invite link.
-                    await createClient(fallbackBaseUrl, '').preview(invitationToken)
-                    onChangeAccount('')
-                    return
-                }
-            }
+            if (invitationToken && dialog === 'invite')
+                setPreview(await api.preview(invitationToken))
             if (authenticated) await refresh()
         })
         // Intentionally triggered when the API client identity changes (e.g. token switch).
@@ -174,10 +152,7 @@ export function useWorkspace({
     )
 
     return {
-        token,
         authenticated,
-        isDemo,
-        changeAccount: onChangeAccount,
         api,
         profile,
         plans,

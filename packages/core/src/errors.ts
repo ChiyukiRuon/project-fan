@@ -1,6 +1,6 @@
 export const ERROR_MESSAGES: Record<string, string> = {
     unauthorized: '登录已失效，请重新登录',
-    login_unavailable: '暂时无法连接 Rauthy，请稍后重试',
+    login_unavailable: '暂时无法连接登录服务，请稍后重试',
     invalid_origin: '请使用服务配置的 Web 地址登录',
     invalid_request: '请检查填写的内容和格式',
     meeting_after_meal: '集合时间不能晚于用餐时间',

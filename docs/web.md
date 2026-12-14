@@ -2,11 +2,9 @@
 
 ## 本地体验
 
-未配置 Rauthy 时，在仓库根目录执行 `pnpm web`，访问 http://127.0.0.1:5173 。首次打开会初始化 PGlite，开发服务器通过 `/demo` 转发给内存中的 Fastify 实例，复用 API 路由和数据校验。演示数据由所有访问同一开发服务器的浏览器共享，重启后重置。演示账号仅供本地体验，请勿公开开发服务器或录入真实个人信息。
+按 [README](../README.md#本地开发) 启动 API 和 Web，在 PUBLIC_URL 打开应用，默认地址为 http://127.0.0.1:5173 。登录页根据 API 返回的提供方显示入口。未配置登录方式时，可以预览有效的邀请，但无法进入个人工作区。
 
 `pnpm web` 和 `pnpm dev` 在开发时均监听 `0.0.0.0`，仅在可信网络中运行。同一局域网的手机可访问 `http://<电脑的局域网 IPv4 地址>:5173`。Web 端仍通过本机代理访问 API，无需从手机直连 API 端口。
-
-点击头像可切换到演示好友「柚子」。可以先以「小满」发起饭局并邀请「柚子」，切换后在「收到的邀请」接受，进入详情协商和投票。切回「小满」后选择地点和时间。已完成和已取消的自建饭局可以从历史中归档。
 
 饭局结束前，发起人可在详情中点击「编辑」，在同一页修改用餐地点、时区、用餐时间、集合地点和集合时间，点击「保存安排」一次提交。更换用餐地点时可以重选候选地点或填写新地点。填写了集合地点或集合时间后，饭局详情和邀请预览会先显示集合安排，再显示用餐安排。
 
@@ -14,11 +12,11 @@
 
 ## 开发测试库
 
-每次运行 `pnpm dev`，API 会在本机 PostgreSQL 中创建或复用独立数据库 `fan_dev`，在一个事务中重建带有项目标记的 `fixture` schema。初始化失败会回滚，遇到同名但无标记的 schema 会停止。重启会清除测试修改、旧邀请链接和会话。仅刷新网页、重启前端或触发 API 代码热重载时，测试库保持不变。
+每次运行 `pnpm dev`，API 会在本机 PostgreSQL 中创建或复用独立数据库 `fan_dev`，在一个事务中重建带有项目标记的 `fixture` schema。初始化失败会回滚，遇到同名但无标记的 schema 会停止。重启会清除测试修改、旧邀请链接和短期令牌，保留同一签发方仍有效的浏览器会话及对应账号。切换或移除签发方配置后，旧会话不会保留。仅刷新网页、重启前端或触发 API 代码热重载时，测试库保持不变。
 
 `DATABASE_URL` 指向本机原库（默认 `fan`），使用回环地址和不带查询参数的 PostgreSQL 连接串。配置 Rauthy 后，初始化程序只读查询原库的 `public.users`，复制与签发方匹配的账号 ID、昵称、头像链接、注册时间和 OIDC 绑定。若同一签发方有多个账号，在 `.env` 设置 `DEV_USER_ID` 为自己的好友 ID。原库的饭局、好友和登录会话不会复制。没有匹配账号时，示例饭局归「小满」，新登录的 Rauthy 账号会单独创建。
 
-初始数据包含 6 位好友和 9 场饭局，可测试邀请、投票、集合、出行时间和历史记录。日期按启动当天的北京时间生成。餐厅和龙翔桥地铁站 C 口的名称、地址、POI ID 和 GCJ-02 坐标来自高德，保存在 `apps/api/src/hangzhou.ts`，初始化无需请求高德。未配置 Rauthy 的 Web 演示使用相同的饭局场景，账号和会话与 PostgreSQL 隔离。
+初始数据包含 6 位好友和 9 场饭局，可测试邀请、投票、集合、出行时间和历史记录。日期按启动当天的北京时间生成。餐厅和龙翔桥地铁站 C 口的名称、地址、POI ID 和 GCJ-02 坐标来自高德，保存在 `apps/api/src/hangzhou.ts`，初始化无需请求高德。
 
 如需保留修改，使用 `pnpm --filter @fan/api start`，并通过进程环境变量提供 `DATABASE_URL` 和登录配置。该命令直接连接指定库，不执行测试初始化。`pnpm db:init` 仅用于在空的原库中建表。
 
@@ -40,22 +38,21 @@ RAUTHY_CLIENT_SECRET=
 
 好友 ID 是饭计划首次创建账号时生成的 UUID。每次登录都会同步显示名和头像链接。浏览器直接从该链接加载图片，未设置头像或加载失败时显示昵称首字。换头像或删除头像后，退出饭计划再登录即可同步。若暂时无法获取 UserInfo，饭计划会保留上次同步的头像链接。
 
-浏览器使用有效期 24 小时的 HttpOnly Cookie。点击「退出饭计划」会立即撤销当前饭计划会话，Rauthy 的单点登录会话仍有效。如需在共享设备上换人，请同时登出 Rauthy。服务端不保存 Rauthy 访问令牌或刷新令牌，饭计划会话到期后需重新登录。
+登录成功后，浏览器保存有效期 30 天的 HttpOnly 会话 Cookie。使用同一浏览器配置重新打开网站、刷新或新开标签页时，Web 先查询会话，再在首次业务请求前换取最长有效 15 分钟的饭计划 Bearer 令牌。令牌只保留在内存中。令牌到期前 30 秒内或过期后的首次请求会换取新令牌，并发请求共用同一次换取结果。每次成功换取都会把会话和 Cookie 的有效期延长至 30 天后。空闲时不会定时续期。清除 Cookie、结束无痕浏览或连续 30 天没有换取令牌后，需要重新登录。
+
+点击「退出饭计划」会立即撤销当前浏览器会话及其签发的所有令牌。Rauthy 的单点登录会话仍有效，如需在共享设备上换人，请同时登出 Rauthy。服务端不保存 Rauthy 访问令牌或刷新令牌，饭计划会话到期后需重新登录。
 
 ## 联调与构建
 
-1. 未配置 Rauthy 的开发环境仍可使用开发令牌。按 [README](../README.md) 启动数据库和 API，在头像菜单中粘贴 `pnpm seed` 输出的 token。开发令牌只保存在当前标签页的 sessionStorage，过期后需重新获取。
-2. 开发服务器将 `/v1` 代理至根目录 .env 中 PORT 对应的本机端口，默认 3000。PUBLIC_URL 应指向浏览器能打开的 Web 源。分享链接和二维码由 API 生成，使用 `/invite#...` 预览。不要用链接自行生成二维码。
-3. 创建时默认选择设备当前的 GMT 偏移，可自行更改。用餐和集合共用同一时区。修改时区时保留表单中填写的钟表时间，例如从 GMT+08:00 换到 GMT+09:00，19:00 仍显示为 19:00，实际时间提前一小时。固定偏移不会随夏令时变化。
-4. `pnpm check` 检查类型并运行测试，`pnpm build` 生成 apps/web/dist。生产构建仅提供 Rauthy 登录入口。部署时将同源的 `/v1` 和 `/_AMapService/` 原样转发给 API，保留 Origin 和 Set-Cookie，其他前端路径（包括 `/invite`）回退至 index.html。避免在代理日志中记录回调查询参数或 Cookie。
-
-演示服务在首次请求时加载 API 模块。修改 `apps/api/src/` 下的代码后，需要停止并重新执行 `pnpm web`，仅刷新页面或让 Vite 热更新前端不会替换已加载的后端模块。重启会重置内存演示数据。
+1. 开发服务器将 `/v1` 代理至根目录 .env 中 PORT 对应的本机端口，默认 3000。PUBLIC_URL 应指向浏览器能打开的 Web 源。分享链接和二维码由 API 生成，使用 `/invite#...` 预览。不要用链接自行生成二维码。
+2. 创建时默认选择设备当前的 GMT 偏移，可自行更改。用餐和集合共用同一时区。修改时区时保留表单中填写的钟表时间，例如从 GMT+08:00 换到 GMT+09:00，19:00 仍显示为 19:00，实际时间提前一小时。固定偏移不会随夏令时变化。
+3. `pnpm check` 检查类型并运行测试，`pnpm build` 生成 apps/web/dist。部署时将同源的 `/v1` 和 `/_AMapService/` 原样转发给 API，保留 Authorization、Origin、X-Fan-User、Cookie 和 Set-Cookie，其他前端路径（包括 `/invite`）回退至 index.html。避免在代理日志中记录回调查询参数、Authorization 或 Cookie。
 
 ## 计划卡片地图
 
 首页「下一场饭局」和普通卡片共用地图背景。横幅中的饭局不会在下方列表重复出现。只有这一场时，首页仅显示横幅。
 
-已选定用餐地点且有坐标的计划，在卡片右侧显示以该地点为中心的静态地图。用餐时间待定时也会显示。未选地点、仅手填店名或地图加载失败时保留纯色背景。点击地图区域仍会打开计划详情。演示库中的地图点位仅供界面预览。
+已选定用餐地点且有坐标的计划，在卡片右侧显示以该地点为中心的静态地图。用餐时间待定时也会显示。未选地点、仅手填店名或地图加载失败时保留纯色背景。点击地图区域仍会打开计划详情。开发测试库中的地图点位仅供界面预览。
 
 ## 地图选点
 
@@ -77,7 +74,7 @@ RAUTHY_CLIENT_SECRET=
 - 输入关键词后，动态地图显示「搜此区域」。拖动地图后点击按钮，在地图中心周围 1.5 公里内搜索该关键词。清空输入框或只输入空格时，按钮隐藏。
 - 点击地图任意位置，第一项保留点击坐标，后续列出附近地点。确认后才回填。选择具体商户时附上高德 ID、坐标及可用地址。手动更改名称会清除关联信息。
 - 设置用餐时间并选定带坐标的用餐地点后，打开详情会自动显示天气和出行建议。首页「下一场饭局」直接展示同一份预报。相同地点和用餐小时共用 10 分钟缓存，页面保持打开时到期自动更新。
-- 演示服务读取根目录的[天气和路线配置](api.md#环境服务)。
+- API 开发服务读取根目录的[天气和路线配置](api.md#环境服务)。
 
 ## 行程时间
 
@@ -95,11 +92,11 @@ Web 端采用分层 + 按业务域（Feature-Sliced）的组织方式，视图�
 
 - `apps/web/src/main.tsx`：同步主题变量并挂载 React 应用。
 - `apps/web/src/styles/`：`global.css` 提供基础重置与移动端原生手感基线（无全局标签样式污染），`apply-theme.ts` 将 `@fan/design-tokens` 映射为 CSS 自定义属性。
-- `apps/web/src/app/`：应用装配层，包含浏览器会话/邀请链接适配器（`use-browser-session.ts`）、工作区上下文（`workspace-provider.tsx`）、弹窗路由（`dialog-host.tsx`）和主入口视图（`app.tsx`）。切换账号时按用户 ID 或开发令牌重新挂载工作区，避免沿用上一账号的状态。
+- `apps/web/src/app/`：应用装配层，包含浏览器会话/邀请链接适配器（`use-browser-session.ts`）、工作区上下文（`workspace-provider.tsx`）、弹窗路由（`dialog-host.tsx`）和主入口视图（`app.tsx`）。切换账号时按用户 ID重新挂载工作区，避免沿用上一账号的状态。
 - `apps/web/src/ui/`：领域无关的通用基础控件（`Avatar`、`ModalSheet`、`ConfirmDialog`、`Disclosure`、`EmptyState`、`ErrorBanner`、`TextField`），桌面端居中弹窗与移动端底部抽屉自动适配。
 - `apps/web/src/layout/`：响应式页面壳层（`AppShell`、`Navigation`、`PageHeader`），桌面端为固定侧边栏，移动端为顶部毛玻璃栏与底部标签栏（适配安全区域）。
 - `apps/web/src/features/`：按领域拆分的功能模块：
-    - `account/`：Rauthy 登录和退出、账号信息、好友 ID 复制与开发会话切换。
+    - `account/`：登录提供方列表、退出、账号信息与好友 ID 复制。
     - `friends/`：好友列表、添加好友表单与好友选择器。
     - `invitations/`：邀请预览与分享链接/二维码卡片。
     - `places/`：地点输入框、地图选点弹窗、高德 JS API 2.0 加载与静态地图回退。
@@ -112,7 +109,7 @@ Web 端采用分层 + 按业务域（Feature-Sliced）的组织方式，视图�
 `apps/mobile` 已直接依赖五个共享工作区包，后续编写 React Native 手机版可直接复用所有无 DOM 依赖的定义、逻辑与状态 Hook：
 
 - `@fan/contracts`：计划、详情、邀请、环境服务和动作类型定义。
-- `@fan/client` 支持 `createClient(base, token)` 和同源 Cookie 模式 `createClient('', { userId })`。原生端传入设备可达的绝对地址。客户端自动携带计划版本，遇 `stale_version` 需刷新详情并由用户确认重试。
+- `@fan/client` 支持 `createClient(base, token)` 和自动换取 Bearer 的同源浏览器模式 `createClient('', { userId })`。原生端传入设备可达的绝对地址。客户端自动携带计划版本，遇 `stale_version` 需刷新详情并由用户确认重试。
 - `@fan/core`：纯函数领域逻辑与跨端定义，包括：
     - 业务规则与分组：`groupPlans`、`upcoming`、`planPermissions`、`getPlansForSection`、`getPlanRole`、`getPlanPlaceText`、`resolveMemberName`、`getAcceptedMemberCount`、`getInvitableFriends`、`filterFriends`、`getAvatarInitial`。
     - 时间与环境计算：`clockTime`、`instantAt`、`zoneOffset`、`offsetString`、`offsets`、`formatPlanTime`、`formatWeatherDate`、`projectToStaticMap`、`formatWeatherSummary`。

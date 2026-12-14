@@ -62,13 +62,30 @@ async function prepareDatabase(env: NodeJS.ProcessEnv) {
     }
 }
 
-export async function resetFixtures(sql: Sql, profile?: SourceUser) {
+export async function resetFixtures(sql: Sql, profile?: SourceUser, issuer = profile?.oidc_issuer) {
     const { rows } = await sql.query(
         "SELECT obj_description(oid,'pg_namespace') AS marker FROM pg_namespace WHERE nspname='fixture'",
     )
+    let restoreSessions = false
     if (rows.length) {
         if (rows[0]!.marker !== 'project-fan development fixtures')
             throw new Error('Refusing to reset an unmanaged fixture schema')
+        if (
+            issuer &&
+            (await sql.query("SELECT to_regclass('fixture.browser_sessions') AS sessions")).rows[0]
+                ?.sessions
+        ) {
+            // Keep only identities with an active browser session for the configured issuer.
+            await sql.query(
+                `CREATE TEMP TABLE saved_sessions ON COMMIT DROP AS
+                 SELECT s.session_hash,s.expires_at,u.id,u.display_name,u.avatar_url,
+                        u.created_at,u.oidc_issuer,u.oidc_subject
+                 FROM fixture.browser_sessions s JOIN fixture.users u ON u.id=s.user_id
+                 WHERE s.expires_at>now() AND u.oidc_issuer=$1`,
+                [issuer],
+            )
+            restoreSessions = true
+        }
         await sql.exec('DROP SCHEMA fixture CASCADE')
     }
     await sql.exec(`CREATE SCHEMA fixture;
@@ -89,6 +106,15 @@ export async function resetFixtures(sql: Sql, profile?: SourceUser) {
             ],
         )
     }
+    if (restoreSessions) {
+        await sql.exec(`
+            INSERT INTO users(id,display_name,avatar_url,created_at,oidc_issuer,oidc_subject)
+            SELECT DISTINCT id,display_name,avatar_url,created_at,oidc_issuer,oidc_subject
+            FROM saved_sessions ON CONFLICT DO NOTHING;
+            INSERT INTO browser_sessions(session_hash,user_id,expires_at)
+            SELECT s.session_hash,u.id,s.expires_at FROM saved_sessions s
+            JOIN users u USING (oidc_issuer,oidc_subject)`)
+    }
     await seedPlans(sql, profile?.id ?? (await sampleUser(sql, '小满')))
 }
 
@@ -99,10 +125,10 @@ export async function initializeDevelopment() {
         await db.transaction(async (sql) => {
             const { rows } = await sql.query('SELECT current_database() AS name')
             if (rows[0]!.name !== 'fan_dev') throw new Error('Expected fan_dev')
-            await resetFixtures(sql, profile)
+            await resetFixtures(sql, profile, process.env.RAUTHY_ISSUER?.trim())
         })
         console.log(
-            'fan_dev.fixture initialized with ' + (profile ? 'Rauthy profile' : 'demo profile'),
+            'fan_dev.fixture initialized with ' + (profile ? 'Rauthy profile' : 'sample profile'),
         )
     } finally {
         await db.close()

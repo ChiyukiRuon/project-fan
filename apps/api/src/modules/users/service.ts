@@ -3,6 +3,7 @@ import { Failure } from '../../shared/failure.ts'
 import * as repository from './repository.ts'
 
 export { listFriends, removeFriend, syncIdentity } from './repository.ts'
+export type { Identity } from './repository.ts'
 
 export async function profile(sql: Sql, user: string) {
     const result = await repository.findProfile(sql, user)

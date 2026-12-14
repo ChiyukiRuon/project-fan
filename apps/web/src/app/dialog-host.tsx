@@ -6,7 +6,6 @@ import { AccountPanel } from '../features/account'
 import { AddFriendForm } from '../features/friends'
 import { InvitationPreview } from '../features/invitations'
 import { NewPlanForm, PlanDetailView } from '../features/plans'
-import { DEMO_TOKEN } from './use-browser-session'
 import { useWorkspaceContext } from './workspace-provider'
 import styles from './app.module.css'
 
@@ -18,12 +17,9 @@ export function DialogHost() {
         closeDialog,
         run,
         profile,
-        token,
         authenticated,
         logout,
         loginError,
-        isDemo,
-        changeAccount,
         friends,
         api,
         preview,
@@ -67,14 +63,7 @@ export function DialogHost() {
             )}
             <Fieldset className={styles.fieldset} disabled={busy}>
                 {dialog === 'account' && (
-                    <AccountPanel
-                        profile={profile}
-                        token={token}
-                        isDemo={isDemo}
-                        demoToken={DEMO_TOKEN}
-                        onChangeAccount={changeAccount}
-                        onLogout={logout && (() => void run(logout))}
-                    />
+                    <AccountPanel profile={profile} onLogout={() => void run(logout)} />
                 )}
 
                 {dialog === 'friend' && <AddFriendForm onSubmit={addFriend} />}

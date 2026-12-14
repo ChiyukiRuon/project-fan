@@ -1,7 +1,7 @@
 import Fastify from 'fastify'
 import { z } from 'zod'
 import type { Database } from './db.ts'
-import type { RauthyDiscovery } from './modules/auth/rauthy.ts'
+import type { LoginProvider } from './modules/auth/provider.ts'
 import { registerAuthRoutes } from './modules/auth/routes.ts'
 import { registerEnvironmentRoutes } from './modules/environment/routes.ts'
 import { createEnvironment } from './modules/environment/service.ts'
@@ -15,12 +15,12 @@ export function buildApp(
     db: Database,
     publicUrl = process.env.PUBLIC_URL ?? 'http://127.0.0.1:5173',
     environment = createEnvironment(),
-    rauthy?: RauthyDiscovery,
+    providers: readonly LoginProvider[] = [],
 ) {
     const origin = z.url({ protocol: /^https?$/ }).parse(publicUrl)
     const app = Fastify()
     registerErrorHandler(app)
-    const session = registerAuthRoutes(app, db, origin, rauthy)
+    const session = registerAuthRoutes(app, db, origin, providers)
     registerEnvironmentRoutes(app, session, environment)
     registerUserRoutes(app, session)
     registerPlanRoutes(app, session)

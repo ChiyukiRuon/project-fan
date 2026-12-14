@@ -29,7 +29,7 @@ export async function removeFriend(sql: Sql, user: string, userId: string) {
     await sql.query('DELETE FROM friendships WHERE user_id=$1 AND friend_id=$2', [user, userId])
 }
 
-interface Identity {
+export interface Identity {
     issuer: string
     subject: string
     name: string

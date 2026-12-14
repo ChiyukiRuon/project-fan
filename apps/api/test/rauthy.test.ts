@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
 import { buildApp } from '../src/app.ts'
-import { initializeDatabase } from '../src/db.ts'
+import { digest, initializeDatabase } from '../src/db.ts'
 import { configureRauthy } from '../src/modules/auth/rauthy.ts'
 import { startProvider } from './oidc-provider.ts'
 
@@ -21,16 +21,36 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
     const origin = 'https://fan.example.org'
     const provider = await startProvider(origin, 'secret', true)
     const db = new PGlite()
-    const app = buildApp(
-        db,
-        origin,
-        undefined,
-        configureRauthy({
-            RAUTHY_ISSUER: provider.issuer,
-            RAUTHY_CLIENT_ID: 'fan',
-            RAUTHY_CLIENT_SECRET: 'secret',
-        }),
-    )
+    const rauthy = configureRauthy({
+        RAUTHY_ISSUER: provider.issuer,
+        RAUTHY_CLIENT_ID: 'fan',
+        RAUTHY_CLIENT_SECRET: 'secret',
+    })!
+    const second = {
+        id: 'another',
+        name: 'Another',
+        async start(callback: URL) {
+            return {
+                url: callback.href + '?state=second',
+                state: 'second',
+                verifier: 'verifier',
+                nonce: 'nonce',
+            }
+        },
+        async exchange() {
+            return {
+                issuer: 'https://another.example.org',
+                subject: 'fan-user',
+                name: '小满',
+                avatarUrl: null,
+            }
+        },
+    }
+    const providers = [
+        { id: 'rauthy', name: 'Rauthy' },
+        { id: second.id, name: second.name },
+    ]
+    const app = buildApp(db, origin, undefined, [rauthy, second])
     t.after(async () => {
         await app.close()
         await provider.close()
@@ -54,31 +74,45 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
         const redirect = await fetch(url, { redirect: 'manual' })
         const callback = new URL(redirect.headers.get('location')!)
         const cookie = pkce.name + '=' + pkce.value
-        return (value = cookie, path = callback.pathname + callback.search) =>
-            app.inject({ url: path, headers: { cookie: value } })
+        return (value = cookie, path = callback.pathname + callback.search, previous = '') =>
+            app.inject({ url: path, headers: { cookie: value + previous } })
     }
-    async function signIn() {
+    const exchange = (cookie: string, userId: string, from = origin) =>
+        app.inject({
+            method: 'POST',
+            url: '/v1/auth/token',
+            headers: { cookie, 'x-fan-user': userId, origin: from },
+        })
+    async function signIn(previous?: string) {
         const complete = await authorize()
-        const result = await complete()
+        const result = await complete(undefined, undefined, previous ? '; ' + previous : '')
         assert.equal(result.headers.location, '/?login=success')
         assert.equal(result.headers['cache-control'], 'no-store')
         const session = result.cookies.find((c) => c.name === '__Host-fan-session')!
         assert.ok(session.httpOnly && session.secure && session.sameSite === 'Lax')
+        assert.equal(session.maxAge, 30 * 86400)
         const cookie = session.name + '=' + session.value
         const status = await app.inject({ url: '/v1/auth/session', headers: { cookie } })
         const userId = status.json().userId
         assert.ok(userId)
-        assert.deepEqual(status.json(), { rauthy: true, webOrigin: origin, userId })
-        const headers = { cookie, 'x-fan-user': userId }
+        assert.deepEqual(status.json(), { providers, webOrigin: origin, userId })
+        const issued = await exchange(cookie, userId)
+        assert.equal(issued.statusCode, 200, issued.body)
+        assert.equal(issued.headers['cache-control'], 'no-store')
+        const { accessToken, tokenType, expiresIn } = issued.json()
+        assert.equal(tokenType, 'Bearer')
+        assert.equal(expiresIn, 900)
+        assert.notEqual(accessToken, session.value)
+        const headers = { authorization: 'Bearer ' + accessToken }
         const me = await app.inject({ url: '/v1/me', headers })
         assert.equal(me.json().id, userId)
-        return { headers, profile: me.json(), complete }
+        return { headers, cookie, profile: me.json(), complete }
     }
     const anonymous = await app.inject({
         url: '/v1/auth/session',
         headers: { host: 'other.example.org' },
     })
-    assert.deepEqual(anonymous.json(), { rauthy: true, webOrigin: origin, userId: null })
+    assert.deepEqual(anonymous.json(), { providers, webOrigin: origin, userId: null })
     assert.equal((await start('https://other.example.org')).statusCode, 403)
     const finish = await authorize()
     assert.equal((await finish('__Host-fan-pkce=wrong')).headers.location, '/?login=failed')
@@ -86,7 +120,7 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
         (await finish(undefined, '/v1/auth/rauthy/callback?state=wrong&code=x')).headers.location,
         '/?login=failed',
     )
-    await db.exec('UPDATE oidc_logins SET expires_at=now()')
+    await db.exec('UPDATE login_challenges SET expires_at=now()')
     assert.equal((await finish()).headers.location, '/?login=failed')
     for (const field of ['nonce', 'iss', 'aud', 'exp', 'signature']) {
         provider.profile.invalid = field
@@ -95,18 +129,35 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
     }
     assert.equal((await db.query('SELECT * FROM users')).rows.length, 0)
     provider.profile.invalid = ''
-    const { profile, headers, complete } = await signIn()
+    const { profile, headers, cookie, complete } = await signIn()
     assert.equal(profile.displayName, '小满')
     assert.equal(profile.avatarUrl, provider.issuer + 'users/fan-user/picture/example')
     assert.equal(provider.pictureRequests(), 0)
     assert.equal((await complete()).headers.location, '/?login=failed')
+    assert.equal((await exchange(cookie, 'another-user')).statusCode, 401)
+    assert.equal((await exchange(cookie, profile.id, 'https://other.example.org')).statusCode, 403)
+    assert.equal((await exchange('', profile.id)).statusCode, 401)
+    const browser = { cookie, 'x-fan-user': profile.id }
     for (const bad of [
-        { cookie: headers.cookie },
-        { ...headers, 'x-fan-user': 'another-user' },
-        { ...headers, authorization: 'Bearer invalid' },
-        { ...headers, origin: 'https://other.example.org' },
-    ])
-        assert.equal((await app.inject({ url: '/v1/me', headers: bad })).statusCode, 401)
+        { cookie },
+        browser,
+        { ...browser, authorization: 'Bearer invalid' },
+        { authorization: 'Bearer ' + cookie.split('=')[1] },
+        { authorization: 'Bearer test-access' },
+        { authorization: 'Basic x' },
+        { authorization: headers.authorization + ' extra' },
+    ]) {
+        const denied = await app.inject({ url: '/v1/me', headers: bad })
+        assert.equal(denied.statusCode, 401)
+        assert.equal(denied.headers['www-authenticate'], 'Bearer')
+    }
+    const secondToken = (await exchange(cookie, profile.id)).json().accessToken
+    assert.notEqual(headers.authorization, 'Bearer ' + secondToken)
+    assert.equal(
+        (await db.query('SELECT FROM access_tokens WHERE token_hash=$1', [digest(secondToken)]))
+            .rows.length,
+        1,
+    )
     const plan = await app.inject({
         method: 'POST',
         url: '/v1/plans',
@@ -118,11 +169,17 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
         app.inject({
             method: 'POST',
             url: '/v1/auth/logout',
-            headers: { ...headers, origin: from },
+            headers: { ...browser, origin: from },
         })
     assert.equal((await logout('https://other.example.org')).statusCode, 403)
     assert.equal((await logout(origin)).statusCode, 204)
     assert.equal((await app.inject({ url: '/v1/me', headers })).statusCode, 401)
+    assert.equal(
+        (await app.inject({ url: '/v1/me', headers: { authorization: 'Bearer ' + secondToken } }))
+            .statusCode,
+        401,
+    )
+    assert.equal((await exchange(cookie, profile.id)).statusCode, 401)
     provider.profile.name = '小满改名'
     provider.profile.userInfoUnavailable = true
     const again = await signIn()
@@ -177,6 +234,43 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
     provider.profile.tokenPicture = 'data:image/png;base64,YQ=='
     assert.equal((await signIn()).profile.avatarUrl, undefined)
     assert.equal(provider.pictureRequests(), 0)
-    await db.exec('UPDATE sessions SET expires_at=now()')
+    const startSecond = await app.inject({
+        method: 'POST',
+        url: '/v1/auth/another/login',
+        headers: { origin },
+    })
+    assert.equal(startSecond.json().url, origin + '/v1/auth/another/callback?state=second')
+    const proof = { cookie: '__Host-fan-pkce=' + startSecond.cookies[0]!.value }
+    const mixed = await app.inject({ url: '/v1/auth/rauthy/callback?state=second', headers: proof })
+    assert.equal(mixed.headers.location, '/?login=failed')
+    const secondLogin = await app.inject({ url: startSecond.json().url, headers: proof })
+    assert.equal(secondLogin.headers.location, '/?login=success')
+    const secondCookie = secondLogin.cookies.find((c) => c.name === '__Host-fan-session')!
+    const secondStatus = await app.inject({
+        url: '/v1/auth/session',
+        headers: { cookie: secondCookie.name + '=' + secondCookie.value },
+    })
+    assert.ok(secondStatus.json().userId)
+    assert.notEqual(secondStatus.json().userId, profile.id)
+    const rotated = await signIn(again.cookie)
+    assert.equal((await app.inject({ url: '/v1/me', headers: again.headers })).statusCode, 401)
+    assert.equal((await exchange(again.cookie, profile.id)).statusCode, 401)
+    assert.equal((await app.inject({ url: '/v1/me', headers: rotated.headers })).statusCode, 200)
+    await db.exec('UPDATE access_tokens SET expires_at=now()')
     assert.equal((await app.inject({ url: '/v1/me', headers: other.headers })).statusCode, 401)
+    await db.exec("UPDATE browser_sessions SET expires_at=now()+interval '2 minutes'")
+    const renewed = await exchange(other.cookie, other.profile.id)
+    assert.equal(renewed.statusCode, 200)
+    assert.equal(renewed.json().expiresIn, 900)
+    assert.equal(renewed.cookies[0]!.maxAge, 30 * 86400)
+    assert.equal(renewed.cookies[0]!.value, other.cookie.split('=')[1])
+    assert.equal(
+        (await db.query("SELECT FROM browser_sessions WHERE expires_at>now()+interval '29 days'"))
+            .rows.length,
+        1,
+    )
+    await db.exec('UPDATE browser_sessions SET expires_at=now()')
+    const expired = await exchange(other.cookie, other.profile.id)
+    assert.equal(expired.statusCode, 401)
+    assert.equal(expired.headers['set-cookie'], undefined)
 })

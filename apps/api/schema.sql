@@ -9,21 +9,31 @@ CREATE TABLE users (
     UNIQUE (oidc_issuer, oidc_subject)
 );
 
-CREATE TABLE oidc_logins (
+CREATE TABLE login_challenges (
     state text PRIMARY KEY,
+    provider text NOT NULL,
     verifier_hash bytea NOT NULL,
     nonce text NOT NULL,
     expires_at timestamptz NOT NULL
 );
-CREATE INDEX oidc_logins_expiry ON oidc_logins(expires_at);
+CREATE INDEX login_challenges_expiry ON login_challenges(expires_at);
 
-CREATE TABLE sessions (
-    token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),
+CREATE TABLE browser_sessions (
+    session_hash bytea PRIMARY KEY CHECK (octet_length(session_hash) = 32),
     user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
     expires_at timestamptz NOT NULL
 );
-CREATE INDEX sessions_user ON sessions(user_id);
-CREATE INDEX sessions_expiry ON sessions(expires_at);
+CREATE INDEX browser_sessions_expiry ON browser_sessions(expires_at);
+
+CREATE TABLE access_tokens (
+    token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),
+    user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    browser_hash bytea REFERENCES browser_sessions ON DELETE CASCADE
+);
+CREATE INDEX access_tokens_browser ON access_tokens(browser_hash) WHERE browser_hash IS NOT NULL;
+CREATE INDEX access_tokens_user ON access_tokens(user_id);
+CREATE INDEX access_tokens_expiry ON access_tokens(expires_at);
 
 CREATE TABLE friendships (
     user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,

@@ -2,43 +2,59 @@ import { randomBytes } from 'node:crypto'
 import type { Database } from '../../db.ts'
 import { Failure } from '../../shared/failure.ts'
 import { syncIdentity } from '../users/service.ts'
-import { exchangeCode, startAuthorization } from './rauthy.ts'
-import type { RauthyDiscovery } from './rauthy.ts'
+import type { LoginProvider, LoginChallenge } from './provider.ts'
 import * as repository from './repository.ts'
+import { browserSessionSeconds, issueToken, revokeToken } from './tokens.ts'
 
-export function authService(db: Database, discover: RauthyDiscovery) {
+export function authService(db: Database) {
     return {
-        session(token?: string) {
-            return token ? db.transaction((sql) => repository.sessionUserId(sql, token)) : null
+        session(session?: string) {
+            return session ? db.transaction((sql) => repository.browserUserId(sql, session)) : null
         },
-        async login(callback: URL) {
-            const config = await discover().catch(() => null)
-            if (!config) throw new Failure(503, 'login_unavailable')
-            const { url, verifier, state, nonce } = await startAuthorization(config, callback)
-            await db.transaction((sql) => repository.storeLogin(sql, state, verifier, nonce))
-            return { url, verifier }
+        async login(provider: LoginProvider, callback: URL) {
+            const challenge = await provider.start(callback).catch(() => null)
+            if (!challenge) throw new Failure(503, 'login_unavailable')
+            await db.transaction((sql) => repository.storeLogin(sql, provider.id, challenge))
+            return { url: challenge.url, verifier: challenge.verifier }
         },
         // Consume the browser-bound request exactly once, before contacting the token endpoint.
-        consumeLogin(state: string, verifier: string) {
-            return db.transaction((sql) => repository.consumeLogin(sql, state, verifier))
+        consumeLogin(provider: LoginProvider, state: string, verifier: string) {
+            return db.transaction((sql) =>
+                repository.consumeLogin(sql, provider.id, state, verifier),
+            )
         },
         async completeLogin(
+            provider: LoginProvider,
             url: URL,
-            state: string,
-            nonce: string,
-            verifier: string,
+            challenge: LoginChallenge,
             previous?: string,
         ) {
-            const identity = await exchangeCode(await discover(), url, state, nonce, verifier)
-            const token = randomBytes(32).toString('base64url')
+            const identity = await provider.exchange(url, challenge)
+            const session = randomBytes(32).toString('base64url')
             await db.transaction(async (sql) => {
                 const userId = await syncIdentity(sql, identity)
-                await repository.rotateSession(sql, userId, token, previous)
+                await repository.rotateBrowserSession(
+                    sql,
+                    userId,
+                    session,
+                    browserSessionSeconds,
+                    previous,
+                )
             })
-            return token
+            return session
         },
-        logout(token: string) {
-            return db.transaction((sql) => repository.deleteSession(sql, token))
+        token(session: string, userId: string) {
+            return db.transaction((sql) => issueToken(sql, userId, session))
+        },
+        logout(session: string, expectedUser: string) {
+            return db.transaction(async (sql) => {
+                const userId = await repository.browserUserId(sql, session)
+                if (userId && userId !== expectedUser) throw new Failure(401, 'unauthorized')
+                await repository.deleteBrowserSession(sql, session)
+            })
+        },
+        revoke(token: string) {
+            return db.transaction((sql) => revokeToken(sql, token))
         },
     }
 }

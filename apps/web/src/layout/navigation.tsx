@@ -16,7 +16,6 @@ export interface NavigationProps {
     activePage: NavTabId
     pendingCount: number
     profile?: Profile
-    isDemo: boolean
     onNavigate: (page: NavTabId) => void
     onOpenAccount: () => void
 }
@@ -25,7 +24,6 @@ export function Navigation({
     activePage,
     pendingCount,
     profile,
-    isDemo,
     onNavigate,
     onOpenAccount,
 }: NavigationProps) {
@@ -48,7 +46,7 @@ export function Navigation({
                     variant="ghost"
                     type="button"
                     className={styles.account}
-                    aria-label="切换或管理账号"
+                    aria-label="管理账号"
                     onPress={onOpenAccount}
                 >
                     <Avatar
@@ -60,7 +58,6 @@ export function Navigation({
                         <strong className={styles.accountName}>
                             {profile?.displayName || '登录'}
                         </strong>
-                        {isDemo && profile && <small className={styles.accountTag}>演示模式</small>}
                     </span>
                     <ChevronsUpDown
                         size={16}

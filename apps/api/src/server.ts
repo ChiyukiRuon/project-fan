@@ -9,7 +9,8 @@ const { values } = parseArgs({
     options: { host: { type: 'string', default: '127.0.0.1' }, dev: { type: 'boolean' } },
 })
 const db = values.dev ? connectDevelopment() : connect()
-const app = buildApp(db, undefined, configureEnvironment(process.env), configureRauthy(process.env))
+const providers = [configureRauthy(process.env)].filter((provider) => provider !== undefined)
+const app = buildApp(db, undefined, configureEnvironment(process.env), providers)
 registerMapSdk(app, process.env)
 app.addHook('onClose', () => db.close())
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void app.close())

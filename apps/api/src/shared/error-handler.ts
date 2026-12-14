@@ -4,6 +4,7 @@ import { Failure } from './failure.ts'
 
 export function registerErrorHandler(app: FastifyInstance) {
     app.setErrorHandler((error: Error & { statusCode?: number }, _, reply) => {
+        if (error.statusCode === 401) reply.header('WWW-Authenticate', 'Bearer')
         if (error instanceof Failure)
             return reply.code(error.statusCode).send({ error: error.message })
         if (error instanceof z.ZodError || (error.statusCode && error.statusCode < 500))

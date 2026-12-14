@@ -1,4 +1,5 @@
 import type {
+    AccessToken,
     Coordinates,
     CreatePlan,
     InviteLink,
@@ -23,24 +24,59 @@ import type {
 
 type Transport = (
     url: string,
-    init: { method: 'GET' | 'POST' | 'DELETE'; headers: Record<string, string>; body?: string },
+    init: {
+        method: 'GET' | 'POST' | 'DELETE'
+        headers: Record<string, string>
+        body?: string
+        credentials?: RequestCredentials
+    },
 ) => Promise<Response>
+
+function browserToken(base: string, userId: string, transport: Transport) {
+    let cached: { token: string; refreshAt: number } | undefined
+    let pending: Promise<string> | undefined
+
+    async function exchange() {
+        const started = Date.now()
+        const response = await transport(base + '/v1/auth/token', {
+            method: 'POST',
+            headers: { 'x-fan-user': userId },
+            credentials: 'same-origin',
+        })
+        if (response.status === 401) throw new Error('unauthorized')
+        if (!response.ok) throw new Error('session_unavailable')
+        const { accessToken, expiresIn }: AccessToken = await response.json()
+        cached = { token: accessToken, refreshAt: started + (expiresIn - 30) * 1000 }
+        return accessToken
+    }
+
+    return () => {
+        if (cached && cached.refreshAt > Date.now()) return cached.token
+        pending ??= exchange().finally(() => {
+            pending = undefined
+        })
+        return pending
+    }
+}
+
 export function createClient(
     base: string,
     session: string | { userId: string },
     transport: Transport = fetch,
 ) {
+    const getToken =
+        typeof session === 'string' ? () => session : browserToken(base, session.userId, transport)
     async function request<T>(
         path: string,
         body?: unknown,
         method: 'GET' | 'POST' | 'DELETE' = body ? 'POST' : 'GET',
     ): Promise<T> {
+        const token = await getToken()
         const response = await transport(base + '/v1/' + path, {
+            credentials: 'omit',
             method,
             headers: {
-                ...(typeof session === 'string'
-                    ? session && { authorization: 'Bearer ' + session }
-                    : { 'x-fan-user': session.userId }),
+                ...(token && { authorization: 'Bearer ' + token }),
                 ...(body ? { 'Content-Type': 'application/json' } : {}),
             },
             body: JSON.stringify(body),

@@ -7,7 +7,7 @@ import { LoginPage } from '../features/account'
 import { FriendsView } from '../features/friends'
 import { PlansView } from '../features/plans'
 import { DialogHost } from './dialog-host'
-import { DEMO_TOKEN, useBrowserSession } from './use-browser-session'
+import { useBrowserSession } from './use-browser-session'
 import { useWorkspaceContext, WorkspaceProvider } from './workspace-provider'
 import styles from './app.module.css'
 
@@ -20,13 +20,12 @@ function WorkspaceScreen() {
         groups,
         friends,
         profile,
-        isDemo,
         page,
         busy,
         authenticated,
         login,
         loginError,
-        changeAccount,
+        providers,
         invitationToken,
         navigate,
         setDialog,
@@ -42,9 +41,8 @@ function WorkspaceScreen() {
                 busy={busy}
                 error={error || loginError}
                 hasInvitation={Boolean(invitationToken)}
-                onLogin={login && (() => void run(login))}
-                demoToken={DEMO_TOKEN}
-                onChangeAccount={changeAccount}
+                providers={providers}
+                onLogin={(id) => void run(() => login(id))}
             />
         )
     }
@@ -57,7 +55,6 @@ function WorkspaceScreen() {
                 activePage: page,
                 pendingCount: plans?.pending.length ?? 0,
                 profile,
-                isDemo,
                 onNavigate: navigate,
                 onOpenAccount: () => setDialog('account'),
             }}
@@ -136,7 +133,7 @@ export function App() {
             </div>
         )
     return (
-        <WorkspaceProvider key={session.browserUserId ?? session.token} {...session}>
+        <WorkspaceProvider key={session.browserUserId ?? 'anonymous'} {...session}>
             <WorkspaceScreen />
             <DialogHost />
         </WorkspaceProvider>

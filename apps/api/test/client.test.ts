@@ -1,8 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { groupPlans, planPermissions, upcoming } from '@fan/core'
-import { demoClient, startDemo } from '../src/demo.ts'
-import { clockTime, instantAt, zoneOffset } from '@fan/core'
+import { createClient } from '@fan/client'
+import { clockTime, groupPlans, instantAt, planPermissions, upcoming, zoneOffset } from '@fan/core'
+import { PGlite } from '@electric-sql/pglite'
+import { buildApp } from '../src/app.ts'
+import { initializeDatabase } from '../src/db.ts'
+import { sampleUser } from '../src/fixtures.ts'
+import { issueToken } from '../src/modules/auth/tokens.ts'
+import { testClient } from './test-client.ts'
 
 test('offsets preserve local minutes across midnight and support existing named time zones', () => {
     const instant = instantAt('2099-01-02T00:15', '+05:45')
@@ -14,11 +19,26 @@ test('offsets preserve local minutes across midnight and support existing named 
 })
 
 test('shared client handles pending membership, concurrent updates and history', async (t) => {
-    const app = await startDemo()
-    t.after(() => app.close())
-    const host = demoClient(app, 'demo0')
-    const guest = demoClient(app, 'demo6')
+    const db = new PGlite()
+    const app = buildApp(db)
+    t.after(async () => {
+        await app.close()
+        await db.close()
+    })
+    await initializeDatabase(db)
+    async function account(name: string) {
+        const token = await db.transaction(async (sql) =>
+            issueToken(sql, await sampleUser(sql, name)),
+        )
+        return testClient(app, token.accessToken)
+    }
+    const status = await app.inject({ url: '/v1/auth/session' })
+    assert.deepEqual(status.json(), { providers: [], userId: null })
+    assert.equal((await app.inject({ url: '/v1/auth/token', method: 'POST' })).statusCode, 404)
+    const host = await account('Host')
+    const guest = await account('Guest')
     const { id: userId, displayName } = await guest.me()
+    await host.add(userId)
     const plan = await host.create({ title: 'Dinner', inviteeIds: [userId] })
     const pending = await guest.detail(plan.id)
     assert.equal(planPermissions(pending, userId).respond, true)
@@ -35,10 +55,58 @@ test('shared client handles pending membership, concurrent updates and history',
     )
     const current = await guest.act(member, { kind: 'transition', status: 'discussing' })
     await host.act(current, { kind: 'transition', status: 'cancelled' })
+    const confirmed = await host.create({
+        title: 'Lunch',
+        mealAt: '2099-01-02T12:00:00+08:00',
+        mealPlace: { placeName: 'Restaurant' },
+    })
     const groups = groupPlans(await host.plans())
     assert.ok(groups.owned.has(plan.id))
-    assert.equal(upcoming(groups)?.id, groups.all.find((p) => p.status === 'confirmed')?.id)
+    assert.equal(upcoming(groups)?.id, confirmed.id)
     assert.equal(upcoming(groups, Infinity), undefined)
     assert.ok(groups.history.some((p) => p.id === plan.id))
     assert.ok(!groups.all.some((p) => p.id === plan.id))
+    const separate = await db.transaction((sql) => issueToken(sql, userId))
+    const headers = { authorization: 'bearer ' + separate.accessToken }
+    assert.equal((await app.inject({ url: '/v1/me', headers })).statusCode, 200)
+    assert.equal(
+        (await app.inject({ url: '/v1/auth/logout', method: 'POST', headers })).statusCode,
+        204,
+    )
+    assert.equal((await app.inject({ url: '/v1/me', headers })).statusCode, 401)
+    assert.equal((await guest.me()).id, userId)
+})
+
+test('browser client shares one token exchange, refreshes on demand and never sends cookies to business routes', async (t) => {
+    let now = Date.now()
+    t.mock.method(Date, 'now', () => now)
+    let exchanges = 0
+    const calls: string[] = []
+    const client = createClient('', { userId: 'user' }, async (url, init) => {
+        if (url === '/v1/auth/token') {
+            assert.equal(init.method, 'POST')
+            assert.equal(init.credentials, 'same-origin')
+            assert.deepEqual(init.headers, { 'x-fan-user': 'user' })
+            exchanges++
+            if (exchanges === 3) return new Response(null, { status: 401 })
+            return Response.json({
+                tokenType: 'Bearer',
+                accessToken: 'token' + exchanges,
+                expiresIn: 900,
+            })
+        }
+        assert.equal(init.credentials, 'omit')
+        assert.equal(init.headers['x-fan-user'], undefined)
+        calls.push(init.headers.authorization!)
+        return Response.json({})
+    })
+    await Promise.all([client.me(), client.plans(), client.friends()])
+    await client.me()
+    assert.equal(exchanges, 1)
+    now += 880000
+    await client.me()
+    assert.equal(exchanges, 2)
+    now += 901000
+    await assert.rejects(client.me(), /unauthorized/)
+    assert.deepEqual(calls, [...Array(4).fill('Bearer token1'), 'Bearer token2'])
 })

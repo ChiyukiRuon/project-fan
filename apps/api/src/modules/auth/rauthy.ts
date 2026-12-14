@@ -1,24 +1,8 @@
 import * as oidc from 'openid-client'
+import { trustedUrl } from './provider.ts'
+import type { LoginProvider } from './provider.ts'
 
-export function trustedUrl(value: string) {
-    const url = new URL(value)
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-    if (
-        (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
-        url.username ||
-        url.password ||
-        url.search ||
-        url.hash
-    )
-        throw new Error(
-            'Rauthy requires HTTPS or a loopback URL without credentials, query or fragment',
-        )
-    return url
-}
-
-export type RauthyDiscovery = () => Promise<oidc.Configuration>
-
-export function configureRauthy(env: NodeJS.ProcessEnv): RauthyDiscovery | undefined {
+export function configureRauthy(env: NodeJS.ProcessEnv): LoginProvider | undefined {
     const issuer = env.RAUTHY_ISSUER?.trim()
     const clientId = env.RAUTHY_CLIENT_ID?.trim()
     const secret = env.RAUTHY_CLIENT_SECRET?.trim()
@@ -32,7 +16,7 @@ export function configureRauthy(env: NodeJS.ProcessEnv): RauthyDiscovery | undef
     if (server.protocol === 'http:') execute.push(oidc.allowInsecureRequests)
 
     let discovery: Promise<oidc.Configuration> | undefined
-    return () => {
+    const discover = () => {
         discovery ??= oidc
             .discovery(server, clientId, secret || undefined, undefined, {
                 execute,
@@ -43,6 +27,16 @@ export function configureRauthy(env: NodeJS.ProcessEnv): RauthyDiscovery | undef
                 throw error
             })
         return discovery
+    }
+    return {
+        id: 'rauthy',
+        name: 'Rauthy',
+        async start(callback) {
+            return startAuthorization(await discover(), callback)
+        },
+        async exchange(url, { state, nonce, verifier }) {
+            return exchangeCode(await discover(), url, state, nonce, verifier)
+        },
     }
 }
 
@@ -73,7 +67,7 @@ async function resolveAvatarUrl(
     return url.href
 }
 
-export async function startAuthorization(config: oidc.Configuration, callback: URL) {
+async function startAuthorization(config: oidc.Configuration, callback: URL) {
     const verifier = oidc.randomPKCECodeVerifier()
     const state = oidc.randomState()
     const nonce = oidc.randomNonce()
@@ -88,7 +82,7 @@ export async function startAuthorization(config: oidc.Configuration, callback: U
     return { url: url.href, verifier, state, nonce }
 }
 
-export async function exchangeCode(
+async function exchangeCode(
     config: oidc.Configuration,
     url: URL,
     state: string,

@@ -1,30 +1,18 @@
-import { useState } from 'react'
-import { Button, Card, Form, Spinner, Typography } from '@heroui/react'
-import { LogIn, Sparkles } from 'lucide-react'
-import type { AccountViewProps } from '@fan/core'
+import { Button, Card, Spinner, Typography } from '@heroui/react'
+import { LogIn } from 'lucide-react'
+import type { LoginProviderInfo } from '@fan/contracts'
 import { ErrorBanner } from '../../ui'
-import { TokenField } from './token-field'
 import styles from './login-page.module.css'
 
-interface LoginPageProps extends Pick<
-    AccountViewProps,
-    'onLogin' | 'demoToken' | 'onChangeAccount'
-> {
+interface LoginPageProps {
+    providers: LoginProviderInfo[]
+    onLogin: (provider: string) => void
     busy: boolean
     error: string
     hasInvitation: boolean
 }
 
-export function LoginPage({
-    busy,
-    error,
-    hasInvitation,
-    onLogin,
-    demoToken,
-    onChangeAccount,
-}: LoginPageProps) {
-    const [token, setToken] = useState('')
-
+export function LoginPage({ busy, error, hasInvitation, onLogin, providers }: LoginPageProps) {
     return (
         <main className={styles.page}>
             <Card
@@ -50,37 +38,19 @@ export function LoginPage({
                 </header>
 
                 {error && <ErrorBanner message={error} />}
-                {onLogin && (
-                    <Button fullWidth size="lg" isDisabled={busy} onPress={onLogin}>
-                        {busy ? <Spinner size="sm" /> : <LogIn size={18} aria-hidden="true" />}
-                        使用 Rauthy 登录
-                    </Button>
-                )}
-                {demoToken && (
-                    <Form
-                        className={styles.form}
-                        onSubmit={(event) => {
-                            event.preventDefault()
-                            if (token.trim()) onChangeAccount(token.trim())
-                        }}
+                {providers.map(({ id, name }) => (
+                    <Button
+                        key={id}
+                        fullWidth
+                        size="lg"
+                        isDisabled={busy}
+                        onPress={() => onLogin(id)}
                     >
-                        <TokenField value={token} onChange={setToken} />
-                        <Button fullWidth type="submit" isDisabled={!token.trim() || busy}>
-                            登录
-                        </Button>
-                        <Button
-                            fullWidth
-                            type="button"
-                            variant="secondary"
-                            isDisabled={busy}
-                            onPress={() => onChangeAccount(demoToken)}
-                        >
-                            <Sparkles size={16} aria-hidden="true" />
-                            使用演示账号
-                        </Button>
-                    </Form>
-                )}
-                {!onLogin && !demoToken && (
+                        {busy ? <Spinner size="sm" /> : <LogIn size={18} aria-hidden="true" />}使用{' '}
+                        {name} 登录
+                    </Button>
+                ))}
+                {!providers.length && (
                     <Button fullWidth variant="secondary" onPress={() => location.reload()}>
                         重新加载
                     </Button>

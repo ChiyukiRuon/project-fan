@@ -103,12 +103,7 @@ export interface InvitationPreviewViewProps {
 
 export interface AccountViewProps {
     profile?: Profile
-    token: string
-    isDemo: boolean
-    demoToken: string
-    onChangeAccount: (token: string) => void
-    onLogin?: () => void
-    onLogout?: () => void
+    onLogout: () => void
 }
 
 export interface NewPlanFormProps {
