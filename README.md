@@ -13,25 +13,25 @@
 | apps/web | React、TypeScript、HeroUI、Vite，适配桌面和手机浏览器 |
 | apps/mobile | React Native 工作区占位，目标为 iOS、Android 和鸿蒙 |
 
-[后端与数据库设计](docs/architecture.md) · [接口和联调示例](docs/api.md) · [数据库结构](apps/api/schema.sql)
+[Rauthy 登录配置](docs/web.md#rauthy-登录) · [后端与数据库设计](docs/architecture.md) · [接口和联调示例](docs/api.md) · [数据库结构](apps/api/schema.sql)
 
 ## 本地开发
 
-使用 Node.js 24 和 pnpm 9.9.0。在根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm web`，打开 http://127.0.0.1:5173 。开发服务器默认以演示账号进入，使用独立的内存数据库，重启后重置。无需 Docker 即可体验创建、邀请和地点投票。详见 [Web 开发与跨端复用](docs/web.md)。
+使用 Node.js 24 和 pnpm 9.9.0。在根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm web`，打开 http://127.0.0.1:5173 。未配置 Rauthy 时，开发服务器默认以演示账号进入，使用独立的内存数据库，重启后重置。无需 Docker 即可体验创建、邀请和地点投票。详见 [Web 开发与跨端复用](docs/web.md)。
 
-使用持久化数据库时，另开终端启动后端。以下命令在仓库根目录的 PowerShell 运行。已有 .env 时保留自己的配置。
+使用 Rauthy 或联调后端时，在仓库根目录的 PowerShell 运行以下命令。已有本机 PostgreSQL 时，在 `.env` 设置 `DATABASE_URL` 并跳过 Docker 步骤。已有 `.env` 时保留自己的配置。
 
 ```powershell
 pnpm install --frozen-lockfile
 pnpm check
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up -d --wait db
-pnpm db:init
-pnpm seed
 pnpm dev
 ```
 
-开发模式下 API 默认监听 `0.0.0.0:3000`，本机可访问 http://127.0.0.1:3000/health 检查进程。每次 `pnpm seed` 创建一个开发账号并输出有效期一天的 Bearer 令牌，限本地开发使用。使用已有 PostgreSQL 时，在 .env 设置 DATABASE_URL 并跳过 Docker 步骤。示例密码仅供本地使用。
+**每次运行 `pnpm dev` 都会重建本机测试库 `fan_dev` 的 `fixture` schema**，清除上次的测试修改和登录会话。首次运行需要建库权限。代码热重载保留本次数据。另开终端运行 `pnpm web`，重新使用 Rauthy 登录即可查看[杭州示例饭局](docs/web.md#开发测试库)。
+
+API 默认监听 `0.0.0.0:3000`，可访问 http://127.0.0.1:3000/health 检查进程。需要 Bearer 令牌时，在 API 启动后运行 `pnpm seed`。它在测试库新建开发账号，令牌在一天后或下次重置时失效。示例密码和令牌仅供本地使用。
 
 地图和天气凭证均可选。参见[环境服务配置与接口](docs/api.md#环境服务)和[适配器扩展说明](docs/architecture.md#环境服务扩展)。
 

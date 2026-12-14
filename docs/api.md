@@ -1,5 +1,20 @@
 # 计划 API 联调
 
+## 登录与会话
+
+按 [Rauthy 登录配置](web.md#rauthy-登录) 启用浏览器登录。Web 与 API 使用同一源，登录与退出请求的 Origin 必须匹配 `PUBLIC_URL`。
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| GET /v1/auth/session | 返回 `{ rauthy, userId, webOrigin }`。未登录或会话过期时 userId 为 null。启用 Rauthy 时 webOrigin 取自 PUBLIC_URL。未启用时 rauthy 为 false，省略 webOrigin，以下三个路由不注册 |
+| POST /v1/auth/rauthy/login | 无请求体。返回 `{ url }` 并设置 10 分钟有效的 HttpOnly 校验 Cookie，浏览器跳转到 url |
+| GET /v1/auth/rauthy/callback | 仅供 Rauthy 回调。成功后设置会话 Cookie 并跳转至 `/?login=success`，授权失败时跳转至 `/?login=failed` |
+| POST /v1/auth/logout | 无请求体。撤销当前浏览器的饭计划会话并清除 Cookie，返回 204 |
+
+受保护的接口接受 Cookie 会话或 `Authorization: Bearer <token>`。Cookie 请求同时发送 `X-Fan-User`，值取自会话接口返回的 userId。服务端从会话中确定身份，若请求头与会话账号不符则返回 401，避免标签页切换账号后误操作。显式提供 Authorization 时只校验 Bearer 令牌。
+
+## 开发令牌示例
+
 运行 [本地开发步骤](../README.md) 后，在另一个 PowerShell 终端执行。令牌来自 pnpm seed 的 token 字段。再次执行 pnpm seed 可创建受邀用户。
 
 ```powershell
@@ -22,7 +37,7 @@ Invoke-RestMethod -Uri $url -Headers $headers
 | 方法与路径 | 说明 |
 | --- | --- |
 | GET /health | 进程存活检查，免认证 |
-| GET /v1/me | 当前会话的 id、displayName，可用 id 添加好友 |
+| GET /v1/me | 当前会话的 id、displayName 和可选的头像链接 avatarUrl，可用 id 添加好友 |
 | POST /v1/plans | 仅 title 必填，返回 201 和计划摘要。每个方案可附加 address、reference 和 coordinates，坐标包含 longitude 和 latitude |
 | GET /v1/me/plans | 按当前登录账号返回 created、pending、joined、past 四组计划摘要，无需参数 |
 | GET /v1/plans/:id | 返回摘要、ownerId、本人 response、options。已接受成员另有 members 和 history |
@@ -30,7 +45,7 @@ Invoke-RestMethod -Uri $url -Headers $headers
 
 ## 我的计划
 
-各组按最近更新时间倒序排列。仅使用会话中的用户身份，已拒绝的邀请不进入列表。传入 `?participants=1` 时，每个摘要额外返回 participants，为已参加者的昵称数组。待响应者收到 null，默认省略该字段。
+各组按最近更新时间倒序排列。仅使用会话中的用户身份，已拒绝的邀请不进入列表。传入 `?participants=1` 时，每个摘要额外返回 participants，为已参加者的昵称数组。待响应者收到 null，默认省略该字段。有头像时附带同顺序的头像链接数组 participantAvatarUrls，未设置头像的位置为 null。好友、已加入的成员和行程资料也会在有头像时返回 avatarUrl。
 
 - created 包含我创建的全部计划，包括已取消和已归档的计划。
 - pending 包含我尚未响应且计划未结束的好友邀请。接受后移入 joined，拒绝或计划结束后移除。
@@ -56,7 +71,7 @@ Invoke-RestMethod -Uri $url -Headers $headers
 
 ## 好友、链接与二维码
 
-除邀请预览外，下列 API 均使用 Bearer 会话。好友为单向关系，添加时无需对方同意。收到聚餐邀请后仍可接受或拒绝。所有已加入成员都可以邀请自己的好友、分享链接和二维码。仅发起人可以重置共享入口。
+除邀请预览外，下列 API 均需登录。好友为单向关系，添加时无需对方同意。收到聚餐邀请后仍可接受或拒绝。所有已加入成员都可以邀请自己的好友、分享链接和二维码。仅发起人可以重置共享入口。
 
 | 方法与路径 | 参数与行为 |
 | --- | --- |
@@ -80,7 +95,7 @@ $share.url
 
 成员列表返回 inviterId 与 inviteMethod。friend 表示应用内好友邀请，link 和 qr 分别代表链接与二维码。后两者只有成功加入时才记录 accepted，重复加入不会改写来源。
 
-PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地址。后端只提供 JSON 接口。将链接或二维码地址中 # 后的完整内容作为 token 提交给预览或加入接口。
+PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地址。将链接或二维码地址中 # 后的完整内容作为 token 提交给预览或加入接口。
 
 预览中未设置的时间和地点返回 null，两个地点仅返回 placeName 和 address。participantCount 仅统计已加入成员，含发起人。预览不返回成员名单、候选地点或投票。拒绝应用内邀请后仍可凭有效链接预览。登录后主动加入会将待响应或已拒绝的邀请转为已接受。链接失效后预览和加入返回 404。
 
@@ -108,7 +123,7 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 
 新建数据库和演示服务已经包含行程表。已有 PostgreSQL 数据库在升级时执行一次 [001-plan-travel-times.sql](../apps/api/migrations/001-plan-travel-times.sql)。
 
-`/v1/plans/:id/travel-times/:optionId` 使用 Bearer 会话，`optionId` 取饭局当前的 `selectedOptionId`。仅限未结束饭局中已加入的成员，允许用餐时间待定。三个操作均返回当前成员行程数组，包含 `userId`、`displayName`、`mode`、`durationSeconds`、`updatedAt`。
+`/v1/plans/:id/travel-times/:optionId` 需登录，`optionId` 取饭局当前的 `selectedOptionId`。仅限未结束饭局中已加入的成员，允许用餐时间待定。三个操作均返回当前成员行程数组，包含 `userId`、`displayName`、`mode`、`durationSeconds`、`updatedAt`。
 
 | 方法 | 行为 |
 | --- | --- |
@@ -120,7 +135,7 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 
 ## 环境服务
 
-下列接口使用 Bearer 会话，POST 请求使用 JSON 请求体。当前面向中国大陆，使用 GCJ-02 经纬度和北京时间日期。客户端无需指定供应商。
+下列接口均需登录，POST 请求使用 JSON 请求体。当前面向中国大陆，使用 GCJ-02 经纬度和北京时间日期。客户端无需指定供应商。
 
 `GET /v1/environment/cities` 返回手动选城列表。每项包含城市名 `name`、省份 `province`、搜索区域编码 `region` 和地图中心 `center`。服务端从[高德行政区域查询](https://lbs.amap.com/api/webservice/guide/api/district)获取数据，成功后在内存缓存 24 小时。
 
