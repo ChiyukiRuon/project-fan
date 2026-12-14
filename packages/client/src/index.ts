@@ -5,6 +5,7 @@ import type {
     InviteLink,
     InvitePreview,
     MyPlans,
+    MyProfile,
     PlanAction,
     PlanDetail,
     PlanSummary,
@@ -16,6 +17,7 @@ import type {
     MapQuery,
     RouteQuery,
     RouteEstimate,
+    RouteMode,
     TravelRequest,
     TravelTime,
     WeatherQuery,
@@ -88,7 +90,9 @@ export function createClient(
     }
     const travelPath = (id: string, optionId: string) => 'plans/' + id + '/travel-times/' + optionId
     return {
-        me: () => request<Profile>('me'),
+        me: () => request<MyProfile>('me'),
+        setPreferredRouteMode: (mode: RouteMode) =>
+            request<void>('me/preferred-route-mode', { mode }),
         plans: () => request<MyPlans>('me/plans?participants=1'),
         detail: (id: string) => request<PlanDetail>('plans/' + id),
         travelTimes: (id: string, optionId: string) =>

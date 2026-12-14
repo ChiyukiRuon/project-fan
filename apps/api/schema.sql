@@ -2,6 +2,8 @@ CREATE TABLE users (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     display_name text NOT NULL CHECK (length(trim(display_name)) BETWEEN 1 AND 64),
     avatar_url text,
+    preferred_route_mode text NOT NULL DEFAULT 'driving'
+        CHECK (preferred_route_mode IN ('walking','bicycling','transit','driving')),
     created_at timestamptz NOT NULL DEFAULT now(),
     oidc_issuer text,
     oidc_subject text,

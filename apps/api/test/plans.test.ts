@@ -153,7 +153,16 @@ test('plan lifecycle', async (t) => {
             const host = testClient(travelApp, 'traveler')
             const member = testClient(travelApp, 'passenger')
             const outsider = testClient(travelApp, 'guest')
-            await host.add(memberId)
+            assert.equal((await member.me()).preferredRouteMode, 'driving')
+            await member.setPreferredRouteMode('bicycling')
+            const preferencePath = '/v1/me/preferred-route-mode'
+            await api('unknown', preferencePath, 401, { mode: 'walking' })
+            await api('passenger', preferencePath, 400, { mode: 'flying' })
+            await api('traveler', preferencePath, 400, { mode: 'walking', userId: memberId })
+            assert.equal((await member.me()).preferredRouteMode, 'bicycling')
+            assert.equal((await host.me()).preferredRouteMode, 'driving')
+            assert.ok(!('preferredRouteMode' in (await host.add(memberId))))
+            assert.ok(!('preferredRouteMode' in (await host.friends())[0]!))
             const plan = await host.create({
                 title: 'Travel',
                 mealPlace: placeResult,
@@ -191,6 +200,9 @@ test('plan lifecycle', async (t) => {
             const saved = await member.shareTravelTime(id, option, { origin, mode: 'transit' })
             assert.equal(saved.length, 1)
             assert.equal(saved[0]!.durationSeconds, 1260)
+            assert.equal((await member.me()).preferredRouteMode, 'bicycling')
+            await member.setPreferredRouteMode('walking')
+            assert.deepEqual(await host.travelTimes(id, option), saved)
             await assert.rejects(
                 member.shareTravelTime(id, option, { origin, mode: 'walking' }),
                 /route_unavailable/,
@@ -849,6 +861,7 @@ test('plan lifecycle', async (t) => {
         assert.deepEqual(await api('member', '/v1/me', 200, undefined, 'GET'), {
             id: member,
             displayName: 'member',
+            preferredRouteMode: 'driving',
         })
         const withNames = () => api('member', '/v1/me/plans?participants=1', 200, undefined, 'GET')
         const mine = (name: string) => api(name, '/v1/me/plans', 200, undefined, 'GET')

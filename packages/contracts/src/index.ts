@@ -180,6 +180,10 @@ export interface Profile {
     avatarUrl?: string
 }
 
+export interface MyProfile extends Profile {
+    preferredRouteMode: RouteMode
+}
+
 export interface PlanDetail extends PlanSummary {
     ownerId: string
     response: 'accepted' | 'invited'

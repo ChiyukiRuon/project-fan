@@ -1,17 +1,25 @@
+import type { RouteMode } from '@fan/contracts'
 import type { Sql } from '../../db.ts'
 import { optionalAvatar } from '../../shared/optional-avatar.ts'
 
-const profileSelect = `SELECT u.id, u.display_name AS "displayName", u.avatar_url AS "avatarUrl"
-    FROM users u`
+const profileColumns = 'u.id, u.display_name AS "displayName", u.avatar_url AS "avatarUrl"'
 
-export async function findProfile(sql: Sql, user: string) {
-    const { rows } = await sql.query(profileSelect + ' WHERE u.id=$1', [user])
+export async function findProfile(sql: Sql, user: string, scope: 'self' | 'friend') {
+    const preference = scope === 'self' ? ', u.preferred_route_mode AS "preferredRouteMode"' : ''
+    const { rows } = await sql.query(
+        `SELECT ${profileColumns}${preference} FROM users u WHERE u.id=$1`,
+        [user],
+    )
     return rows[0] && optionalAvatar(rows[0])
+}
+
+export async function setPreferredRouteMode(sql: Sql, user: string, mode: RouteMode) {
+    await sql.query('UPDATE users SET preferred_route_mode=$2 WHERE id=$1', [user, mode])
 }
 
 export async function listFriends(sql: Sql, user: string) {
     const { rows } = await sql.query(
-        `${profileSelect} JOIN friendships f ON u.id=f.friend_id
+        `SELECT ${profileColumns} FROM users u JOIN friendships f ON u.id=f.friend_id
          WHERE f.user_id=$1 ORDER BY u.display_name,u.id`,
         [user],
     )

@@ -1,13 +1,22 @@
 import type { FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
+import { routeModes } from '@fan/contracts'
 import type { Session } from '../auth/session.ts'
 import * as users from './service.ts'
 
 const friend = z.strictObject({ userId: z.uuid() })
+const routePreference = z.strictObject({ mode: z.enum(routeModes) })
 
 export function usersController({ authenticated }: Session) {
     return {
-        me: (req: FastifyRequest) => authenticated(req, users.profile),
+        me: (req: FastifyRequest) =>
+            authenticated(req, (sql, user) => users.profile(sql, user, 'self')),
+        async setPreferredRouteMode(req: FastifyRequest, reply: FastifyReply) {
+            await authenticated(req, (sql, user) =>
+                users.setPreferredRouteMode(sql, user, routePreference.parse(req.body).mode),
+            )
+            return reply.code(204).send()
+        },
         friends: (req: FastifyRequest) => authenticated(req, users.listFriends),
         addFriend: (req: FastifyRequest) =>
             authenticated(req, (sql, user) =>
