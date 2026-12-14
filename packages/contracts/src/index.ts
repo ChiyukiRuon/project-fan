@@ -201,6 +201,7 @@ export interface PlanDetail extends PlanSummary {
     }[]
     members?: {
         userId: string
+        displayName: string
         avatarUrl?: string
         response: 'invited' | 'accepted' | 'declined'
         inviterId: string | null

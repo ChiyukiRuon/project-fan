@@ -58,9 +58,14 @@ export function resolveMemberName(
     userId: string,
     me: Profile,
     friends: readonly Profile[],
+    members?: PlanDetail['members'],
 ): string {
     if (userId === me.id) return '我'
-    return friends.find((f) => f.id === userId)?.displayName ?? userId.slice(0, 8)
+    return (
+        members?.find((member) => member.userId === userId)?.displayName ??
+        friends.find((f) => f.id === userId)?.displayName ??
+        userId.slice(0, 8)
+    )
 }
 
 export function getAcceptedMemberCount(plan: PlanDetail): number {

@@ -5,7 +5,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildApp } from '../src/app.ts'
 import { testClient } from './test-client.ts'
-import type { RouteQuery } from '@fan/contracts'
+import type { PlanDetail, RouteQuery } from '@fan/contracts'
+import { formatPlanEventAction, resolveMemberName } from '@fan/core'
 import { createEnvironment } from '../src/modules/environment/service.ts'
 import { connect, digest, initializeDatabase } from '../src/db.ts'
 import type { Database } from '../src/db.ts'
@@ -73,6 +74,15 @@ test('plan lifecycle', async (t) => {
         return id
     }
     const owner = await account('owner')
+    function historyText(plan: PlanDetail) {
+        const me = { id: owner, displayName: 'owner' }
+        const resolveName = (id: string) => resolveMemberName(id, me, [], plan.members)
+        return plan.history?.map(
+            (event) =>
+                resolveName(event.actorId) +
+                formatPlanEventAction(event, plan.members, resolveName),
+        )
+    }
     async function api(
         token: string,
         url: string,
@@ -648,6 +658,12 @@ test('plan lifecycle', async (t) => {
         assert.equal(scanned.inviterId, visitor.userId)
         assert.equal(scanned.inviteMethod, 'qr')
         assert.equal(scanned.response, 'accepted')
+        assert.equal(scanned.displayName, 'guest')
+        assert.deepEqual(historyText(detail), [
+            '我 创建饭局',
+            'visitor通过我的邀请链接加入',
+            'guest通过visitor的二维码加入',
+        ])
         await api('guest', '/v1/plans/' + plan.id + '/actions', 409, {
             kind: 'respond',
             response: 'declined',
@@ -692,6 +708,11 @@ test('plan lifecycle', async (t) => {
             })
             await request('owner', actions, 409, { kind: 'invite', version: 2, userId: pal })
             await request('guest', actions, 200, { kind: 'invite', version: 2, userId: pal })
+            const invited = await request('owner', '/' + plan.id, 200)
+            assert.equal(
+                invited.members.find((m: { userId: string }) => m.userId === pal).displayName,
+                'pal',
+            )
             await request('pal', actions, 200, {
                 kind: 'respond',
                 version: 3,
@@ -700,8 +721,32 @@ test('plan lifecycle', async (t) => {
             const detail = await request('owner', '/' + plan.id, 200)
             assert.deepEqual(
                 detail.members.find((m: { userId: string }) => m.userId === pal),
-                { userId: pal, inviterId: guest, inviteMethod: 'friend', response: 'declined' },
+                {
+                    userId: pal,
+                    displayName: 'pal',
+                    inviterId: guest,
+                    inviteMethod: 'friend',
+                    response: 'declined',
+                },
             )
+            assert.equal(historyText(detail)?.[1], 'guest同意了我的邀请')
+            assert.equal(historyText(detail)?.[3], 'pal拒绝了guest的邀请')
+
+            const share = await api(
+                'owner',
+                '/v1/plans/' + plan.id + '/invite-link',
+                200,
+                undefined,
+                'GET',
+            )
+            await api('pal', '/v1/invitations/join', 200, {
+                token: new URL(share.url).hash.slice(1),
+            })
+            const afterJoin = await request('owner', '/' + plan.id, 200)
+            assert.deepEqual(historyText(afterJoin)?.slice(-2), [
+                'pal拒绝了guest的邀请',
+                'pal通过我的邀请链接加入',
+            ])
         },
     )
     await t.test(

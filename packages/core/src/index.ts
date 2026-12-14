@@ -43,6 +43,7 @@ export {
 export {
     DIALOG_TITLES,
     EMPTY_SECTION_COPY,
+    formatPlanEventAction,
     MEMBER_RESPONSE_LABELS,
     NAV_TABS,
     PLAN_EVENT_LABELS,

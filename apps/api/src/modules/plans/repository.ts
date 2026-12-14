@@ -135,8 +135,9 @@ export async function optionsFor(sql: Sql, id: string, user: string) {
 export async function membersFor(sql: Sql, id: string) {
     const { rows } = await sql.query(
         `SELECT m.user_id AS "userId",m.response,m.inviter_id AS "inviterId",
-                m.invite_method AS "inviteMethod",u.avatar_url AS "avatarUrl"
-         FROM plan_members m LEFT JOIN users u ON u.id=m.user_id AND m.response='accepted'
+                m.invite_method AS "inviteMethod",u.display_name AS "displayName",
+                CASE WHEN m.response='accepted' THEN u.avatar_url END AS "avatarUrl"
+         FROM plan_members m JOIN users u ON u.id=m.user_id
          WHERE m.plan_id=$1`,
         [id],
     )
@@ -165,10 +166,11 @@ export async function respond(
     user: string,
     response: 'accepted' | 'declined',
 ) {
-    await sql.query(
-        'UPDATE plan_members SET response=$3, responded_at=now() WHERE plan_id=$1 AND user_id=$2',
+    const { rows } = await sql.query(
+        'UPDATE plan_members SET response=$3, responded_at=now() WHERE plan_id=$1 AND user_id=$2 RETURNING inviter_id',
         [id, user, response],
     )
+    return String(rows[0]!.inviter_id)
 }
 
 export async function vote(sql: Sql, id: string, user: string, optionId: string, support: boolean) {

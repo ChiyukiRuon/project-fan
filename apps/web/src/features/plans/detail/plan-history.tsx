@@ -1,4 +1,4 @@
-import { formatPlanTime, PLAN_EVENT_LABELS, type PlanHistoryProps } from '@fan/core'
+import { formatPlanEventAction, formatPlanTime, type PlanHistoryProps } from '@fan/core'
 import { Disclosure } from '../../../ui'
 import styles from './plan-detail.module.css'
 
@@ -15,8 +15,8 @@ export function PlanHistory({ plan, resolveName }: PlanHistoryProps) {
                         <span className={styles.timelineDot} aria-hidden="true" />
                         <div className={styles.timelineBody}>
                             <span className={styles.timelineEvent}>
-                                <strong>{resolveName(event.actorId)}</strong>{' '}
-                                {PLAN_EVENT_LABELS[event.kind] ?? event.kind}
+                                <strong>{resolveName(event.actorId)}</strong>
+                                {formatPlanEventAction(event, plan.members, resolveName)}
                             </span>
                             <span className={styles.timelineTime}>
                                 {formatPlanTime(event.createdAt)}

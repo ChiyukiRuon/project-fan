@@ -31,7 +31,7 @@ export function PlanDetailView({ plan, me, friends, api, onAct }: PlanDetailView
     const weather = usePlanWeather(plan, api)
     const [editOpen, setEditOpen] = useState(false)
     const [inviteOpen, setInviteOpen] = useState(false)
-    const resolveName = (userId: string) => resolveMemberName(userId, me, friends)
+    const resolveName = (userId: string) => resolveMemberName(userId, me, friends, plan.members)
 
     return (
         <>

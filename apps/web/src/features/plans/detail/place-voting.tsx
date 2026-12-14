@@ -35,7 +35,7 @@ export function PlaceVoting({ plan, can, api, onAct }: WebPlaceVotingProps) {
                     onPress={() => onAct({ kind: 'transition', status: 'discussing' })}
                 >
                     <MessageSquareMore size={16} />
-                    开启地点协商
+                    地点投票
                 </Button>
             )}
 

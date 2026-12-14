@@ -1,10 +1,10 @@
-import type { PlanStatus } from '@fan/contracts'
+import type { PlanDetail, PlanStatus } from '@fan/contracts'
 import type { PlanSection } from './plans.ts'
 
 export const PLAN_STATUS_LABELS: Record<PlanStatus, string> = {
     draft: '草稿',
     confirmed: '已确认',
-    discussing: '协商中',
+    discussing: '讨论中',
     completed: '已完成',
     cancelled: '已取消',
     archived: '已归档',
@@ -20,6 +20,37 @@ export const PLAN_EVENT_LABELS: Record<string, string> = {
     confirm: '确定地点',
     joined: '加入饭局',
     setSchedule: '更新安排',
+}
+
+export function formatPlanEventAction(
+    event: NonNullable<PlanDetail['history']>[number],
+    members: PlanDetail['members'],
+    resolveName: (userId: string) => string,
+) {
+    const { kind, actorId, payload } = event
+    const fallback = ` ${PLAN_EVENT_LABELS[kind] ?? kind}`
+    if (kind !== 'respond' && kind !== 'joined') return fallback
+    if (!payload || typeof payload !== 'object') return fallback
+
+    const inviterId =
+        'inviterId' in payload && typeof payload.inviterId === 'string'
+            ? payload.inviterId
+            : undefined
+    if (kind === 'respond' && 'response' in payload) {
+        const original =
+            inviterId ??
+            members?.find((member) => member.userId === actorId && member.inviteMethod === 'friend')
+                ?.inviterId
+        if (!original) return fallback
+        if (payload.response === 'accepted') return `同意了${resolveName(original)}的邀请`
+        if (payload.response === 'declined') return `拒绝了${resolveName(original)}的邀请`
+    }
+    if (kind === 'joined' && inviterId && 'inviteMethod' in payload) {
+        const inviter = resolveName(inviterId)
+        if (payload.inviteMethod === 'qr') return `通过${inviter}的二维码加入`
+        if (payload.inviteMethod === 'link') return `通过${inviter}的邀请链接加入`
+    }
+    return fallback
 }
 
 export const MEMBER_RESPONSE_LABELS = {

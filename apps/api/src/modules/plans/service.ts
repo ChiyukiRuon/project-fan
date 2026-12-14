@@ -109,6 +109,7 @@ export async function act(sql: Sql, user: string, planId: string, action: Action
     let mealAt = plan.mealAt
     let meetingAt = plan.meetingAt
     let meetingPlace = plan.meetingPlace
+    let eventPayload: Action & { inviterId?: string } = action
     switch (action.kind) {
         case 'invite':
             break
@@ -138,10 +139,13 @@ export async function act(sql: Sql, user: string, planId: string, action: Action
             for (const candidate of action.places)
                 await repository.addOption(sql, id, user, candidate)
             break
-        case 'respond':
-            await repository.respond(sql, id, user, action.response)
+        case 'respond': {
+            // Joining through a share later can replace the original inviter on the member.
+            const inviterId = await repository.respond(sql, id, user, action.response)
+            eventPayload = { ...action, inviterId }
             await notifications.cancelInvite(sql, id, user)
             break
+        }
         case 'vote':
             await requireOption(sql, id, action.optionId)
             await repository.vote(sql, id, user, action.optionId, action.support)
@@ -162,7 +166,7 @@ export async function act(sql: Sql, user: string, planId: string, action: Action
     if (selected !== plan.selectedOptionId || ended) await repository.clearTravelTimes(sql, id)
 
     const next = updated.version
-    await repository.appendEvent(sql, id, next, user, action.kind, action)
+    await repository.appendEvent(sql, id, next, user, action.kind, eventPayload)
     if (action.kind === 'invite')
         await invite(sql, id, user, action.inviteeIds ?? [action.userId!], next)
     const timeChanged =
