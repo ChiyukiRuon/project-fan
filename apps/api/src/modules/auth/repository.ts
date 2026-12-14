@@ -88,3 +88,24 @@ export async function storeToken(
 export async function deleteToken(sql: Sql, token: string) {
     await sql.query('DELETE FROM access_tokens WHERE token_hash=$1', [digest(token)])
 }
+
+export async function mcpNonce(sql: Sql, userId: string) {
+    const { rows } = await sql.query('SELECT nonce FROM mcp_tokens WHERE user_id=$1', [userId])
+    return rows.length ? String(rows[0]!.nonce) : null
+}
+
+export async function enableMcp(sql: Sql, userId: string, nonce: string) {
+    await sql.query(
+        'INSERT INTO mcp_tokens(user_id,nonce) VALUES ($1,$2) ON CONFLICT (user_id) DO NOTHING',
+        [userId, nonce],
+    )
+}
+
+export async function disableMcp(sql: Sql, userId: string) {
+    await sql.query('DELETE FROM mcp_tokens WHERE user_id=$1', [userId])
+}
+
+export async function mcpUserId(sql: Sql, nonce: string) {
+    const { rows } = await sql.query('SELECT user_id FROM mcp_tokens WHERE nonce=$1', [nonce])
+    return rows.length ? String(rows[0]!.user_id) : null
+}

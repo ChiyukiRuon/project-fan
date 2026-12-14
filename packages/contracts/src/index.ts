@@ -15,6 +15,8 @@ export interface AccessToken {
     expiresIn: number
 }
 
+export type McpSettings = { enabled: false } | { enabled: true; token: string }
+
 export const transitions = {
     draft: ['discussing', 'confirmed', 'cancelled'],
     discussing: ['draft', 'confirmed', 'cancelled'],

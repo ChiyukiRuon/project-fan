@@ -4,6 +4,7 @@ import type {
     CreatePlan,
     InviteLink,
     InvitePreview,
+    McpSettings,
     MyPlans,
     MyProfile,
     PlanAction,
@@ -93,6 +94,8 @@ export function createClient(
         me: () => request<MyProfile>('me'),
         setPreferredRouteMode: (mode: RouteMode) =>
             request<void>('me/preferred-route-mode', { mode }),
+        mcpSettings: () => request<McpSettings>('me/mcp'),
+        setMcpEnabled: (enabled: boolean) => request<McpSettings>('me/mcp', { enabled }),
         plans: () => request<MyPlans>('me/plans?participants=1'),
         detail: (id: string) => request<PlanDetail>('plans/' + id),
         travelTimes: (id: string, optionId: string) =>

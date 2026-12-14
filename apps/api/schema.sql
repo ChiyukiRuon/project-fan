@@ -37,6 +37,11 @@ CREATE INDEX access_tokens_browser ON access_tokens(browser_hash) WHERE browser_
 CREATE INDEX access_tokens_user ON access_tokens(user_id);
 CREATE INDEX access_tokens_expiry ON access_tokens(expires_at);
 
+CREATE TABLE mcp_tokens (
+    user_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    nonce text NOT NULL UNIQUE
+);
+
 CREATE TABLE friendships (
     user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
     friend_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
