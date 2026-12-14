@@ -7,7 +7,7 @@
 !.env.*.example
 !.env.sample
 !.env.template
-*.local.pem
+*.local*
 
 # Node.js、TypeScript 与 React
 node_modules/

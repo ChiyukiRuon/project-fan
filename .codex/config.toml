@@ -10,3 +10,7 @@ approval_mode = "approve"
 
 [mcp_servers.heroui-react.tools.get_component_docs]
 approval_mode = "approve"
+
+[mcp_servers.heroui-native]
+command = "npx"
+args = ["-y", "@heroui/native-mcp@latest"]
