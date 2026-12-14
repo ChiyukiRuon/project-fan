@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { connect, digest } from './db.ts'
-if (process.env.NODE_ENV === 'production') throw new Error('Development only')
-const db = connect()
+import { digest } from './db.ts'
+import { connectDevelopment } from './dev-db.ts'
+const db = connectDevelopment()
 try {
     const token = randomBytes(32).toString('hex')
     const userId = await db.transaction(async (sql) => {

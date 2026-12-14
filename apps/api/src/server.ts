@@ -1,13 +1,14 @@
 import { parseArgs } from 'node:util'
 import { connect } from './db.ts'
+import { connectDevelopment } from './dev-db.ts'
 import { buildApp } from './app.ts'
 import { configureRauthy } from './modules/auth/rauthy.ts'
 import { registerMapSdk } from './modules/environment/amap-js.ts'
 import { configureEnvironment } from './modules/environment/config.ts'
 const { values } = parseArgs({
-    options: { host: { type: 'string', default: '127.0.0.1' } },
+    options: { host: { type: 'string', default: '127.0.0.1' }, dev: { type: 'boolean' } },
 })
-const db = connect()
+const db = values.dev ? connectDevelopment() : connect()
 const app = buildApp(db, undefined, configureEnvironment(process.env), configureRauthy(process.env))
 registerMapSdk(app, process.env)
 app.addHook('onClose', () => db.close())

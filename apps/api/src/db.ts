@@ -37,7 +37,11 @@ export function connect(connectionString = process.env.DATABASE_URL, options?: s
 
 export const digest = (value: string) => createHash('sha256').update(value).digest()
 
-export async function initializeDatabase(db: Database) {
+export async function applySchema(sql: Sql) {
     const schema = await readFile(new URL('../schema.sql', import.meta.url), 'utf8')
-    await db.transaction((sql) => sql.exec(schema))
+    await sql.exec(schema)
+}
+
+export async function initializeDatabase(db: Database) {
+    await db.transaction(applySchema)
 }
