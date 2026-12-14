@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, Card, Typography } from '@heroui/react'
 import { Check, X } from 'lucide-react'
 import type { Client } from '@fan/client'
-import type { PlanAction, PlanDetail as PlanDetailModel, Profile } from '@fan/contracts'
+import type { MyProfile, PlanAction, PlanDetail as PlanDetailModel, Profile } from '@fan/contracts'
 import { planPermissions, resolveMemberName } from '@fan/core'
 import { usePlanWeather } from '@fan/hooks'
 import { ModalBody, ModalFooter } from '../../../ui'
@@ -19,14 +19,21 @@ import styles from './plan-detail.module.css'
 
 export interface PlanDetailViewProps {
     plan: PlanDetailModel
-    me: Profile
+    me: MyProfile
     friends: readonly Profile[]
     api: Client
     onAct: (action: PlanAction) => Promise<boolean> | void
-    run?: (task: () => Promise<void>) => void
+    onAddFriend: (userId: string) => Promise<void>
 }
 
-export function PlanDetailView({ plan, me, friends, api, onAct }: PlanDetailViewProps) {
+export function PlanDetailView({
+    plan,
+    me,
+    friends,
+    api,
+    onAct,
+    onAddFriend,
+}: PlanDetailViewProps) {
     const can = planPermissions(plan, me.id)
     const weather = usePlanWeather(plan, api)
     const [editOpen, setEditOpen] = useState(false)
@@ -60,7 +67,7 @@ export function PlanDetailView({ plan, me, friends, api, onAct }: PlanDetailView
                         me={me}
                         friends={friends}
                         api={api}
-                        resolveName={resolveName}
+                        onAddFriend={onAddFriend}
                     />
 
                     {!plan.mealPlace && (

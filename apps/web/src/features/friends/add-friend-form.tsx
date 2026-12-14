@@ -22,8 +22,8 @@ export function AddFriendForm({ onSubmit }: AddFriendFormProps) {
         >
             <ModalBody>
                 <TextField
-                    label="好友 ID"
-                    placeholder="输入对方的好友 UUID"
+                    label="UUID"
+                    placeholder="输入对方的 UUID"
                     autoCapitalize="none"
                     autoCorrect="off"
                     isRequired

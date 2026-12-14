@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, Fieldset, ToggleButton, ToggleButtonGroup, Typography } from '@heroui/react'
+import { Button, Card, Fieldset, Typography } from '@heroui/react'
 import { LocateFixed, MapPin, Route } from 'lucide-react'
 import type { Client, PlaceClient } from '@fan/client'
-import { routeModes } from '@fan/contracts'
 import type { Place, RouteMode, TravelRequest, TravelTime } from '@fan/contracts'
 import { formatTravelDuration, getErrorText } from '@fan/core'
 import { usePlaceSearch, useTravelTimes } from '@fan/hooks'
 import { Avatar, ErrorBanner, ModalBody, ModalFooter, ModalSheet } from '../../../ui'
 import { browserPosition, PlaceField } from '../../places'
+import { TravelModePicker } from '../components/travel-mode-picker'
 import { travelModes } from '../components/travel-modes'
 import styles from './plan-travel-times.module.css'
 
@@ -66,6 +66,7 @@ export interface TravelEditorProps {
     open: boolean
     api: PlaceClient
     destination: Place
+    preferredMode: RouteMode
     existing?: TravelTime
     saving: boolean
     update: (input: TravelRequest | null) => Promise<void>
@@ -89,12 +90,13 @@ export function TravelEditor({ open, ...props }: TravelEditorProps) {
 function TravelEditorContent({
     api,
     destination,
+    preferredMode,
     existing,
     saving,
     update,
     onClose,
 }: Omit<TravelEditorProps, 'open'>) {
-    const [mode, setMode] = useState<RouteMode>(existing?.mode ?? 'driving')
+    const [mode, setMode] = useState<RouteMode>(existing?.mode ?? preferredMode)
     const [origin, setOrigin] = useState<Place>()
     const [target, setTarget] = useState<Place | undefined>(destination)
     const [locating, setLocating] = useState(false)
@@ -191,30 +193,12 @@ function TravelEditorContent({
                             </Typography.Paragraph>
                         </div>
                     )}
-                    <ToggleButtonGroup
-                        className={styles.modes}
-                        fullWidth
-                        isDetached
-                        selectionMode="single"
-                        disallowEmptySelection
-                        isDisabled={saving}
-                        aria-label="交通方式"
-                        selectedKeys={[mode]}
-                        onSelectionChange={(keys) => {
-                            const next = routeModes.find((option) => keys.has(option))
-                            if (next) setMode(next)
-                        }}
-                    >
-                        {routeModes.map((option) => {
-                            const { label, Icon } = travelModes[option]
-                            return (
-                                <ToggleButton variant="ghost" key={option} id={option}>
-                                    <Icon size={19} aria-hidden="true" />
-                                    {label}
-                                </ToggleButton>
-                            )
-                        })}
-                    </ToggleButtonGroup>
+                    <TravelModePicker
+                        label="交通方式"
+                        value={mode}
+                        disabled={saving}
+                        onChange={setMode}
+                    />
                     <Typography.Paragraph className={styles.hint}>
                         选择搜索结果或地图点位后计算。成员可见交通方式与预计用时，出发地址不会共享。
                     </Typography.Paragraph>
@@ -251,6 +235,7 @@ interface PlanTravelTimesProps {
     optionId: string
     destination: Place
     userId: string
+    preferredMode: RouteMode
 }
 
 export function PlanTravelTimes({
@@ -259,6 +244,7 @@ export function PlanTravelTimes({
     optionId,
     destination,
     userId,
+    preferredMode,
 }: PlanTravelTimesProps) {
     const [open, setOpen] = useState(false)
     const { times, saving, update, syncError } = useTravelTimes(api, planId, optionId)
@@ -312,6 +298,7 @@ export function PlanTravelTimes({
                 open={open}
                 api={api}
                 destination={destination}
+                preferredMode={preferredMode}
                 existing={mine}
                 saving={saving}
                 update={update}

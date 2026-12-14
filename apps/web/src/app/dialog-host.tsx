@@ -31,6 +31,7 @@ export function DialogHost() {
         submitPlanAction,
         joinInvitation,
         addFriend,
+        addPlanFriend,
     } = useWorkspaceContext()
 
     // Keep the current dialog content mounted while HeroUI plays its exit animation.
@@ -96,7 +97,7 @@ export function DialogHost() {
                         api={api}
                         me={profile}
                         friends={friends}
-                        run={run}
+                        onAddFriend={addPlanFriend}
                         onAct={submitPlanAction}
                     />
                 )}

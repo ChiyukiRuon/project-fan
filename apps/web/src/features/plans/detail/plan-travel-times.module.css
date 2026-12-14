@@ -74,7 +74,6 @@
 
 .editor,
 .field,
-.modes button,
 .suggestions button {
     display: flex;
     flex-direction: column;
@@ -126,25 +125,7 @@
     border-top: 1px solid var(--line);
 }
 
-.modes {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-}
-
-.modes button {
-    width: 100%;
-    height: auto;
-    align-items: center;
-    padding: 10px 0;
-    border-radius: var(--radius-control);
-    border: 1px solid var(--line);
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.suggestions button:hover,
-.modes button[data-selected] {
+.suggestions button:hover {
     color: var(--accent-text);
     background: var(--accent-soft);
     border-color: var(--accent);
