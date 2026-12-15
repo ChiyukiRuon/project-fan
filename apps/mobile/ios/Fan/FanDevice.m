@@ -1,8 +1,11 @@
 #import <CoreLocation/CoreLocation.h>
+#import <EventKit/EventKit.h>
+#import <EventKitUI/EventKitUI.h>
 #import <React/RCTBridgeModule.h>
+#import <React/RCTUtils.h>
 #import <UIKit/UIKit.h>
 
-@interface FanDevice : NSObject <RCTBridgeModule, CLLocationManagerDelegate>
+@interface FanDevice : NSObject <RCTBridgeModule, CLLocationManagerDelegate, EKEventEditViewDelegate>
 @property(nonatomic, strong) CLLocationManager *location;
 @property(nonatomic, copy) RCTPromiseResolveBlock pending;
 @end
@@ -36,6 +39,38 @@ RCT_EXPORT_METHOD(copyText:(NSString *)value sensitive:(BOOL)sensitive
   } : @{};
   [UIPasteboard.generalPasteboard setItems:@[@{@"public.utf8-plain-text": value}] options:options];
   resolve(nil);
+}
+
+RCT_EXPORT_METHOD(openCalendarEvent:(NSDictionary *)details
+                  resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+{
+  UIViewController *presenter = RCTPresentedViewController();
+  if (!presenter.view.window || presenter.presentedViewController ||
+      [presenter isKindOfClass:EKEventEditViewController.class]) {
+    reject(@"calendar_unavailable", @"无法打开日历", nil);
+    return;
+  }
+
+  EKEventStore *store = [EKEventStore new];
+  EKEvent *event = [EKEvent eventWithEventStore:store];
+  event.title = details[@"title"];
+  event.location = details[@"location"];
+  event.notes = details[@"notes"];
+  event.startDate = [NSDate dateWithTimeIntervalSince1970:[details[@"startTime"] doubleValue] / 1000];
+  event.endDate = [NSDate dateWithTimeIntervalSince1970:[details[@"endTime"] doubleValue] / 1000];
+
+  EKEventEditViewController *editor = [EKEventEditViewController new];
+  editor.eventStore = store;
+  editor.event = event;
+  editor.editViewDelegate = self;
+  [presenter presentViewController:editor animated:YES completion:nil];
+  resolve(nil);
+}
+
+- (void)eventEditViewController:(EKEventEditViewController *)controller
+          didCompleteWithAction:(EKEventEditViewAction)action
+{
+  [controller dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)finish:(CLLocationManager *)manager point:(NSDictionary *)point

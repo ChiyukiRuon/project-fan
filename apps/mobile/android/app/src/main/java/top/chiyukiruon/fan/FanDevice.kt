@@ -3,12 +3,14 @@ package top.chiyukiruon.fan
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.location.LocationManager
 import android.content.pm.PackageManager
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.facebook.react.BaseReactPackage
@@ -17,6 +19,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
 
@@ -55,6 +58,30 @@ class FanDevice(context: ReactApplicationContext) : ReactContextBaseJavaModule(c
       promise.resolve(null)
     } catch (error: Exception) {
       promise.reject("copy_failed", error)
+    }
+  }
+
+  @ReactMethod
+  fun openCalendarEvent(event: ReadableMap, promise: Promise) {
+    reactApplicationContext.runOnUiQueueThread {
+      val activity = reactApplicationContext.currentActivity
+      if (activity == null || activity.isFinishing || activity.isDestroyed) {
+        promise.reject("calendar_unavailable", "无法打开日历")
+        return@runOnUiQueueThread
+      }
+      try {
+        val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).apply {
+          putExtra(CalendarContract.Events.TITLE, event.getString("title"))
+          putExtra(CalendarContract.Events.EVENT_LOCATION, event.getString("location"))
+          putExtra(CalendarContract.Events.DESCRIPTION, event.getString("notes"))
+          putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.getDouble("startTime").toLong())
+          putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.getDouble("endTime").toLong())
+        }
+        activity.startActivity(intent)
+        promise.resolve(null)
+      } catch (error: Exception) {
+        promise.reject("calendar_unavailable", "无法打开日历", error)
+      }
     }
   }
 

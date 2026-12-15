@@ -1,11 +1,13 @@
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native'
 import type { Client } from '@fan/client'
 import type { Coordinates } from '@fan/contracts'
+import type { PlanCalendarEvent } from '@fan/core'
 
 export const device: {
     hasMap: boolean
     position(): Promise<Coordinates | null>
     copyText(value: string, sensitive: boolean): Promise<void>
+    openCalendarEvent(event: PlanCalendarEvent): Promise<void>
 } = NativeModules.FanDevice
 
 export async function locate(api: Client, signal: AbortSignal) {

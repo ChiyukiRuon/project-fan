@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Accordion, Card, Chip, Separator, Surface } from 'heroui-native'
-import { History } from 'lucide-react-native'
+import { CalendarPlus, History } from 'lucide-react-native'
 import type { Place, PlanAction, PlanDetail } from '@fan/contracts'
 import {
     PLAN_STATUS_LABELS,
     formatPlanTime,
     formatPlanEventAction,
+    planCalendarEvent,
     resolveMemberName,
     planPermissions,
     type PlanHistoryProps,
@@ -14,6 +15,7 @@ import {
 import { colors, radius, spacing } from '@fan/design-tokens'
 import type { WorkspaceState } from '@fan/hooks'
 import { Action, Panel, Sheet, styles } from './ui'
+import { device } from './device'
 import { PlaceField } from './places'
 import { ScheduleForm } from './schedule'
 import { Invite } from './invitations'
@@ -209,6 +211,8 @@ function PlanHistory({ plan, resolveName }: PlanHistoryProps) {
 export function Details(props: DetailProps) {
     const { workspace: w, plan, userId } = props
     const permissions = planPermissions(plan, userId)
+    const calendarEvent = planCalendarEvent(plan)
+    const [calendarFailed, setCalendarFailed] = useState(false)
     const [inviting, setInviting] = useState(false)
     const resolve = (id: string) => resolveMemberName(id, w.profile!, w.friends, plan.members)
     const [edit, setEdit] = useState(false)
@@ -220,6 +224,21 @@ export function Details(props: DetailProps) {
             <TitleRow plan={plan} />
             <Text style={styles.muted}>{resolve(plan.ownerId)} 发起</Text>
             <Arrangements plan={plan} />
+            {calendarEvent && (
+                <Action
+                    variant="secondary"
+                    icon={<CalendarPlus size={18} color={colors.accentText} />}
+                    label={calendarFailed ? '无法打开日历，点此重试' : '添加到日历'}
+                    onPress={async () => {
+                        try {
+                            await device.openCalendarEvent(calendarEvent)
+                            setCalendarFailed(false)
+                        } catch {
+                            setCalendarFailed(true)
+                        }
+                    }}
+                />
+            )}
             <Weather detail plan={plan} api={w.api} />
             <Members
                 workspace={w}

@@ -10,6 +10,8 @@ export {
     zoneOffset,
 } from './time.ts'
 
+export { planCalendarEvent, type PlanCalendarEvent } from './calendar.ts'
+
 export {
     filterFriends,
     getAcceptedMemberCount,
