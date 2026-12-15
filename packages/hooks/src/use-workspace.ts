@@ -39,9 +39,10 @@ export function useWorkspace({
 
     const [page, setPage] = useState<NavTabId>('home')
     const [dialog, setDialog] = useState<DialogId>(invitationToken ? 'invite' : '')
-    const [preview, setPreview] = useState<InvitePreview>()
+    const [invitation, setInvitation] = useState<{ token: string; preview: InvitePreview }>()
+    const preview = invitation?.token === invitationToken ? invitation.preview : undefined
     const [error, setError] = useState('')
-    const [busy, setBusy] = useState(authenticated || Boolean(invitationToken))
+    const [busy, setBusy] = useState(authenticated)
     const busyRef = useRef(false)
 
     const navigate = useCallback((next: NavTabId) => {
@@ -81,15 +82,30 @@ export function useWorkspace({
     )
 
     useEffect(() => {
-        if (!authenticated && !invitationToken) return
-        void run(async () => {
-            if (invitationToken && dialog === 'invite')
-                setPreview(await api.preview(invitationToken))
-            if (authenticated) await refresh()
-        })
-        // Intentionally triggered when the API client identity changes (e.g. token switch).
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [api])
+        if (authenticated) void run(refresh)
+    }, [authenticated, refresh, run])
+
+    // An invitation may arrive while the mobile workspace is already open.
+    useEffect(() => {
+        if (!invitationToken) {
+            setInvitation(undefined)
+            return
+        }
+        let active = true
+        setDialog('invite')
+        setError('')
+        api.preview(invitationToken).then(
+            (preview) => {
+                if (active) setInvitation({ token: invitationToken, preview })
+            },
+            (err) => {
+                if (active) setError(getErrorText(err))
+            },
+        )
+        return () => {
+            active = false
+        }
+    }, [api, invitationToken])
 
     const openPlan = useCallback(
         async (id: string) => {
@@ -131,8 +147,8 @@ export function useWorkspace({
         () =>
             run(async () => {
                 const plan = await api.join(invitationToken)
-                onClearInvitation?.()
                 await openPlan(plan.id)
+                onClearInvitation?.()
                 await refresh()
             }),
         [api, invitationToken, onClearInvitation, openPlan, refresh, run],

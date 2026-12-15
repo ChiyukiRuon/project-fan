@@ -3,13 +3,13 @@ import { Linking, NativeModules, Platform } from 'react-native'
 import * as Keychain from 'react-native-keychain'
 import { mobileCallback, type MobileLogin, type MobileSession } from '@fan/contracts'
 import { getErrorText } from '@fan/core'
+import { invitationToken } from './invite-link'
 import { authorizationState, callbackStatus } from './auth-callback'
 
 const browser: { open(url: string, scheme: string): Promise<string | null> } =
     NativeModules.FanAuthBrowser
 
-export const apiBaseUrl =
-    Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://127.0.0.1:3000'
+export const apiBaseUrl = 'http://192.168.31.177:3000'
 const credentials = {
     service: 'top.chiyukiruon.fan.session.' + apiBaseUrl,
     accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -33,6 +33,7 @@ export function useMobileSession() {
     const [session, setSession] = useState<MobileSession>()
     const [ready, setReady] = useState(false)
     const [error, setError] = useState('')
+    const [invitation, setInvitation] = useState('')
     const exchanging = useRef(false)
 
     const clear = useCallback(async () => {
@@ -52,7 +53,11 @@ export function useMobileSession() {
             const saved = await Keychain.getGenericPassword(challenge)
             if (!saved) return
             await Keychain.resetGenericPassword(challenge)
-            const status = callbackStatus(url, saved.username)
+            const { state, invite } = JSON.parse(saved.username) as {
+                state: string
+                invite: string
+            }
+            const status = callbackStatus(url, state)
             if (status === 'invalid') throw new Error('invalid_callback')
             if (status === 'cancelled') return
             const result = await request<MobileSession>('callback', {
@@ -68,6 +73,7 @@ export function useMobileSession() {
             )
                 throw new Error('storage')
             setError('')
+            if (invite) setInvitation(invite)
             setSession(result)
         } catch {
             setError('登录未完成，请重新登录')
@@ -80,17 +86,19 @@ export function useMobileSession() {
         let active = true
         // Restore an Android redirect if the OS reclaimed the app during authorization.
         function restoreCallback(url: string | null) {
-            if (url?.startsWith(mobileCallback + '?')) return receive(url)
+            if (!url) return
+            const invite = invitationToken(url)
+            if (invite) setInvitation(invite)
+            else if (Platform.OS === 'android' && url.startsWith(mobileCallback + '?'))
+                return receive(url)
         }
-        const listener =
-            Platform.OS === 'android'
-                ? Linking.addEventListener('url', ({ url }) => void restoreCallback(url))
-                : undefined
+        const listener = Linking.addEventListener('url', ({ url }) => void restoreCallback(url))
         async function restore() {
             const saved = await Keychain.getGenericPassword(credentials)
             if (!active) return
             if (saved) setSession({ userId: saved.username, mobileSession: saved.password })
-            else if (Platform.OS === 'android') await restoreCallback(await Linking.getInitialURL())
+            const initial = await Linking.getInitialURL()
+            if (active && (!saved || invitationToken(initial ?? ''))) await restoreCallback(initial)
         }
         void restore()
             .catch(() => setError('无法读取设备的安全存储'))
@@ -108,7 +116,13 @@ export function useMobileSession() {
         try {
             const { url, verifier } = await request<MobileLogin>('login')
             const state = authorizationState(url)
-            if (!(await Keychain.setGenericPassword(state, verifier, challenge)))
+            if (
+                !(await Keychain.setGenericPassword(
+                    JSON.stringify({ state, invite: invitation }),
+                    verifier,
+                    challenge,
+                ))
+            )
                 throw new Error('storage')
             const callback = await browser.open(url, mobileCallback.split(':')[0]!)
             if (callback) await receive(callback)
@@ -131,5 +145,5 @@ export function useMobileSession() {
         await clear()
     }
 
-    return { ready, session, error, expired, login, logout }
+    return { ready, session, error, expired, login, logout, invitation, setInvitation }
 }
