@@ -1,27 +1,32 @@
 import { useState } from 'react'
 import { Platform, Text, View } from 'react-native'
 import DateTimePicker from '@react-native-community/datetimepicker'
-import { Button, PressableFeedback } from 'heroui-native'
+import { PressableFeedback } from 'heroui-native'
+import { FriendPicker } from './invitations'
+import { PlaceField } from './places'
 import type { Place, PlanDetail } from '@fan/contracts'
-import { clockTime, offsetString } from '@fan/core'
-import { usePlaceSearch, useSchedule, type WorkspaceState } from '@fan/hooks'
-import { Action, Field, Panel, styles } from './ui'
+import { clockTime, offsets } from '@fan/core'
+import { useSchedule, type WorkspaceState } from '@fan/hooks'
+import { Action, Field, Panel, Sheet, styles } from './ui'
 
 function TimeField({
     label,
     value,
     change,
     required,
+    zone,
 }: {
     label: string
     value: string
     change: (v: string) => void
     required?: boolean
+    zone: string
 }) {
     const [mode, setMode] = useState<'date' | 'time'>()
-    const date = value ? new Date(value) : new Date(Date.now() + 3600000)
+    const wallTime = value || clockTime(new Date(Date.now() + 3600000).toISOString(), zone)
+    const date = new Date(wallTime + 'Z')
     function select(next: Date) {
-        change(clockTime(next.toISOString(), offsetString(-next.getTimezoneOffset())))
+        change(next.toISOString().slice(0, 16))
     }
     return (
         <View style={styles.stack}>
@@ -53,6 +58,7 @@ function TimeField({
                 (Platform.OS === 'ios' ? (
                     <>
                         <DateTimePicker
+                            timeZoneName="UTC"
                             mode="datetime"
                             display="spinner"
                             themeVariant="light"
@@ -71,6 +77,7 @@ function TimeField({
                     </>
                 ) : (
                     <DateTimePicker
+                        timeZoneName="UTC"
                         key={mode}
                         mode={mode}
                         value={date}
@@ -86,59 +93,6 @@ function TimeField({
     )
 }
 
-export function PlaceField({
-    workspace,
-    label,
-    value,
-    change,
-}: {
-    workspace: WorkspaceState
-    label: string
-    value?: Place
-    change: (p?: Place) => void
-}) {
-    const search = usePlaceSearch(workspace.api)
-    const keyword = value?.placeName ?? ''
-    return (
-        <View style={styles.stack}>
-            <Field
-                label={label}
-                value={keyword}
-                placeholder="可直接填店名或搜索地点"
-                onChange={(text) => {
-                    search.clear()
-                    change(text ? { placeName: text } : undefined)
-                }}
-            />
-            {!!value?.address && <Text style={styles.muted}>{value.address}</Text>}
-            {!!keyword.trim() && !value?.coordinates && (
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => void search.search({ keyword: keyword.trim() })}
-                >
-                    搜索地点
-                </Button>
-            )}
-            {search.status === 'error' || search.status === 'empty' ? (
-                <Text style={styles.muted}>未找到地点，可直接使用填写的名称。</Text>
-            ) : null}
-            {search.results.slice(0, 5).map((place, index) => (
-                <PressableFeedback
-                    key={index}
-                    onPress={() => {
-                        change(place)
-                        search.clear()
-                    }}
-                >
-                    <Text style={styles.accent}>{place.placeName}</Text>
-                    <Text style={styles.muted}>{place.address}</Text>
-                </PressableFeedback>
-            ))}
-        </View>
-    )
-}
-
 export function ScheduleForm({
     workspace: w,
     plan,
@@ -148,22 +102,28 @@ export function ScheduleForm({
     plan?: PlanDetail
     close?: () => void
 }) {
+    const [inviteeIds, setInviteeIds] = useState<string[]>([])
+    const [optionId, setOptionId] = useState<string>()
+    const [zones, setZones] = useState(false)
+    const [meeting, setMeeting] = useState(!!plan)
     const [title, setTitle] = useState('')
     const [mealPlace, setMealPlace] = useState<Place | undefined>(plan?.mealPlace ?? undefined)
     const schedule = useSchedule(plan)
-    const changed = mealPlace !== (plan?.mealPlace ?? undefined)
+    const changed = !!optionId || mealPlace !== (plan?.mealPlace ?? undefined)
     const invalid =
         schedule.invalidOrder ||
         (!plan && !title.trim()) ||
         Boolean(plan && ((!changed && !schedule.changed) || (plan.mealPlace && !mealPlace))) ||
         [mealPlace, schedule.place].some((p) => p && !p.placeName.trim())
     async function save() {
-        if (!plan) return w.createPlan({ title: title.trim(), mealPlace, ...schedule.values })
+        if (!plan)
+            return w.createPlan({ title: title.trim(), mealPlace, inviteeIds, ...schedule.values })
         if (
             await w.submitPlanAction({
                 kind: 'setSchedule',
-                ...schedule.changes,
-                mealPlace: changed ? mealPlace : undefined,
+                ...(schedule.changed && schedule.changes),
+                optionId,
+                mealPlace: changed && !optionId ? mealPlace : undefined,
             })
         )
             close?.()
@@ -179,21 +139,92 @@ export function ScheduleForm({
                     onChange={setTitle}
                 />
             )}
-            <Text style={styles.muted}>GMT{schedule.timeZone} · 时间与地点可稍后确定</Text>
+            <PlaceField
+                workspace={w}
+                label="用餐地点"
+                value={mealPlace}
+                change={(place) => {
+                    setOptionId(undefined)
+                    setMealPlace(place)
+                }}
+            />
+            {plan?.options
+                .filter((item) => item.id !== plan.selectedOptionId)
+                .map((item) => (
+                    <PressableFeedback
+                        key={item.id}
+                        onPress={() => {
+                            setOptionId(item.id)
+                            setMealPlace({
+                                placeName: item.placeName,
+                                address: item.address ?? undefined,
+                                coordinates: item.coordinates ?? undefined,
+                                reference: item.reference ?? undefined,
+                            })
+                        }}
+                    >
+                        <Text style={optionId === item.id ? styles.accent : styles.muted}>
+                            选用候选地点 · {item.placeName} · {item.votes} 票
+                        </Text>
+                        {!!item.address && <Text style={styles.caption}>{item.address}</Text>}
+                    </PressableFeedback>
+                ))}
+            <Action
+                variant="secondary"
+                label={'时区 · GMT' + schedule.timeZone}
+                onPress={() => setZones(true)}
+            />
+            {zones && (
+                <Sheet title="时区" close={() => setZones(false)}>
+                    {(offsets.includes(schedule.timeZone)
+                        ? offsets
+                        : [schedule.timeZone, ...offsets]
+                    ).map((offset) => (
+                        <Action
+                            key={offset}
+                            variant={offset === schedule.timeZone ? 'primary' : 'ghost'}
+                            label={'GMT' + offset}
+                            onPress={() => {
+                                schedule.setTimeZone(offset)
+                                setZones(false)
+                            }}
+                        />
+                    ))}
+                </Sheet>
+            )}
             <TimeField
+                zone={schedule.timeZone}
                 label="用餐时间"
                 value={schedule.meal}
                 change={schedule.setMeal}
                 required={!!plan?.mealAt}
             />
-            <PlaceField workspace={w} label="用餐地点" value={mealPlace} change={setMealPlace} />
-            <TimeField label="集合时间" value={schedule.meet} change={schedule.setMeet} />
-            <PlaceField
-                workspace={w}
-                label="集合地点"
-                value={schedule.place}
-                change={schedule.setPlace}
-            />
+            {!plan && (
+                <Action
+                    variant="ghost"
+                    label={meeting ? '收起集合安排' : '添加集合安排'}
+                    onPress={() => setMeeting(!meeting)}
+                />
+            )}
+            {meeting && (
+                <>
+                    <TimeField
+                        zone={schedule.timeZone}
+                        label="集合时间"
+                        value={schedule.meet}
+                        change={schedule.setMeet}
+                    />
+                    <PlaceField
+                        workspace={w}
+                        label="集合地点"
+                        value={schedule.place}
+                        change={schedule.setPlace}
+                    />
+                </>
+            )}
+            {!plan && w.friends.length > 0 && (
+                <FriendPicker friends={w.friends} selected={inviteeIds} confirm={setInviteeIds} />
+            )}
             {schedule.invalidOrder && <Text style={styles.error}>集合时间不能晚于用餐时间</Text>}
             <Action label={plan ? '保存安排' : '发起饭局'} disabled={invalid} onPress={save} />
             {close && <Action variant="ghost" label="放弃编辑" onPress={close} />}
