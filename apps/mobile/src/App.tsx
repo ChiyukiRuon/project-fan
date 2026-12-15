@@ -4,26 +4,75 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { HeroUINativeProvider, Button, Card, PressableFeedback, Surface } from 'heroui-native'
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
-import { History, Inbox, LayoutGrid, LogIn, Plus, RefreshCw, UsersRound } from 'lucide-react-native'
+import {
+    Inbox,
+    LayoutGrid,
+    Link2,
+    LogIn,
+    Plus,
+    RefreshCw,
+    Settings,
+    UserRoundPlus,
+    UsersRound,
+} from 'lucide-react-native'
 import { Uniwind } from 'uniwind'
-import { DIALOG_TITLES, NAV_TABS } from '@fan/core'
+import { DIALOG_TITLES } from '@fan/core'
+import type { CreatePlan } from '@fan/contracts'
 import { colors, fontSize, layout, radius, spacing } from '@fan/design-tokens'
 import { useWorkspace, type WorkspaceState } from '@fan/hooks'
 import { apiBaseUrl, useMobileSession } from './session'
-import { Action, Field, Panel, Portrait, Sheet, styles, Waiting } from './ui'
+import { Action, Field, Panel, Portrait, Sheet, styles, useDelayedFlag, Waiting } from './ui'
 import { Details } from './plans'
 import { Arrangements, Plans, TitleRow } from './plan-cards'
 import { ScheduleForm } from './schedule'
 import { Account } from './account'
 import { invitationToken } from './invite-link'
+import { NAV_ITEMS, NAV_TABS, type MobileTab } from './navigation'
 
 Uniwind.setTheme('light')
-const icons = { home: LayoutGrid, pending: Inbox, history: History, friends: UsersRound }
+const icons = {
+    home: LayoutGrid,
+    pending: Inbox,
+    friends: UsersRound,
+    account: Settings,
+}
 const logo = require('../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')
 type Session = ReturnType<typeof useMobileSession>
 
-function Navigation({ workspace: w }: { workspace: WorkspaceState }) {
+function useMobileWorkspace(auth: Session) {
+    const workspace = useWorkspace({
+        apiBaseUrl,
+        mobileSession: auth.session,
+        onSessionExpired: auth.expired,
+        invitationToken: auth.invitation,
+        onClearInvitation: () => auth.setInvitation(''),
+    })
+    const [account, setAccount] = useState(false)
+    const activeTab: MobileTab = account
+        ? 'account'
+        : workspace.page === 'history'
+          ? 'home'
+          : workspace.page
+
+    function openTab(tab: MobileTab) {
+        setAccount(tab === 'account')
+        workspace.navigate(tab === 'account' ? workspace.page : tab)
+    }
+
+    async function createPlan(input: CreatePlan) {
+        const created = await workspace.createPlan(input)
+        if (created) setAccount(false)
+        return created
+    }
+
+    return { ...workspace, activeTab, openTab, createPlan }
+}
+
+type MobileWorkspace = ReturnType<typeof useMobileWorkspace>
+
+function Navigation({ workspace: w }: { workspace: MobileWorkspace }) {
     const { bottom } = useSafeAreaInsets()
+    const unavailable = useDelayedFlag(!w.profile)
     return (
         <Surface
             style={[
@@ -40,8 +89,29 @@ function Navigation({ workspace: w }: { workspace: WorkspaceState }) {
                 },
             ]}
         >
-            {NAV_TABS.map(({ id, shortTitle }) => {
-                const active = w.page === id
+            {NAV_ITEMS.map((item) => {
+                const { id } = item
+                if (id === 'new') {
+                    return (
+                        <View key={id} style={{ flex: 1, alignItems: 'center' }}>
+                            <Button
+                                isIconOnly
+                                accessibilityLabel={item.title}
+                                isDisabled={unavailable}
+                                onPress={() => w.profile && w.setDialog('new')}
+                                style={{
+                                    width: 48,
+                                    height: 40,
+                                    borderRadius: radius.control,
+                                    backgroundColor: colors.accent,
+                                }}
+                            >
+                                <Plus size={24} color={colors.surface} strokeWidth={2.5} />
+                            </Button>
+                        </View>
+                    )
+                }
+                const active = w.activeTab === id
                 const Icon = icons[id]
                 const color = active ? colors.accent : colors.muted
                 const count = id === 'pending' ? w.plans?.pending.length : 0
@@ -50,7 +120,7 @@ function Navigation({ workspace: w }: { workspace: WorkspaceState }) {
                         key={id}
                         accessibilityRole="tab"
                         accessibilityState={{ selected: active }}
-                        onPress={() => w.navigate(id)}
+                        onPress={() => w.openTab(id)}
                         style={{
                             flex: 1,
                             alignSelf: 'stretch',
@@ -68,7 +138,7 @@ function Navigation({ workspace: w }: { workspace: WorkspaceState }) {
                                 fontWeight: active ? '700' : '400',
                             }}
                         >
-                            {shortTitle}
+                            {item.shortTitle}
                         </Text>
                         {!!count && (
                             <View
@@ -219,60 +289,68 @@ function Login({ auth, enter }: { auth: Session; enter: () => void }) {
     )
 }
 
-function Dashboard({ workspace: w, enter }: { workspace: WorkspaceState; enter: () => void }) {
-    const { page, groups, profile } = w
+function Dashboard({
+    workspace: w,
+    enter,
+    auth,
+}: {
+    workspace: MobileWorkspace
+    enter: () => void
+    auth: Session
+}) {
+    const { groups, profile } = w
+    const page = w.activeTab === 'account' ? 'account' : w.page
     const friends = page === 'friends'
     return (
         <>
-            <Surface
+            <View
                 style={[
                     styles.row,
-                    {
-                        backgroundColor: colors.background,
-                        borderRadius: 0,
-                        borderBottomWidth: 1,
-                        borderColor: colors.line,
-                        paddingHorizontal: 16,
-                        height: 56,
-                    },
+                    { paddingHorizontal: 16, paddingVertical: 12, minHeight: 64, gap: 4 },
                 ]}
             >
-                <Image style={{ width: 34, height: 34, borderRadius: radius.xs }} source={logo} />
-                <Text style={[styles.heading, styles.grow]}>饭计划</Text>
-                <PressableFeedback
-                    accessibilityRole="button"
-                    accessibilityLabel="设置"
-                    onPress={() => {
-                        if (profile) w.setDialog('account')
-                    }}
-                >
-                    <Portrait person={profile ?? { displayName: '我' }} />
-                </PressableFeedback>
-            </Surface>
-            <View style={[styles.row, { padding: 16 }]}>
-                <Text style={[styles.title, styles.grow]}>
-                    {NAV_TABS.find((tab) => tab.id === page)?.title}
+                <Text accessibilityRole="header" style={[styles.title, styles.grow]}>
+                    {NAV_TABS.find((tab) => tab.id === w.activeTab)?.title}
                 </Text>
-                <Button
-                    isIconOnly
-                    variant="ghost"
-                    accessibilityLabel="刷新"
-                    onPress={() => void w.run(w.refresh)}
-                >
-                    <RefreshCw size={17} color={colors.mutedStrong} />
-                </Button>
-                <Action
-                    label={friends ? '添加好友' : '发起饭局'}
-                    icon={<Plus size={17} color={colors.surface} />}
-                    disabled={!profile}
-                    onPress={() => w.setDialog(friends ? 'friend' : 'new')}
-                />
+                {page !== 'account' && (
+                    <Button
+                        isIconOnly
+                        size="sm"
+                        hitSlop={4}
+                        variant="ghost"
+                        accessibilityLabel="刷新"
+                        onPress={() => void w.run(w.refresh)}
+                    >
+                        <RefreshCw size={17} color={colors.mutedStrong} />
+                    </Button>
+                )}
+                {friends && (
+                    <Button
+                        isIconOnly
+                        size="sm"
+                        hitSlop={4}
+                        variant="ghost"
+                        accessibilityLabel="添加好友"
+                        onPress={() => profile && w.setDialog('friend')}
+                    >
+                        <UserRoundPlus size={19} color={colors.mutedStrong} />
+                    </Button>
+                )}
+                {page === 'pending' && (
+                    <Button
+                        isIconOnly
+                        size="sm"
+                        hitSlop={4}
+                        variant="ghost"
+                        accessibilityLabel="通过邀请链接加入"
+                        onPress={enter}
+                    >
+                        <Link2 size={19} color={colors.mutedStrong} />
+                    </Button>
+                )}
             </View>
             {!w.dialog && !!w.error && (
                 <Text style={[styles.error, { paddingHorizontal: 16 }]}>{w.error}</Text>
-            )}
-            {page === 'pending' && (
-                <Action variant="ghost" label="通过邀请链接加入" onPress={enter} />
             )}
             {!profile || !groups ? (
                 <View style={styles.center}>
@@ -282,17 +360,22 @@ function Dashboard({ workspace: w, enter }: { workspace: WorkspaceState; enter: 
                         <Action label="重新加载" onPress={() => w.run(w.refresh)} />
                     )}
                 </View>
-            ) : friends ? (
+            ) : friends || page === 'account' ? (
                 <ScrollView
+                    key={page}
                     contentContainerStyle={[
                         styles.stack,
                         { paddingHorizontal: 16, paddingBottom: 24 },
                     ]}
                 >
-                    <Friends workspace={w} />
+                    {friends ? (
+                        <Friends workspace={w} />
+                    ) : (
+                        <Account workspace={w} expired={auth.expired} logout={auth.logout} />
+                    )}
                 </ScrollView>
             ) : (
-                <Plans key={page} workspace={w} section={page} groups={groups} />
+                <Plans key={w.activeTab} workspace={w} section={page} groups={groups} />
             )}
             <Navigation workspace={w} />
         </>
@@ -306,18 +389,12 @@ function Workspace({ auth }: { auth: Session }) {
         setInput('')
         setPaste(true)
     }
-    const w = useWorkspace({
-        apiBaseUrl,
-        mobileSession: auth.session,
-        onSessionExpired: auth.expired,
-        invitationToken: auth.invitation,
-        onClearInvitation: () => auth.setInvitation(''),
-    })
+    const w = useMobileWorkspace(auth)
     const { dialog, preview } = w
     return (
         <>
             {auth.session ? (
-                <Dashboard workspace={w} enter={enter} />
+                <Dashboard workspace={w} enter={enter} auth={auth} />
             ) : (
                 <Login auth={auth} enter={enter} />
             )}
@@ -346,7 +423,7 @@ function Workspace({ auth }: { auth: Session }) {
             {!!dialog && (
                 <Sheet
                     title={DIALOG_TITLES[dialog]}
-                    fixedHeight={dialog === 'invite' ? 465 : dialog === 'account' ? 626 : undefined}
+                    fixedHeight={dialog === 'invite' ? 465 : undefined}
                     close={w.closeDialog}
                     error={w.error || (!auth.session ? auth.error : '')}
                 >
@@ -367,9 +444,6 @@ function Workspace({ auth }: { auth: Session }) {
                             <Waiting />
                         ) : null)}
                     {dialog === 'friend' && <AddFriend workspace={w} />}
-                    {dialog === 'account' && (
-                        <Account workspace={w} expired={auth.expired} logout={auth.logout} />
-                    )}
                     {dialog === 'new' && <ScheduleForm workspace={w} />}
                     {dialog === 'detail' && w.detail && w.profile && (
                         <Details

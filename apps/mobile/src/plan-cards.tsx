@@ -1,6 +1,23 @@
-import type { ReactNode } from 'react'
-import { FlatList, Image, Linking, StyleSheet, Text, View } from 'react-native'
-import { Card, Chip, PressableFeedback, Surface } from 'heroui-native'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Image, Linking, StyleSheet, Text, View, type FlatList } from 'react-native'
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
+import Animated, {
+    cancelAnimation,
+    clamp,
+    Easing,
+    scrollTo,
+    useAnimatedReaction,
+    useAnimatedRef,
+    useAnimatedScrollHandler,
+    useAnimatedStyle,
+    useReducedMotion,
+    useSharedValue,
+    withTiming,
+    type AnimatedRef,
+    type SharedValue,
+} from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
+import { Card, Chip, PressableFeedback, Surface, Tabs } from 'heroui-native'
 import {
     ArrowRight,
     CalendarDays,
@@ -23,17 +40,17 @@ import {
     formatWeatherSummary,
     getPlanPlaceText,
     getPlanRole,
-    getPlansForSection,
     upcoming,
     weatherAdvice,
     type PlanGroups,
     type PlanSection,
 } from '@fan/core'
-import { colors, radius, spacing, statusTones } from '@fan/design-tokens'
+import { colors, motion, radius, spacing, statusTones } from '@fan/design-tokens'
 import { useMyTravelTime, usePlanWeather, type WorkspaceState } from '@fan/hooks'
-import { Action, Panel, Portrait, styles, useDelayedFlag } from './ui'
+import { Panel, Portrait, styles, useDelayedFlag } from './ui'
 import { modes } from './account'
 import { useMapImage } from './places'
+import { EMPTY_PLAN_TITLES, PLAN_TABS, getPlanList, swipedPlanTab } from './navigation'
 
 type Api = WorkspaceState['api']
 
@@ -178,19 +195,27 @@ export function Weather({
     const content = (
         <Surface
             variant="transparent"
-            style={[styles.transparent, { minHeight: 64, gap: detail ? 2 : 3 }]}
+            style={[styles.transparent, { minHeight: detail ? 64 : 43, gap: detail ? 2 : 3 }]}
         >
             {(!pending || waiting) && (
                 <View style={styles.row}>
-                    {!detail && <CloudSun color={colors.heroEyebrow} size={16} />}
-                    <Text style={[detail ? styles.body : styles.accent, styles.grow]}>
+                    {!detail && <CloudSun color={colors.muted} size={15} />}
+                    <Text style={[detail ? styles.body : styles.muted, styles.grow]}>
                         {forecast ? formatWeatherSummary(forecast) : message}
                     </Text>
                 </View>
             )}
             {forecast && (
-                <>
-                    <Text style={styles.muted}>{weatherAdvice(forecast, plan.mealAt)}</Text>
+                <View
+                    style={
+                        detail
+                            ? { gap: 2 }
+                            : [styles.wrap, { paddingLeft: 15 + spacing.small, rowGap: 2 }]
+                    }
+                >
+                    <Text style={detail ? styles.muted : styles.caption}>
+                        {weatherAdvice(forecast, plan.mealAt)}
+                    </Text>
                     <View style={styles.wrap}>
                         {provider && <Text style={styles.caption}>和风天气</Text>}
                         {sources.map((source) =>
@@ -198,9 +223,10 @@ export function Weather({
                                 <PressableFeedback
                                     key={source}
                                     accessibilityRole="link"
-                                    onPress={() =>
+                                    onPress={(event) => {
+                                        event.stopPropagation()
                                         void Linking.openURL(source).catch(() => undefined)
-                                    }
+                                    }}
                                 >
                                     <Text
                                         style={[
@@ -220,7 +246,7 @@ export function Weather({
                             ),
                         )}
                     </View>
-                </>
+                </View>
             )}
         </Surface>
     )
@@ -255,7 +281,7 @@ function Departure({ api, plan, userId }: { api: Api; plan: PlanSummary; userId:
     )
 }
 
-function Meta({ plan }: { plan: PlanSummary }) {
+function Meta({ plan, children }: { plan: PlanSummary; children?: ReactNode }) {
     return (
         <Surface
             variant="transparent"
@@ -272,6 +298,7 @@ function Meta({ plan }: { plan: PlanSummary }) {
                 <MapPin size={15} color={colors.muted} />
                 <Text style={[styles.muted, styles.grow]}>{getPlanPlaceText(plan)}</Text>
             </View>
+            {children}
         </Surface>
     )
 }
@@ -318,7 +345,9 @@ function Banner({ workspace: w, next }: { workspace: WorkspaceState; next?: Plan
                     {next?.title ?? '和朋友一起吃顿好的'}
                 </Text>
                 {next ? (
-                    <Meta plan={next} />
+                    <Meta plan={next}>
+                        <Weather api={w.api} plan={next} />
+                    </Meta>
                 ) : (
                     <Text style={styles.muted}>发起一场新饭局，定好时间或让朋友投票选餐厅</Text>
                 )}
@@ -326,7 +355,6 @@ function Banner({ workspace: w, next }: { workspace: WorkspaceState; next?: Plan
                     <Departure api={w.api} plan={next} userId={w.profile.id} />
                 )}
             </PressableFeedback>
-            {next && <Weather api={w.api} plan={next} />}
         </Card>
     )
 }
@@ -390,33 +418,108 @@ function PlanCard({
     )
 }
 
-export function Plans({
-    workspace: w,
-    groups,
+function PlanTabs({
     section,
+    navigate,
 }: {
+    section: Exclude<PlanSection, 'pending'>
+    navigate: WorkspaceState['navigate']
+}) {
+    return (
+        <Tabs
+            value={section}
+            onValueChange={(tab) => {
+                if (tab === 'home' || tab === 'history') navigate(tab)
+            }}
+            style={{ marginBottom: spacing.md }}
+        >
+            <Tabs.List
+                accessibilityLabel="饭局状态"
+                style={{
+                    alignSelf: 'stretch',
+                    borderRadius: radius.control,
+                    backgroundColor: colors.surfaceMuted,
+                }}
+            >
+                <Tabs.Indicator
+                    style={{
+                        backgroundColor: colors.surface,
+                        borderRadius: radius.control - 3,
+                    }}
+                />
+                {PLAN_TABS.map(({ id, title }) => (
+                    <Tabs.Trigger key={id} value={id} style={{ flex: 1, minHeight: 36 }}>
+                        <Tabs.Label
+                            style={{
+                                color: section === id ? colors.accentText : colors.muted,
+                                fontWeight: '600',
+                                fontSize: 14,
+                            }}
+                        >
+                            {title}
+                        </Tabs.Label>
+                    </Tabs.Trigger>
+                ))}
+            </Tabs.List>
+        </Tabs>
+    )
+}
+
+type PlansProps = {
     workspace: WorkspaceState
     groups: PlanGroups
     section: PlanSection
+}
+
+function PlanList({
+    workspace: w,
+    groups,
+    section,
+    listRef,
+    headerHeight = 0,
+    viewportHeight,
+    headerOffset,
+}: PlansProps & {
+    listRef?: AnimatedRef<FlatList>
+    headerHeight?: number
+    viewportHeight?: number
+    headerOffset?: SharedValue<number>
 }) {
-    const plans = getPlansForSection(groups, section)
-    const next = section === 'home' ? upcoming(groups) : undefined
-    const copy = EMPTY_SECTION_COPY[section]
+    const { plans, next } = getPlanList(groups, section)
+    const active = w.page === section
+    const onScroll = useAnimatedScrollHandler((event) => {
+        if (active && headerOffset) {
+            headerOffset.value = clamp(event.contentOffset.y, 0, headerHeight)
+        }
+    })
+
     return (
-        <FlatList
-            data={plans.filter((plan) => plan.id !== next?.id)}
+        <Animated.FlatList<PlanSummary>
+            ref={listRef}
+            style={{ flex: 1 }}
+            pointerEvents={active ? 'auto' : 'none'}
+            accessibilityElementsHidden={!active}
+            importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+            onScroll={headerOffset ? onScroll : undefined}
+            scrollEventThrottle={16}
+            data={plans}
             keyExtractor={(plan) => plan.id}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+            contentContainerStyle={{
+                minHeight: viewportHeight && viewportHeight + headerHeight,
+                paddingHorizontal: 16,
+                paddingTop: headerHeight,
+                paddingBottom: 24,
+            }}
             initialNumToRender={5}
             windowSize={5}
-            ListHeaderComponent={section === 'home' ? <Banner workspace={w} next={next} /> : null}
             ListEmptyComponent={
-                next ? null : (
-                    <Panel title={copy.title}>
-                        <Text style={styles.muted}>{copy.description}</Text>
-                        {section === 'home' && (
-                            <Action label="发起饭局" onPress={() => w.setDialog('new')} />
-                        )}
+                next && section === 'home' ? (
+                    <Text style={[styles.muted, { textAlign: 'center', paddingVertical: 16 }]}>
+                        没有其他未开始的饭局
+                    </Text>
+                ) : (
+                    <Panel title={EMPTY_PLAN_TITLES[section]}>
+                        <Text style={styles.muted}>{EMPTY_SECTION_COPY[section].description}</Text>
                     </Panel>
                 )
             }
@@ -428,5 +531,142 @@ export function Plans({
                 />
             )}
         />
+    )
+}
+
+const slide = { duration: motion.durationSheet, easing: Easing.out(Easing.cubic) }
+
+function PlanPager({
+    workspace: w,
+    groups,
+    section,
+}: PlansProps & { section: 'home' | 'history' }) {
+    const { navigate } = w
+    const index = section === 'home' ? 0 : 1
+    const progress = useSharedValue(index)
+    const origin = useSharedValue(index)
+    const width = useSharedValue(1)
+    const home = useAnimatedRef<FlatList>()
+    const history = useAnimatedRef<FlatList>()
+    const headerOffset = useSharedValue(0)
+    const headerOrigin = useSharedValue(0)
+    const [headerHeight, setHeaderHeight] = useState(0)
+    const [viewportHeight, setViewportHeight] = useState(0)
+    const reducedMotion = useReducedMotion()
+    const next = upcoming(groups)
+
+    // 共用的顶部区域收起后，两页可以各自保留列表的滚动位置。
+    useAnimatedReaction(
+        () => headerOffset.value,
+        (offset, previous) => {
+            if (previous !== null && offset !== previous) {
+                scrollTo(section === 'home' ? history : home, 0, offset, false)
+            }
+        },
+    )
+
+    const scrollHeader = usePanGesture({
+        activeOffsetY: [-12, 12],
+        failOffsetX: [-12, 12],
+        maxPointers: 1,
+        onActivate: () => {
+            'worklet'
+            headerOrigin.value = headerOffset.value
+        },
+        onUpdate: ({ translationY }) => {
+            'worklet'
+            const offset = clamp(headerOrigin.value - translationY, 0, headerHeight)
+            scrollTo(section === 'home' ? home : history, 0, offset, false)
+        },
+    })
+
+    useEffect(() => {
+        progress.value = withTiming(index, slide)
+    }, [index, progress])
+
+    const swipe = usePanGesture({
+        activeOffsetX: [-12, 12],
+        failOffsetY: [-12, 12],
+        maxPointers: 1,
+        onActivate: () => {
+            'worklet'
+            cancelAnimation(progress)
+            origin.value = progress.value
+        },
+        onUpdate: ({ translationX }) => {
+            'worklet'
+            if (!reducedMotion)
+                progress.value = clamp(origin.value - translationX / width.value, 0, 1)
+        },
+        onDeactivate: ({ translationX, translationY, canceled }) => {
+            'worklet'
+            const target = canceled ? undefined : swipedPlanTab(translationX, translationY)
+            if (target && target !== section) {
+                scheduleOnRN(navigate, target)
+            } else {
+                progress.value = withTiming(index, slide)
+            }
+        },
+    })
+    const pages = useAnimatedStyle(() => ({
+        transform: [{ translateX: -progress.value * width.value }],
+    }))
+    const header = useAnimatedStyle(() => ({
+        transform: [{ translateY: -headerOffset.value }],
+    }))
+
+    return (
+        <GestureDetector gesture={swipe}>
+            <View
+                style={[styles.grow, { overflow: 'hidden' }]}
+                onLayout={(e) => {
+                    width.value = Math.max(1, e.nativeEvent.layout.width)
+                    setViewportHeight(e.nativeEvent.layout.height)
+                }}
+            >
+                <Animated.View style={[{ flex: 1, flexDirection: 'row', width: '200%' }, pages]}>
+                    {headerHeight > 0 &&
+                        PLAN_TABS.map(({ id }) => (
+                            <PlanList
+                                key={id}
+                                workspace={w}
+                                groups={groups}
+                                section={id}
+                                listRef={id === 'home' ? home : history}
+                                viewportHeight={viewportHeight}
+                                headerHeight={headerHeight}
+                                headerOffset={headerOffset}
+                            />
+                        ))}
+                </Animated.View>
+                <GestureDetector gesture={scrollHeader}>
+                    <Animated.View
+                        onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+                        style={[
+                            {
+                                position: 'absolute',
+                                left: 0,
+                                right: 0,
+                                top: 0,
+                                paddingHorizontal: 16,
+                                backgroundColor: colors.background,
+                            },
+                            header,
+                        ]}
+                    >
+                        <Banner workspace={w} next={next} />
+                        <PlanTabs section={section} navigate={navigate} />
+                    </Animated.View>
+                </GestureDetector>
+            </View>
+        </GestureDetector>
+    )
+}
+
+export function Plans({ workspace, groups, section }: PlansProps) {
+    return section === 'pending' ? (
+        <PlanList workspace={workspace} groups={groups} section={section} />
+    ) : (
+        <PlanPager workspace={workspace} groups={groups} section={section} />
     )
 }

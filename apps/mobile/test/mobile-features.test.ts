@@ -2,12 +2,63 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { projectToStaticMap } from '@fan/core'
+import type { PlanSummary } from '@fan/contracts'
+import { groupPlans, projectToStaticMap } from '@fan/core'
+import { NAV_ITEMS, NAV_TABS, getPlanList, swipedPlanTab } from '../src/navigation.ts'
 import { mapPoint } from '../src/geo.ts'
 import { invitationToken } from '../src/invite-link.ts'
 
 const id = '432ec821-3178-4f48-a3e4-94ee4443754e'
 const token = id + '.' + '351b733a-59e0-4052-aceb-fef53122aad9'
+
+test('the center action opens creation and is not a navigation destination', () => {
+    assert.equal(NAV_ITEMS[2].id, 'new')
+    assert.deepEqual(
+        NAV_TABS.map((tab) => tab.id),
+        ['home', 'pending', 'friends', 'account'],
+    )
+})
+
+test('horizontal swipes switch plan tabs but small or vertical movements do not', () => {
+    assert.equal(swipedPlanTab(-90, 8), 'history')
+    assert.equal(swipedPlanTab(90, -8), 'home')
+    assert.equal(swipedPlanTab(-12, 0), undefined)
+    assert.equal(swipedPlanTab(60, 100), undefined)
+})
+
+test('both plan tabs keep the upcoming banner without duplicating it in either list', () => {
+    const next: PlanSummary = {
+        id,
+        title: '晚饭',
+        status: 'confirmed',
+        version: 1,
+        timeZone: 'Asia/Shanghai',
+        mealAt: new Date(Date.now() + 86400000).toISOString(),
+        meetingAt: null,
+        mealPlace: null,
+        meetingPlace: null,
+        selectedOptionId: null,
+        outcome: null,
+    }
+    const draft = { ...next, id: 'draft', mealAt: null, status: 'draft' } as const
+    const cancelled = {
+        ...next,
+        id: 'cancelled',
+        status: 'cancelled',
+        outcome: 'cancelled',
+    } as const
+    const completed = { ...next, id: 'done', status: 'completed', outcome: 'completed' } as const
+    const invitation = { ...next, id: 'invite' }
+    const groups = groupPlans({
+        created: [next, cancelled],
+        joined: [draft],
+        past: [completed],
+        pending: [invitation],
+    })
+    assert.deepEqual(getPlanList(groups, 'home'), { next, plans: [draft] })
+    assert.deepEqual(getPlanList(groups, 'history'), { next, plans: [completed, cancelled] })
+    assert.deepEqual(getPlanList(groups, 'pending'), { next: undefined, plans: [invitation] })
+})
 
 test('both app links and pasted Web invitations preserve the two-part token', () => {
     for (const prefix of [
