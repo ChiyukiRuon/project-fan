@@ -17,7 +17,7 @@ struct Index {
 
     build() {
         Column() {
-            Web({ src: 'http://127.0.0.1:5173', controller: this.controller })
+            Web({ src: 'http://192.168.31.177:5173', controller: this.controller })
                 .javaScriptAccess(true)
                 .domStorageAccess(true)
                 .fileAccess(false)

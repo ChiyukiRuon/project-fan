@@ -33,13 +33,6 @@ if (process.argv.includes('--run')) {
         if (/\[Fail\]|install failed|start ability failed/i.test(output)) throw new Error(output)
         return output
     }
-    const mapped = device('fport', 'ls')
-        .split('\n')
-        .some(
-            (line) =>
-                line.trim().split(/\s+/).join(' ') === target + ' tcp:5173 tcp:5173 [Reverse]',
-        )
-    if (!mapped) device('rport', 'tcp:5173', 'tcp:5173')
     device('install', '-r', 'entry/build/default/outputs/default/entry-default-unsigned.hap')
     console.log(device('shell', 'aa', 'start', '-b', 'top.chiyukiruon.fan', '-a', 'EntryAbility'))
 }
