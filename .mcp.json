@@ -7,6 +7,12 @@
         "heroui-native": {
             "command": "npx",
             "args": ["-y", "@heroui/native-mcp@latest"]
+        },
+        "xcode": {
+            "command": "/usr/bin/xcrun",
+            "args": [
+                "mcpbridge"
+            ]
         }
     }
 }
