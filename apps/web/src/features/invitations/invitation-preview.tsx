@@ -1,4 +1,4 @@
-import { Button, Typography } from '@heroui/react'
+import { Button, Link, Typography } from '@heroui/react'
 import { Users } from 'lucide-react'
 import type { InvitationPreviewViewProps } from '@fan/core'
 import { ModalBody, ModalFooter } from '../../ui'
@@ -32,6 +32,12 @@ export function InvitationPreview({
                 </div>
             </ModalBody>
             <ModalFooter>
+                {/Android|iPhone|iPad/i.test(navigator.userAgent) &&
+                    location.pathname === '/invite' && (
+                        <Link href={'top.chiyukiruon.fan://invite' + location.hash}>
+                            在 App 打开
+                        </Link>
+                    )}
                 <Button onPress={isAuthenticated ? onJoin : onRequireAuth}>
                     {isAuthenticated ? '加入饭局' : '登录后加入'}
                 </Button>
