@@ -12,8 +12,17 @@ class MainApplication : Application(), ReactApplication {
   override val reactHost: ReactHost by lazy {
     getDefaultReactHost(
       context = applicationContext,
-      packageList = PackageList(this).packages.apply { add(FanAuthBrowserPackage()) },
-    )
+      useDevSupport = BuildConfig.DEBUG,
+      packageList = PackageList(this).packages.apply {
+        add(FanAuthBrowserPackage())
+        add(FanDevicePackage())
+      },
+    ).also { host ->
+      if (BuildConfig.DEBUG) {
+        host.devSupportManager?.devSettings?.packagerConnectionSettings?.debugServerHost =
+          "192.168.31.177:8081"
+      }
+    }
   }
 
   override fun onCreate() {

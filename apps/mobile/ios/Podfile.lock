@@ -1,4 +1,7 @@
 PODS:
+  - AMap3DMap (11.3.300):
+    - AMapFoundation (>= 1.9.0)
+  - AMapFoundation (1.9.5)
   - FBLazyVector (0.86.3)
   - hermes-engine (250829098.0.17):
     - hermes-engine/Pre-built (= 250829098.0.17)
@@ -2176,6 +2179,7 @@ PODS:
   - Yoga (0.0.0)
 
 DEPENDENCIES:
+  - AMap3DMap (= 11.3.300)
   - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - RCTDeprecation (from `../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation`)
@@ -2259,6 +2263,11 @@ DEPENDENCIES:
   - RNSVG (from `../node_modules/react-native-svg`)
   - RNWorklets (from `../node_modules/react-native-worklets`)
   - Yoga (from `../node_modules/react-native/ReactCommon/yoga`)
+
+SPEC REPOS:
+  trunk:
+    - AMap3DMap
+    - AMapFoundation
 
 EXTERNAL SOURCES:
   FBLazyVector:
@@ -2428,6 +2437,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native/ReactCommon/yoga"
 
 SPEC CHECKSUMS:
+  AMap3DMap: 9fd98e5513384849a34c56804bfcad5a425f6e1c
+  AMapFoundation: e3561d544295f0a59470cd1396985f5f7a15d8aa
   FBLazyVector: 2138c6c2ab66c31bf5754dc18097fbc498a49c7f
   hermes-engine: f950618e994e43d007f013c66a7666906b11ed29
   RCTDeprecation: 96f68ebf33f8762466b01d57d6e873c4f30efb07
@@ -2511,6 +2522,6 @@ SPEC CHECKSUMS:
   RNWorklets: 730deef032c95079b06571831e5b89f589daf494
   Yoga: 18b74b3ade30bebc1904004dfaceae1dd02a330a
 
-PODFILE CHECKSUM: ac2551b6beaa33d759522cfcb2e51b90951e09b6
+PODFILE CHECKSUM: 0699b64ae19344aa9ce4417cabc2ec9bbbd4dfaa
 
 COCOAPODS: 1.17.0

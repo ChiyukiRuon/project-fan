@@ -25,7 +25,7 @@
     },
     "version": "0.1.0",
     "scripts": {
-        "start": "react-native start --host 127.0.0.1",
+        "start": "react-native start --host 192.168.31.177",
         "android": "react-native run-android --no-packager --active-arch-only",
         "ios": "node scripts/ios.mjs",
         "harmony": "node scripts/harmony.mjs",

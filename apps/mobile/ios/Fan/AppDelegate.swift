@@ -4,39 +4,42 @@ import React_RCTAppDelegate
 import ReactAppDependencyProvider
 
 @main
-class AppDelegate: UIResponder, UIApplicationDelegate {
+class AppDelegate: UIResponder, UIApplicationDelegate {}
+
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
+  private let reactNativeDelegate = ReactNativeDelegate()
+  private lazy var reactNativeFactory = RCTReactNativeFactory(delegate: reactNativeDelegate)
 
-  var reactNativeDelegate: ReactNativeDelegate?
-  var reactNativeFactory: RCTReactNativeFactory?
+  func scene(
+    _ scene: UIScene,
+    willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions
+  ) {
+    guard let windowScene = scene as? UIWindowScene else { return }
 
-  func application(
-    _ app: UIApplication, open url: URL,
-    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-  ) -> Bool {
-    RCTLinkingManager.application(app, open: url, options: options)
-  }
+    window = UIWindow(windowScene: windowScene)
+    reactNativeDelegate.dependencyProvider = RCTAppDependencyProvider()
+#if DEBUG
+    RCTBundleURLProvider.sharedSettings().jsLocation = "192.168.31.177:8081"
+#endif
 
-  func application(
-    _ application: UIApplication,
-    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
-  ) -> Bool {
-    let delegate = ReactNativeDelegate()
-    let factory = RCTReactNativeFactory(delegate: delegate)
-    delegate.dependencyProvider = RCTAppDependencyProvider()
+    // React Native 的 Linking.getInitialURL() 从启动参数读取冷启动链接。
+    let launchOptions = connectionOptions.urlContexts.first.map {
+      [UIApplication.LaunchOptionsKey.url: $0.url]
+    }
 
-    reactNativeDelegate = delegate
-    reactNativeFactory = factory
-
-    window = UIWindow(frame: UIScreen.main.bounds)
-
-    factory.startReactNative(
+    reactNativeFactory.startReactNative(
       withModuleName: "Fan",
       in: window,
       launchOptions: launchOptions
     )
+  }
 
-    return true
+  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    for context in URLContexts {
+      _ = RCTLinkingManager.application(.shared, open: context.url, options: [:])
+    }
   }
 }
 

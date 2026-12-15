@@ -15,6 +15,7 @@ if linkage != nil
 end
 
 target 'Fan' do
+  pod 'AMap3DMap', '11.3.300'
   config = use_native_modules!
 
   use_react_native!(
@@ -30,5 +31,20 @@ target 'Fan' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+  end
+end
+
+# MAMapKit 11.3.300 ships only an arm64 device binary.
+post_integrate do |installer|
+  installer.aggregate_targets.each do |target|
+    next unless target.name == 'Pods-Fan'
+    target.xcconfigs.each_key do |configuration|
+      path = target.xcconfig_path(configuration)
+      config = File.read(path).gsub("EXCLUDED_ARCHS[sdk=iphonesimulator*] = arm64", "")
+      config.gsub!(/-framework "(?:AMapFoundationKit|MAMapKit)"/, '')
+      config.sub!(/^OTHER_LDFLAGS = /, 'OTHER_LDFLAGS = $(FAN_MAP_FLAGS) ')
+      config << "\nFAN_MAP_FLAGS[sdk=iphoneos*] = -framework AMapFoundationKit -framework MAMapKit\n"
+      File.write(path, config)
+    end
   end
 end

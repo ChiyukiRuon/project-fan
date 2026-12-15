@@ -3,6 +3,9 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 react {
+    // pnpm 将 Hermes 编译器安装在 React Native 的依赖目录中。
+    def rnModules = reactNativeDir.get().asFile.canonicalFile.parentFile
+    hermesCommand = new File(rnModules, "hermes-compiler/hermesc/%OS-BIN%/hermesc").absolutePath
     autolinkLibrariesWithApp()
 }
 
@@ -34,10 +37,20 @@ android {
         applicationId "top.chiyukiruon.fan"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        manifestPlaceholders.amapKey = providers.exec {
+            commandLine 'node', file('../../scripts/map-key.mjs'), 'android'
+        }.standardOutput.asText.get()
         versionCode 1
         versionName "1.0"
     }
     buildTypes {
+        // 真机局域网联调包内置 JS，沿用已在高德登记的调试签名。
+        lan {
+            initWith release
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+            manifestPlaceholders.usesCleartextTraffic = "true"
+        }
         release {
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
@@ -46,6 +59,7 @@ android {
 }
 
 dependencies {
+    implementation("com.amap.api:3dmap-location-search:11.3.100_loc11.3.101_sea9.8.1")
     implementation("androidx.browser:browser:1.9.0")
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
