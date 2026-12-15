@@ -166,6 +166,7 @@ function MemberList({ workspace: w, plan, travel, onInvite }: { travel?: Travel 
             {!!travel?.syncError && <Text style={styles.error}>{travel.syncError}</Text>}
             {list.map((member) => {
                 const mine = member.userId === me
+                const canEditTravel = mine && !!travel
                 const known = w.friends.find((item) => item.id === member.userId)
                 const time =
                     member.response === 'accepted'
@@ -182,10 +183,22 @@ function MemberList({ workspace: w, plan, travel, onInvite }: { travel?: Travel 
                             }}
                         />
                         <View style={styles.grow}>
-                            <Text style={styles.body}>
-                                {mine ? '我' : name}
-                                {member.userId === plan.ownerId ? ' · 发起人' : ''}
-                            </Text>
+                            <View style={[styles.wrap, { rowGap: 4 }]}>
+                                <Text style={styles.body}>
+                                    {mine ? '我' : name}
+                                    {member.userId === plan.ownerId ? ' · 发起人' : ''}
+                                </Text>
+                                {!time && !canEditTravel && (
+                                    <Chip
+                                        size="sm"
+                                        style={{ alignSelf: 'center', backgroundColor: tone.bg }}
+                                    >
+                                        <Chip.Label style={{ color: tone.fg }}>
+                                            {MEMBER_RESPONSE_LABELS[member.response]}
+                                        </Chip.Label>
+                                    </Chip>
+                                )}
+                            </View>
                             {time && (
                                 <>
                                     <Text style={styles.accent}>
@@ -204,35 +217,25 @@ function MemberList({ workspace: w, plan, travel, onInvite }: { travel?: Travel 
                                 </>
                             )}
                         </View>
-                        <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                            {mine && travel ? (
-                                <Action
-                                    small
-                                    variant="secondary"
-                                    label={time ? '更新行程' : '行程时间'}
-                                    onPress={() => setEditor(true)}
-                                />
-                            ) : (
-                                !time && (
-                                    <Chip size="sm" style={{ backgroundColor: tone.bg }}>
-                                        <Chip.Label style={{ color: tone.fg }}>
-                                            {MEMBER_RESPONSE_LABELS[member.response]}
-                                        </Chip.Label>
-                                    </Chip>
-                                )
-                            )}
-                            {!mine && !known && (
-                                <Action
-                                    small
-                                    variant="ghost"
-                                    label="添加好友"
-                                    onPress={() => {
-                                        setError('')
-                                        setFriend({ id: member.userId, name })
-                                    }}
-                                />
-                            )}
-                        </View>
+                        {canEditTravel && (
+                            <Action
+                                small
+                                variant="secondary"
+                                label={time ? '更新行程' : '行程时间'}
+                                onPress={() => setEditor(true)}
+                            />
+                        )}
+                        {!mine && !known && (
+                            <Action
+                                small
+                                variant="ghost"
+                                label="添加好友"
+                                onPress={() => {
+                                    setError('')
+                                    setFriend({ id: member.userId, name })
+                                }}
+                            />
+                        )}
                     </View>
                 )
             })}
