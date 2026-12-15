@@ -112,7 +112,7 @@ Web 端采用分层 + 按业务域（Feature-Sliced）的组织方式，视图�
 
 ## React Native 接入边界
 
-`apps/mobile` 已直接依赖五个共享工作区包，后续编写 React Native 手机版可直接复用所有无 DOM 依赖的定义、逻辑与状态 Hook：
+`apps/mobile` 的 [React Native 客户端](mobile.md) 直接使用以下五个工作区包。它们提供无 DOM 依赖的定义、逻辑与状态 Hook。
 
 - `@fan/contracts`：计划、详情、邀请、环境服务和动作类型定义。
 - `@fan/client` 支持 `createClient(base, token)` 和自动换取 Bearer 的同源浏览器模式 `createClient('', { userId })`。原生端传入设备可达的绝对地址。客户端自动携带计划版本，遇 `stale_version` 需刷新详情并由用户确认重试。

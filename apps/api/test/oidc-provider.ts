@@ -4,10 +4,14 @@ import { digest } from '../src/db.ts'
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
-export async function startProvider(origin: string, secret?: string, trailingSlash = false) {
+export async function startProvider(
+    origin: string,
+    secret?: string,
+    trailingSlash = false,
+    redirect = origin + '/v1/auth/rauthy/callback',
+) {
     const app = Fastify()
     const { publicKey, privateKey } = generateKeyPairSync('ed25519')
-    const redirect = origin + '/v1/auth/rauthy/callback'
     const codes = new Map<string, URLSearchParams>()
     const profile = {
         sub: 'fan-user',

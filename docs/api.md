@@ -16,6 +16,19 @@ Web 与 API 使用同一源。浏览器发起登录、换取令牌和退出时�
 
 `X-Fan-User` 使用当前标签页从会话接口取得的 userId。服务端校验它与 Cookie 对应的账号是否一致，防止其他标签页换人后误操作。业务请求无需携带该字段。
 
+### 移动端登录
+
+[iOS 和 Android](mobile.md) 使用应用内系统授权窗口打开 Rauthy 授权页。开启 Rauthy 后可调用下列接口。所有请求均使用 POST，响应禁止缓存。
+
+| 路径 | 请求和响应 |
+| --- | --- |
+| `/v1/auth/mobile/login` | 无请求体。返回授权地址 `url` 和 PKCE 校验值 `verifier`，应用单独存储校验值 |
+| `/v1/auth/mobile/callback` | 提交 `{ url, verifier }`。url 为收到的完整回调地址。服务端核对回调前缀并一次性消费 10 分钟内的 state 和校验值，向 Rauthy 换码、验签，返回 `{ userId, mobileSession }` |
+| `/v1/auth/mobile/token` | 提交 `{ userId, mobileSession }` 换取 900 秒有效的 Bearer 令牌，成功时将会话延长到 30 天后 |
+| `/v1/auth/mobile/logout` | 提交 `{ userId, mobileSession }`，撤销该设备会话及关联令牌，返回 204 |
+
+移动端和 Web 共用身份绑定和会话表。移动端的挑战记录及会话摘要输入使用独立的 `mobile:` 前缀。业务请求只携带短期 Bearer 令牌。请勿记录授权地址、回调参数、校验值或会话凭证。
+
 ## MCP 设置
 
 使用当前账号的饭计划访问令牌请求以下接口。响应禁止缓存。MCP Token 不能代替登录令牌，当前尚未提供 MCP 工具服务。

@@ -3,6 +3,18 @@ export interface LoginProviderInfo {
     name: string
 }
 
+export const mobileCallback = 'top.chiyukiruon.fan://auth/callback'
+
+export interface MobileLogin {
+    url: string
+    verifier: string
+}
+
+export interface MobileSession {
+    userId: string
+    mobileSession: string
+}
+
 export interface BrowserSessionStatus {
     providers: LoginProviderInfo[]
     webOrigin?: string

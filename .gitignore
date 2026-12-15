@@ -66,3 +66,14 @@ xcuserdata/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# HarmonyOS 与原生构建缓存
+oh_modules/
+.hvigor/
+**/harmony/local.properties
+*.p7b
+*.cer
+*.hap
+*.app
+**/ios/*.xcworkspace/xcshareddata/
+apps/mobile/uniwind-types.d.ts

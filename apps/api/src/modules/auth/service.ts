@@ -11,10 +11,10 @@ export function authService(db: Database) {
         session(session?: string) {
             return session ? db.transaction((sql) => repository.browserUserId(sql, session)) : null
         },
-        async login(provider: LoginProvider, callback: URL) {
+        async login(provider: LoginProvider, callback: URL, scope = provider.id) {
             const challenge = await provider.start(callback).catch(() => null)
             if (!challenge) throw new Failure(503, 'login_unavailable')
-            await db.transaction((sql) => repository.storeLogin(sql, provider.id, challenge))
+            await db.transaction((sql) => repository.storeLogin(sql, scope, challenge))
             return { url: challenge.url, verifier: challenge.verifier }
         },
         // Consume the browser-bound request exactly once, before contacting the token endpoint.
@@ -22,6 +22,28 @@ export function authService(db: Database) {
             return db.transaction((sql) =>
                 repository.consumeLogin(sql, provider.id, state, verifier),
             )
+        },
+        async completeMobileLogin(provider: LoginProvider, url: URL, verifier: string) {
+            const state = url.searchParams.get('state')
+            if (!state) throw new Failure(400, 'invalid_request')
+            const nonce = await db.transaction((sql) =>
+                repository.consumeLogin(sql, 'mobile:' + provider.id, state, verifier),
+            )
+            if (!nonce) throw new Failure(401, 'unauthorized')
+            const identity = await provider.exchange(url, { state, nonce, verifier }).catch(() => {
+                throw new Failure(401, 'unauthorized')
+            })
+            const mobileSession = randomBytes(32).toString('base64url')
+            return db.transaction(async (sql) => {
+                const userId = await syncIdentity(sql, identity)
+                await repository.rotateBrowserSession(
+                    sql,
+                    userId,
+                    'mobile:' + mobileSession,
+                    browserSessionSeconds,
+                )
+                return { userId, mobileSession }
+            })
         },
         async completeLogin(
             provider: LoginProvider,

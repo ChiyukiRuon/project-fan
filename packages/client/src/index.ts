@@ -1,5 +1,6 @@
 import type {
     AccessToken,
+    MobileSession,
     Coordinates,
     CreatePlan,
     InviteLink,
@@ -35,17 +36,28 @@ type Transport = (
     },
 ) => Promise<Response>
 
-function browserToken(base: string, userId: string, transport: Transport) {
+function sessionToken(
+    base: string,
+    session: { userId: string } | MobileSession,
+    transport: Transport,
+) {
     let cached: { token: string; refreshAt: number } | undefined
     let pending: Promise<string> | undefined
 
     async function exchange() {
         const started = Date.now()
-        const response = await transport(base + '/v1/auth/token', {
-            method: 'POST',
-            headers: { 'x-fan-user': userId },
-            credentials: 'same-origin',
-        })
+        const mobile = 'mobileSession' in session
+        const response = await transport(
+            base + (mobile ? '/v1/auth/mobile/token' : '/v1/auth/token'),
+            {
+                method: 'POST',
+                headers: mobile
+                    ? { 'Content-Type': 'application/json' }
+                    : { 'x-fan-user': session.userId },
+                credentials: mobile ? 'omit' : 'same-origin',
+                ...(mobile && { body: JSON.stringify(session) }),
+            },
+        )
         if (response.status === 401) throw new Error('unauthorized')
         if (!response.ok) throw new Error('session_unavailable')
         const { accessToken, expiresIn }: AccessToken = await response.json()
@@ -64,11 +76,11 @@ function browserToken(base: string, userId: string, transport: Transport) {
 
 export function createClient(
     base: string,
-    session: string | { userId: string },
+    session: string | { userId: string } | MobileSession,
     transport: Transport = fetch,
 ) {
     const getToken =
-        typeof session === 'string' ? () => session : browserToken(base, session.userId, transport)
+        typeof session === 'string' ? () => session : sessionToken(base, session, transport)
     async function request<T>(
         path: string,
         body?: unknown,

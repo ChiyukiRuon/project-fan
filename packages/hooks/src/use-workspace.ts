@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@fan/client'
-import type { CreatePlan, InvitePreview, PlanAction } from '@fan/contracts'
+import type { CreatePlan, InvitePreview, MobileSession, PlanAction } from '@fan/contracts'
 import { getErrorText, type DialogId, type NavTabId } from '@fan/core'
 import { useDashboard } from './use-dashboard.ts'
 import { usePlanDetail } from './use-plan-detail.ts'
 
 export interface WorkspaceAdapter {
     token?: string
+    mobileSession?: MobileSession
     browserUserId?: string
     onSessionExpired?: () => void
     apiBaseUrl: string
@@ -16,16 +17,21 @@ export interface WorkspaceAdapter {
 
 export function useWorkspace({
     token = '',
+    mobileSession,
     browserUserId,
     onSessionExpired,
     apiBaseUrl,
     invitationToken,
     onClearInvitation,
 }: WorkspaceAdapter) {
-    const authenticated = Boolean(token || browserUserId)
+    const authenticated = Boolean(token || browserUserId || mobileSession)
     const api = useMemo(
-        () => createClient(apiBaseUrl, browserUserId ? { userId: browserUserId } : token),
-        [apiBaseUrl, token, browserUserId],
+        () =>
+            createClient(
+                apiBaseUrl,
+                mobileSession ?? (browserUserId ? { userId: browserUserId } : token),
+            ),
+        [apiBaseUrl, token, browserUserId, mobileSession],
     )
     const { plans, groups, friends, addPlanFriend, refresh, profile, routePreference } =
         useDashboard(api, onSessionExpired)
