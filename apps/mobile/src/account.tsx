@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import { Button, Spinner, Switch } from 'heroui-native'
 import { Bike, BusFront, Car, Footprints } from 'lucide-react-native'
-import { routeModes, type McpSettings, type RouteMode } from '@fan/contracts'
+import { mcpPath, routeModes, type McpSettings, type RouteMode } from '@fan/contracts'
 import { getErrorText } from '@fan/core'
 import { colors, radius } from '@fan/design-tokens'
 import type { WorkspaceState } from '@fan/hooks'
+import { apiBaseUrl } from './session'
 import { Action, CopyAction, Panel, Portrait, styles, useDelayedFlag } from './ui'
 
 export const modes = {
@@ -67,9 +68,11 @@ function McpPanel({ api, expired }: { api: WorkspaceState['api']; expired: () =>
         const previous = cache.get(api)
         api.mcpSettings().then(
             (result) => {
-                if (cache.get(api) !== previous) return
-                cache.set(api, result)
-                if (active) setSettings(result)
+                if (!active) return
+                const current = cache.get(api)
+                const next = current && current !== previous ? current : result
+                cache.set(api, next)
+                setSettings(next)
             },
             (err) => {
                 if (!active) return
@@ -131,20 +134,21 @@ function McpPanel({ api, expired }: { api: WorkspaceState['api']; expired: () =>
                     ) : null}
                 </View>
             </View>
-            <Text style={[styles.muted, { minHeight: 20 }]}>
-                {settings
-                    ? settings.enabled
-                        ? '关闭后，当前 Token 将立即失效。'
-                        : '开启后生成 MCP 专用 Token。'
-                    : error}
-            </Text>
-            {settings && !!error && <Text style={styles.error}>{error}</Text>}
-            {settings?.enabled && (
+            {!!error && <Text style={styles.error}>{error}</Text>}
+            {settings?.enabled ? (
                 <>
-                    <Text selectable={visible} style={styles.body}>
-                        {visible ? settings.token : '••••••••••••••••'}
+                    <Text style={styles.muted}>
+                        关闭后 Token 立即失效。
                     </Text>
-                    <View style={styles.wrap}>
+                    <View style={styles.row}>
+                        <Text style={[styles.muted, styles.grow]}>Streamable HTTP</Text>
+                        <CopyAction label="复制地址" value={apiBaseUrl + mcpPath} />
+                    </View>
+                    <Text selectable style={styles.body}>
+                        {apiBaseUrl + mcpPath}
+                    </Text>
+                    <View style={styles.row}>
+                        <Text style={[styles.muted, styles.grow]}>Bearer Token</Text>
                         <Action
                             small
                             variant="ghost"
@@ -153,6 +157,15 @@ function McpPanel({ api, expired }: { api: WorkspaceState['api']; expired: () =>
                         />
                         <CopyAction label="复制 Token" value={settings.token} sensitive />
                     </View>
+                    <Text selectable={visible} style={styles.body}>
+                        {visible ? settings.token : '••••••••••••••••'}
+                    </Text>
+                </>
+            ) : (
+                <>
+                    <Text style={styles.muted}>
+                        开启后生成 MCP 专用 Token。
+                    </Text>
                 </>
             )}
         </Panel>

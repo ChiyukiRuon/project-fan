@@ -31,12 +31,50 @@ Web 与 API 使用同一源。浏览器发起登录、换取令牌和退出时�
 
 ## MCP 设置
 
-使用当前账号的饭计划访问令牌请求以下接口。响应禁止缓存。MCP Token 不能代替登录令牌，当前尚未提供 MCP 工具服务。
+使用当前账号的饭计划访问令牌请求以下接口。响应禁止缓存。MCP Token 仅用于下方的工具服务，无法调用登录、设置或其他业务接口。
 
 | 方法与路径 | 说明 |
 | --- | --- |
 | GET /v1/me/mcp | 默认返回 `{ enabled: false }`。开启后返回 `{ enabled: true, token }` |
 | POST /v1/me/mcp | 请求体为 `{ enabled: boolean }`，返回更新后的设置。重复开启保留现有 Token，关闭后立即撤销，再次开启会生成新 Token |
+
+## MCP 工具服务
+
+1. 登录饭计划，在「设置」中开启 MCP。复制服务地址和 Token。
+2. 在支持 **Streamable HTTP** 和 Bearer 鉴权的 MCP 客户端中添加服务。Web 开发地址默认为 `http://127.0.0.1:5173/v1/mcp`，也可直连 API 的 `http://127.0.0.1:3000/v1/mcp`。跨设备使用时，请改用客户端能访问的 HTTPS 地址。
+3. 若客户端提供 Bearer Token 输入框，直接粘贴 Token。若使用自定义请求头，填写 `Authorization: Bearer <MCP Token>`。不要把凭证写进 URL、对话或仓库。
+4. 连接后可先尝试「列出我待响应的饭局」。持有 Token 的客户端也能创建、修改、取消饭局和邀请好友，请只授权可信客户端，建议开启写操作确认。退出登录不会撤销 Token。关闭 MCP 后，新请求立即返回 401。
+
+服务与 API 一起启动，无需单独运行进程。每个请求都要携带 Token。服务支持 `server/discover` 和旧版 `initialize` 握手，通过 `tools/list` 发现工具，通过 `tools/call` 调用。使用 POST 发送 JSON，请求头包含 `Accept: application/json, text/event-stream`。不提供独立的 GET 事件流。携带 `Origin` 时必须匹配 `PUBLIC_URL` 的源，主机名应使用配置的公开域名、localhost 或 IP 地址。
+
+| 工具 | 参数与用途 |
+| --- | --- |
+| `get_profile` | 无参数，查看当前账号的好友 ID、昵称和交通偏好 |
+| `list_friends` | 无参数，获取可邀请的好友列表 `friends` |
+| `list_plans` | 可选 `participants: true`，返回[四组饭局](#我的计划) |
+| `get_plan` | 传 `id`，查看有权访问的详情、版本和候选地点 |
+| `create_plan` | 见[创建与邀请](#创建与邀请)，最少传 `{"title":"周末聚餐"}`。填写 `inviteeIds` 会立即发送邀请 |
+| `plan_action` | 传饭局 `id` 和包含 `kind`、`version` 的 `action`，支持[全部七种动作](#操作) |
+| `get_invite_link` | 传饭局 `id`，返回当前成员的分享链接 `url`。仅限已加入且未结束的饭局 |
+| `reset_invite_link` | 传饭局 `id`，重置邀请入口并返回新链接 `url`。仅发起人可操作，所有成员之前分享的链接和二维码立即失效 |
+| `join_by_invite_link` | 传完整邀请链接 `url`，当前账号加入后返回饭局 `id` 和 `version`。重复加入不增加版本 |
+| `list_travel_times` | 传 `id` 和当前的 `optionId`，获取已共享的行程 `travelTimes` |
+| `search_places` | 例如 `{"query":{"keyword":"火锅","city":"杭州"}}`，返回 `places` |
+| `estimate_routes` | 传 `origin`、`destination` 和 `mode`，返回 `routes`，不会共享行程 |
+| `get_weather` | 传 `coordinates`、`date` 和可选的 `mealAt`，查看带来源的预报 |
+
+要获取邀请链接，先从 `list_plans` 找到饭局 `id`，再调用 `get_invite_link`。持有链接的人可以加入饭局，请仅分享给受邀者。通过链接加入时，`join_by_invite_link` 只接受当前 `PUBLIC_URL` 对应的完整链接，请保留 `#` 和后面的全部内容。
+
+收到应用内好友邀请时，先用 `get_plan` 核对饭局和当前版本。用户确认接受后，用下列参数调用 `plan_action`。将示例 ID 和版本替换为查询结果。
+
+```json
+{
+    "id": "e9c1a88a-fae9-4206-b171-c58f6c81873c",
+    "action": { "kind": "respond", "version": 2, "response": "accepted" }
+}
+```
+
+业务失败时工具返回 `isError: true`，文本中包含业务错误码。遇到 `stale_version` 应重新获取详情并核对变化，避免自动覆盖他人的修改。地点、路线和天气查询会将相应查询参数发送给已配置的[环境服务](#环境服务)，未配置时返回 `environment_unavailable`，仍可手填地点创建饭局。
 
 ## 计划接口示例
 

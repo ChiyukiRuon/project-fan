@@ -10,16 +10,19 @@ export async function shareTags(sql: Sql, user: string, id: string) {
     return repository.shareTags(sql, plan.id, user)
 }
 
+export function inviteUrl(origin: string, id: string, tag: string) {
+    return new URL('/invite#' + id + '.' + tag, origin).href
+}
+
 export async function createLink(
     origin: string,
     share: Awaited<ReturnType<typeof shareTags>>,
 ): Promise<InviteLink> {
     const { id, linkTag, qrTag } = share
-    const link = (tag: string) => new URL('/invite#' + id + '.' + tag, origin).href
     return {
         id,
-        url: link(linkTag),
-        qrCode: await QRCode.toDataURL(link(qrTag), { width: 384 }),
+        url: inviteUrl(origin, id, linkTag),
+        qrCode: await QRCode.toDataURL(inviteUrl(origin, id, qrTag), { width: 384 }),
     }
 }
 

@@ -13,7 +13,7 @@
 | apps/web | React、TypeScript、HeroUI、Vite，适配桌面和手机浏览器 |
 | apps/mobile | [移动端开发与模拟器](docs/mobile.md)，iOS 26+ 和 Android 使用 React Native、HeroUI Native，鸿蒙使用 ArkWeb |
 
-[Rauthy 登录配置](docs/web.md#rauthy-登录) · [后端与数据库设计](docs/architecture.md) · [接口和联调示例](docs/api.md) · [数据库结构](apps/api/schema.sql)
+[Rauthy 登录配置](docs/web.md#rauthy-登录) · [后端与数据库设计](docs/architecture.md) · [接口和联调示例](docs/api.md) · [MCP 客户端接入](docs/api.md#mcp-工具服务) · [数据库结构](apps/api/schema.sql)
 
 ## 本地开发
 

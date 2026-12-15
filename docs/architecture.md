@@ -15,6 +15,7 @@
 | 目录 | 负责的功能 |
 | --- | --- |
 | `auth/` | 第三方登录适配、浏览器会话、Bearer 令牌签发与校验、退出 |
+| `mcp/` | Streamable HTTP 接入、MCP Token 鉴权与饭局工具注册 |
 | `users/` | 用户资料、头像链接同步、单向好友 |
 | `plans/` | 计划创建与查询、好友邀请、成员响应、投票、状态变更、事件和提醒 |
 | `invitations/` | 分享链接与二维码、匿名预览、加入和重置入口 |
@@ -31,7 +32,9 @@
 
 [令牌模块](../apps/api/src/modules/auth/tokens.ts) 独立于 Fastify 和具体的登录服务。服务端可用 `issueToken` 为已验证的本地用户签发令牌，使用 `parseBearer` 解析请求头，在事务中通过 `verifyToken` 取得用户 ID，并通过 `revokeToken` 撤销单个令牌。
 
-[MCP 凭证模块](../apps/api/src/modules/auth/mcp.ts) 使用独立的 `verifyMcpToken` 校验凭证。启用时为账号生成随机值，结合用户 ID 和服务端密钥计算 HMAC-SHA256，使用户能在设置中再次查看相同的 Token。关闭时删除随机值。当前只开放[凭证管理接口](api.md#mcp-设置)，尚未注册 MCP 工具端点。
+[MCP 凭证模块](../apps/api/src/modules/auth/mcp.ts) 使用独立的 `verifyMcpToken` 校验凭证。启用时为账号生成随机值，结合用户 ID 和服务端密钥计算 HMAC-SHA256，使用户能在设置中再次查看相同的 Token。关闭时删除随机值。[凭证管理接口](api.md#mcp-设置)使用饭计划的短期访问令牌。
+
+[MCP 路由](../apps/api/src/modules/mcp/routes.ts)在每次请求时校验独立的 MCP Token，再由[官方 TypeScript SDK](https://ts.sdk.modelcontextprotocol.io/v2/protocol-versions)处理协议协商和工具调用。两种协议版本都使用无状态 HTTP，每次请求只绑定一个经验证的账号。[工具实现](../apps/api/src/modules/mcp/server.ts)复用业务模块的参数校验、权限、事务和天气缓存。写入失败时先回滚事务，再返回工具错误。
 
 可通过 `MCP_TOKEN_SECRET` 指定至少 32 个字符的随机密钥。未配置时，首次签发会在 `apps/api/.mcp-signing.key` 生成本机密钥。多个 API 实例需配置相同密钥。更换密钥并重启后，旧 Token 失效。重新运行 `pnpm dev` 会随测试库重建清空 MCP 设置。
 

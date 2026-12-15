@@ -10,6 +10,7 @@ import type {
     WeatherQuery,
     WeatherForecast,
 } from '@fan/contracts'
+import { createWeatherCache } from '@fan/core'
 import { Failure } from '../../shared/failure.ts'
 
 export type Provider<Input, Output> = (input: Input, signal: AbortSignal) => Promise<Output>
@@ -56,6 +57,8 @@ export function createEnvironment(providers: Partial<Providers> = {}, timeoutMs 
         if (missing) return null
         throw new EnvironmentUnavailable()
     }
+    const weather = (input: WeatherQuery) => run(providers.weather, input)
+    const cachedWeather = createWeatherCache(weather)
     return {
         convertGps: (input: Coordinates) => run(providers.convertGps, input),
         city: (input: Coordinates) => run(providers.city, input),
@@ -63,7 +66,12 @@ export function createEnvironment(providers: Partial<Providers> = {}, timeoutMs 
         places: (input: PlaceSearch) => run(providers.places, input),
         map: (input: MapQuery) => run(providers.map, input),
         routes: (input: RouteQuery) => run(providers.routes, input),
-        weather: (input: WeatherQuery) => run(providers.weather, input),
+        weather,
+        async forecast(input: WeatherQuery) {
+            const result = await cachedWeather(input)
+            if (!result) throw new Failure(404, 'forecast_unavailable')
+            return { ...result.forecast, validForMs: Math.max(0, result.expiresAt - Date.now()) }
+        },
     }
 }
 export type EnvironmentService = ReturnType<typeof createEnvironment>

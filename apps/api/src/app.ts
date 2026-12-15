@@ -6,6 +6,7 @@ import { registerAuthRoutes } from './modules/auth/routes.ts'
 import { registerEnvironmentRoutes } from './modules/environment/routes.ts'
 import { createEnvironment } from './modules/environment/service.ts'
 import { registerInvitationRoutes } from './modules/invitations/routes.ts'
+import { registerMcpRoutes } from './modules/mcp/routes.ts'
 import { registerPlanRoutes } from './modules/plans/routes.ts'
 import { registerTravelRoutes } from './modules/travel-times/routes.ts'
 import { registerUserRoutes } from './modules/users/routes.ts'
@@ -21,6 +22,7 @@ export function buildApp(
     const app = Fastify()
     registerErrorHandler(app)
     const session = registerAuthRoutes(app, db, origin, providers)
+    registerMcpRoutes(app, db, origin, environment)
     registerEnvironmentRoutes(app, session, environment)
     registerUserRoutes(app, session)
     registerPlanRoutes(app, session)

@@ -51,6 +51,7 @@
 }
 
 .tokenRow {
+    min-height: 40px;
     background: var(--surface);
     border-radius: var(--radius-control);
     padding: 4px 4px 4px 12px;

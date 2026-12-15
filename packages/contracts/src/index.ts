@@ -28,6 +28,7 @@ export interface AccessToken {
 }
 
 export type McpSettings = { enabled: false } | { enabled: true; token: string }
+export const mcpPath = '/v1/mcp'
 
 export const transitions = {
     draft: ['discussing', 'confirmed', 'cancelled'],

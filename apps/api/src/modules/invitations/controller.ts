@@ -3,14 +3,10 @@ import { z } from 'zod'
 import type { Database } from '../../db.ts'
 import { idParams } from '../../shared/schema.ts'
 import type { Session } from '../auth/session.ts'
+import { invitationToken } from './schema.ts'
 import * as invitations from './service.ts'
 
-const invitation = z.strictObject({
-    token: z
-        .string()
-        .transform((value) => value.split('.'))
-        .pipe(z.tuple([z.uuid(), z.uuid()])),
-})
+const invitation = z.strictObject({ token: invitationToken })
 
 export function invitationsController(db: Database, { authenticated }: Session, origin: string) {
     return {
