@@ -224,9 +224,16 @@ test('plan lifecycle', async (t) => {
             assert.equal(detail.version, accepted.version)
             assert.ok(!JSON.stringify(detail).includes('112.3456'))
 
+            const unchanged = await host.act(accepted, {
+                kind: 'setSchedule',
+                mealPlace: placeResult,
+            })
+            assert.equal(unchanged.selectedOptionId, option)
+            assert.deepEqual(await host.travelTimes(id, option), saved)
+
             // A slow result must not replace times for a newly selected restaurant.
             beforeReturn = async () => {
-                await host.act(accepted, { kind: 'confirm', mealPlace: { placeName: '手填餐厅' } })
+                await host.act(unchanged, { kind: 'confirm', mealPlace: { placeName: '手填餐厅' } })
             }
             await assert.rejects(member.shareTravelTime(id, option, drive), /destination_changed/)
             beforeReturn = async () => {}
@@ -341,6 +348,79 @@ test('plan lifecycle', async (t) => {
         assert.deepEqual(await list('guest'), [])
         assert.deepEqual(await list('owner'), [added])
     })
+    await t.test('only the accepted owner can be a member without an inviter', async () => {
+        await assert.rejects(
+            query("INSERT INTO plans(owner_id,title) VALUES ($1,'缺少发起人')", [owner]),
+            { code: '23503', constraint: 'plans_owner_member' },
+        )
+        const { id } = await request('owner', '', 201, { title: '成员约束', inviteeIds: [guest] })
+        await assert.rejects(query('UPDATE plans SET owner_id=$2 WHERE id=$1', [id, guest]), {
+            code: '23503',
+            constraint: 'plans_owner_member',
+        })
+        await assert.rejects(
+            query("UPDATE plan_members SET response='declined' WHERE plan_id=$1 AND user_id=$2", [
+                id,
+                owner,
+            ]),
+            { code: '23514' },
+        )
+        await assert.rejects(
+            query(
+                `UPDATE plan_members SET response='accepted',responded_at=now(),inviter_id=NULL,
+                   invite_method=NULL WHERE plan_id=$1 AND user_id=$2`,
+                [id, guest],
+            ),
+            { code: '23505' },
+        )
+        await assert.rejects(
+            query(
+                `UPDATE plan_members SET inviter_id=$2,invite_method='friend'
+                   WHERE plan_id=$1 AND user_id=$3`,
+                [id, guest, owner],
+            ),
+            { code: '23503', constraint: 'plans_owner_member' },
+        )
+        await assert.rejects(
+            query("UPDATE plan_events SET kind='unknown' WHERE plan_id=$1", [id]),
+            { code: '23514' },
+        )
+    })
+    await t.test(
+        'one option per provider reference preserves the first proposal and votes',
+        async () => {
+            const host = testClient(app, 'owner')
+            const member = testClient(app, 'guest')
+            const manual = { placeName: placeResult.placeName }
+            const plan = await host.create({
+                title: '地点去重',
+                inviteeIds: [guest],
+                options: [placeResult, placeResult, manual, manual],
+            })
+            const initial = await host.detail(plan.id)
+            assert.equal(initial.options.length, 3)
+            const original = initial.options.find((o) => o.reference)
+            assert.ok(original)
+            const joined = await member.act(plan, { kind: 'respond', response: 'accepted' })
+            const open = await host.act(joined, { kind: 'transition', status: 'discussing' })
+            const renamed = { ...placeResult, placeName: '另一个名称' }
+            const proposed = await member.act(open, { kind: 'propose', places: [renamed, renamed] })
+            const voted = await member.act(proposed, {
+                kind: 'vote',
+                optionId: original.id,
+                support: true,
+            })
+            const selected = await host.act(voted, { kind: 'confirm', mealPlace: renamed })
+            assert.equal(selected.selectedOptionId, original.id)
+            assert.deepEqual(selected.mealPlace, placeResult)
+            const detail = await host.detail(plan.id)
+            assert.equal(detail.options.length, 3)
+            assert.deepEqual(
+                detail.options.find((o) => o.id === original.id),
+                { ...original, votes: 1 },
+            )
+        },
+    )
     const path = '/' + (await request('owner', '', 201, input)).id
     const other = '/' + (await request('owner', '', 201, input)).id
     const optionId = (await request('owner', path, 200)).options[0].id
@@ -636,6 +716,14 @@ test('plan lifecycle', async (t) => {
         assert.equal((await api('visitor', join, 200, body)).version, 2)
         const visitorShare = await api('visitor', links, 200, undefined, 'GET')
         assert.equal(visitorShare.id, share.id)
+        await assert.rejects(
+            query(
+                `UPDATE plan_invite_tags SET tag=$2
+                   WHERE plan_id=$1 AND user_id<>$3 AND method='qr'`,
+                [plan.id, body.token.split('.')[1], owner],
+            ),
+            { code: '23505' },
+        )
         const visitorPng = PNG.sync.read(Buffer.from(visitorShare.qrCode.split(',')[1], 'base64'))
         const visitorQR = jsQR.default(
             new Uint8ClampedArray(visitorPng.data),

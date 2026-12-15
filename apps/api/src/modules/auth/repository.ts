@@ -50,11 +50,11 @@ export async function rotateBrowserSession(
     await sql.query('DELETE FROM browser_sessions WHERE expires_at<=now() OR session_hash=$1', [
         previous ? digest(previous) : null,
     ])
-    await sql.query("INSERT INTO browser_sessions VALUES ($1,$2,now()+$3*interval '1 second')", [
-        digest(session),
-        userId,
-        maxAge,
-    ])
+    await sql.query(
+        `INSERT INTO browser_sessions(session_hash,user_id,expires_at)
+         VALUES ($1,$2,now()+$3*interval '1 second')`,
+        [digest(session), userId, maxAge],
+    )
 }
 
 export async function deleteBrowserSession(sql: Sql, session: string) {
@@ -71,7 +71,8 @@ export async function storeToken(
     const browserHash = browser ? digest(browser.session) : null
     if (browser) {
         const { rows } = await sql.query(
-            `UPDATE browser_sessions SET expires_at=now()+$3*interval '1 second'
+            `UPDATE browser_sessions SET last_seen_at=greatest(last_seen_at,now()),
+                expires_at=greatest(last_seen_at,now())+$3*interval '1 second'
              WHERE session_hash=$1 AND user_id::text=$2 AND expires_at>now() RETURNING user_id`,
             [browserHash, userId, browser.maxAge],
         )

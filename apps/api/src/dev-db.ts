@@ -78,7 +78,10 @@ export async function resetFixtures(sql: Sql, profile?: SourceUser, issuer = pro
             // Keep only identities with an active browser session for the configured issuer.
             await sql.query(
                 `CREATE TEMP TABLE saved_sessions ON COMMIT DROP AS
-                 SELECT s.session_hash,s.expires_at,u.id,u.display_name,u.avatar_url,
+                 SELECT s.session_hash,s.expires_at,
+                        coalesce((to_jsonb(s)->>'created_at')::timestamptz,now()) AS session_created_at,
+                        coalesce((to_jsonb(s)->>'last_seen_at')::timestamptz,now()) AS last_seen_at,
+                        u.id,u.display_name,u.avatar_url,
                         u.created_at,u.oidc_issuer,u.oidc_subject
                  FROM fixture.browser_sessions s JOIN fixture.users u ON u.id=s.user_id
                  WHERE s.expires_at>now() AND u.oidc_issuer=$1`,
@@ -111,8 +114,8 @@ export async function resetFixtures(sql: Sql, profile?: SourceUser, issuer = pro
             INSERT INTO users(id,display_name,avatar_url,created_at,oidc_issuer,oidc_subject)
             SELECT DISTINCT id,display_name,avatar_url,created_at,oidc_issuer,oidc_subject
             FROM saved_sessions ON CONFLICT DO NOTHING;
-            INSERT INTO browser_sessions(session_hash,user_id,expires_at)
-            SELECT s.session_hash,u.id,s.expires_at FROM saved_sessions s
+            INSERT INTO browser_sessions(session_hash,user_id,expires_at,created_at,last_seen_at)
+            SELECT s.session_hash,u.id,s.expires_at,s.session_created_at,s.last_seen_at FROM saved_sessions s
             JOIN users u USING (oidc_issuer,oidc_subject)`)
     }
     await seedPlans(sql, profile?.id ?? (await sampleUser(sql, '小满')))

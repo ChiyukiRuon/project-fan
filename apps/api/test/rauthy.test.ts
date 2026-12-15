@@ -258,12 +258,26 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
     assert.equal((await app.inject({ url: '/v1/me', headers: rotated.headers })).statusCode, 200)
     await db.exec('UPDATE access_tokens SET expires_at=now()')
     assert.equal((await app.inject({ url: '/v1/me', headers: other.headers })).statusCode, 401)
-    await db.exec("UPDATE browser_sessions SET expires_at=now()+interval '2 minutes'")
+    await db.exec(`UPDATE browser_sessions SET expires_at=now()+interval '2 minutes',
+        created_at=now()-interval '2 days',last_seen_at=now()-interval '1 day'`)
+    async function timestamps() {
+        const { rows } = await db.query<{ created_at: Date; last_seen_at: Date }>(
+            'SELECT created_at,last_seen_at FROM browser_sessions WHERE session_hash=$1',
+            [digest(other.cookie.split('=')[1]!)],
+        )
+        return rows[0]!
+    }
+    const before = await timestamps()
+    assert.equal((await exchange(other.cookie, profile.id)).statusCode, 401)
+    assert.deepEqual(await timestamps(), before)
     const renewed = await exchange(other.cookie, other.profile.id)
     assert.equal(renewed.statusCode, 200)
     assert.equal(renewed.json().expiresIn, 900)
     assert.equal(renewed.cookies[0]!.maxAge, 30 * 86400)
     assert.equal(renewed.cookies[0]!.value, other.cookie.split('=')[1])
+    const after = await timestamps()
+    assert.deepEqual(after.created_at, before.created_at)
+    assert.ok(after.last_seen_at > before.last_seen_at)
     assert.equal(
         (await db.query("SELECT FROM browser_sessions WHERE expires_at>now()+interval '29 days'"))
             .rows.length,

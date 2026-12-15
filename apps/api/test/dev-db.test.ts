@@ -32,8 +32,9 @@ test('a new run restores the copied profile, Hangzhou plans and only active brow
     await db.exec('CREATE TABLE public.users (id int); INSERT INTO public.users VALUES (1)')
     const reset = () => db.transaction((sql) => resetFixtures(sql, profile))
     await reset()
-    await db.exec(`INSERT INTO fixture.browser_sessions
-        SELECT repeat('a',32)::bytea,id,now()+interval '1 day' FROM fixture.users WHERE oidc_subject IS NOT NULL;
+    await db.exec(`INSERT INTO fixture.browser_sessions(session_hash,user_id,expires_at,created_at,last_seen_at)
+        SELECT repeat('a',32)::bytea,id,now()+interval '1 day','2026-01-01 UTC','2026-01-02 UTC'
+        FROM fixture.users WHERE oidc_subject IS NOT NULL;
         INSERT INTO fixture.browser_sessions
         SELECT repeat('b',32)::bytea,id,now() FROM fixture.users WHERE oidc_subject IS NOT NULL;
         DELETE FROM fixture.friendships;
@@ -50,9 +51,16 @@ test('a new run restores the copied profile, Hangzhou plans and only active brow
             { display_name: profile.display_name, avatar_url: profile.avatar_url },
         ])
         assert.equal((await sql.query('SELECT FROM access_tokens')).rows.length, 0)
-        assert.deepEqual((await sql.query('SELECT user_id FROM browser_sessions')).rows, [
-            { user_id: profile.id },
-        ])
+        assert.deepEqual(
+            (await sql.query('SELECT user_id,created_at,last_seen_at FROM browser_sessions')).rows,
+            [
+                {
+                    user_id: profile.id,
+                    created_at: new Date('2026-01-01'),
+                    last_seen_at: new Date('2026-01-02'),
+                },
+            ],
+        )
         assert.equal(
             (await sql.query('SELECT FROM friendships WHERE user_id=$1', [profile.id])).rows.length,
             6,

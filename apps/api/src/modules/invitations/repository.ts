@@ -1,14 +1,24 @@
 import type { InvitePreview } from '@fan/contracts'
 import type { Sql } from '../../db.ts'
 
-const invitationSource = `JOIN plan_members source ON source.plan_id=p.id
-    AND source.response='accepted' AND $2 IN (source.link_tag,source.qr_tag)
+const invitationSource = `JOIN plan_invite_tags t ON t.plan_id=p.id AND t.tag=$2
+    JOIN plan_members source ON source.plan_id=t.plan_id AND source.user_id=t.user_id
+    AND source.response='accepted'
     WHERE p.invite_id=$1 AND p.outcome IS NULL`
 
 export async function shareTags(sql: Sql, id: string, user: string) {
+    // A separate SELECT sees tags created by a concurrent first share after it commits.
+    await sql.query(
+        `INSERT INTO plan_invite_tags(plan_id,user_id,method) VALUES ($1,$2,'link'),($1,$2,'qr')
+         ON CONFLICT (plan_id,user_id,method) DO NOTHING`,
+        [id, user],
+    )
     const { rows } = await sql.query(
-        `SELECT p.invite_id,m.link_tag,m.qr_tag
-         FROM plans p JOIN plan_members m ON m.plan_id=p.id WHERE p.id=$1 AND m.user_id=$2`,
+        `SELECT p.invite_id,l.tag AS link_tag,q.tag AS qr_tag
+         FROM plans p
+         JOIN plan_invite_tags l ON l.plan_id=p.id AND l.user_id=$2 AND l.method='link'
+         JOIN plan_invite_tags q ON q.plan_id=p.id AND q.user_id=$2 AND q.method='qr'
+         WHERE p.id=$1`,
         [id, user],
     )
     const row = rows[0]!
@@ -41,8 +51,7 @@ export async function preview(sql: Sql, token: [string, string]) {
 
 export async function lockInvitation(sql: Sql, token: [string, string]) {
     const { rows } = await sql.query(
-        `SELECT p.id,p.version,source.user_id AS inviter,
-            CASE WHEN source.link_tag=$2 THEN 'link' ELSE 'qr' END AS method
+        `SELECT p.id,p.version,source.user_id AS inviter,t.method
          FROM plans p ${invitationSource} FOR UPDATE OF p`,
         token,
     )

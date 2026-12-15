@@ -23,7 +23,10 @@ CREATE INDEX login_challenges_expiry ON login_challenges(expires_at);
 CREATE TABLE browser_sessions (
     session_hash bytea PRIMARY KEY CHECK (octet_length(session_hash) = 32),
     user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
-    expires_at timestamptz NOT NULL
+    expires_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_seen_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (last_seen_at >= created_at)
 );
 CREATE INDEX browser_sessions_expiry ON browser_sessions(expires_at);
 
@@ -87,14 +90,15 @@ CREATE INDEX plans_owner ON plans(owner_id,updated_at DESC);
 CREATE TABLE plan_members (
     plan_id uuid NOT NULL REFERENCES plans,
     user_id uuid NOT NULL REFERENCES users,
-    link_tag uuid NOT NULL DEFAULT gen_random_uuid(),
-    qr_tag uuid NOT NULL DEFAULT gen_random_uuid(),
     inviter_id uuid,
+    -- Only the accepted member without an inviter can satisfy the plan's owner FK.
+    owner_plan_id uuid GENERATED ALWAYS AS (CASE WHEN inviter_id IS NULL THEN plan_id END) STORED UNIQUE,
     invite_method text CHECK (invite_method IN ('friend','link','qr')),
     response text NOT NULL DEFAULT 'invited' CHECK (response IN ('invited','accepted','declined')),
     invited_at timestamptz NOT NULL DEFAULT now(),
     responded_at timestamptz,
     PRIMARY KEY (plan_id,user_id),
+    UNIQUE (owner_plan_id,user_id),
     FOREIGN KEY (plan_id,inviter_id) REFERENCES plan_members(plan_id,user_id),
     CHECK (inviter_id <> user_id),
     CHECK ((inviter_id IS NULL) = (invite_method IS NULL)),
@@ -102,6 +106,19 @@ CREATE TABLE plan_members (
     CHECK ((response='invited') = (responded_at IS NULL))
 );
 CREATE INDEX member_plans ON plan_members(user_id,response,plan_id);
+ALTER TABLE plans ADD CONSTRAINT plans_owner_member
+    FOREIGN KEY (id,owner_id) REFERENCES plan_members(owner_plan_id,user_id)
+    DEFERRABLE INITIALLY DEFERRED;
+
+CREATE TABLE plan_invite_tags (
+    plan_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    method text NOT NULL CHECK (method IN ('link','qr')),
+    tag uuid NOT NULL DEFAULT gen_random_uuid(),
+    PRIMARY KEY (plan_id,user_id,method),
+    UNIQUE (plan_id,tag),
+    FOREIGN KEY (plan_id,user_id) REFERENCES plan_members(plan_id,user_id) ON DELETE CASCADE
+);
 
 CREATE TABLE plan_travel_times (
     plan_id uuid NOT NULL,
@@ -128,6 +145,8 @@ CREATE TABLE plan_options (
     FOREIGN KEY (plan_id,proposed_by) REFERENCES plan_members(plan_id,user_id),
     PRIMARY KEY (plan_id,id)
 );
+CREATE UNIQUE INDEX plan_options_reference ON plan_options(plan_id,place_provider,external_id)
+    WHERE external_id IS NOT NULL;
 ALTER TABLE plans ADD FOREIGN KEY (id,selected_option_id) REFERENCES plan_options(plan_id,id);
 
 CREATE TABLE votes (
@@ -144,7 +163,9 @@ CREATE TABLE plan_events (
     plan_id uuid NOT NULL REFERENCES plans,
     version integer NOT NULL,
     actor_id uuid NOT NULL REFERENCES users,
-    kind text NOT NULL,
+    kind text NOT NULL CHECK (kind IN (
+        'created','joined','invite','respond','vote','transition','propose','setSchedule','confirm'
+    )),
     payload jsonb NOT NULL DEFAULT '{}',
     created_at timestamptz NOT NULL DEFAULT now(),
     published_at timestamptz,

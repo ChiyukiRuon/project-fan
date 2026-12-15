@@ -136,8 +136,10 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 | respond | response 取 accepted 或 declined | 待响应者 |
 | setSchedule | timeZone、meetingAt、meetingPlace、mealAt、mealPlace、optionId 至少提交一项。可在同一次更新中填写用餐地点 mealPlace 或选定候选地点 optionId，两者互斥。时间使用带时区的 ISO 格式。省略保留原值，集合字段传 null 可清除 | 发起人 |
 | propose | places，每次提交 1 到 20 个地点，可多次提交 | 协商中的已接受成员 |
-| vote | optionId、布尔值 support，false 表示撤票 | 已接受成员 |
+| vote | optionId、布尔值 support，false 表示撤票 | 协商中的已接受成员 |
 | confirm | optionId 或 mealPlace 二选一，可跳过协商。饭局结束前可再次提交以更换用餐地点，保留原时间和提醒 | 发起人 |
+
+创建计划、提议、确认和修改安排时，同一计划中 `reference.provider` 和 `reference.id` 均相同的用餐地点复用首次保存的选项。名称、地址、坐标、提议者和已有投票均保留。重复提议仍记录一次动作并增加版本。不同供应商的同名 ID 和未填写 reference 的地点分别保存。
 
 创建和修改安排时，timeZone 支持固定偏移（如 `+08:00`）与已有的 IANA 时区（如 `Asia/Shanghai`）。只提交时区会保留已存的时间点。Web 端更改时区时会同时提交按新偏移换算后的用餐和集合时间。
 

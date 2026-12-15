@@ -62,7 +62,9 @@ export async function addOption(sql: Sql, id: string, user: string, option: Plac
     const ref = option.reference
     const { rows } = await sql.query(
         `INSERT INTO plan_options(plan_id,proposed_by,place_name,address,place_provider,external_id,longitude,latitude)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        ON CONFLICT (plan_id,place_provider,external_id) WHERE external_id IS NOT NULL
+        DO NOTHING RETURNING id`,
         [
             id,
             user,
@@ -74,7 +76,13 @@ export async function addOption(sql: Sql, id: string, user: string, option: Plac
             option.coordinates?.latitude ?? null,
         ],
     )
-    return String(rows[0]!.id)
+    if (rows.length) return String(rows[0]!.id)
+    // Keep the first proposal, including its snapshot, votes and destination ID.
+    const existing = await sql.query(
+        'SELECT id FROM plan_options WHERE plan_id=$1 AND place_provider=$2 AND external_id=$3',
+        [id, ref!.provider, ref!.id],
+    )
+    return String(existing.rows[0]!.id)
 }
 
 export async function insertInvitees(sql: Sql, id: string, inviter: string, invitees: string[]) {
