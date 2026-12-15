@@ -1,4 +1,5 @@
 import UIKit
+import UserNotifications
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
@@ -18,6 +19,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   ) {
     guard let windowScene = scene as? UIWindowScene else { return }
 
+    if let response = connectionOptions.notificationResponse {
+      PushCenter.shared.open(response.notification.request.content.userInfo["planId"] as? String)
+    }
+    if let url = connectionOptions.urlContexts.first?.url, url.host == "plan" {
+      PushCenter.shared.open(url.lastPathComponent)
+    }
     window = UIWindow(windowScene: windowScene)
     reactNativeDelegate.dependencyProvider = RCTAppDependencyProvider()
 #if DEBUG
@@ -36,8 +43,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     )
   }
 
+  func sceneDidBecomeActive(_ scene: UIScene) {
+    PushCenter.shared.retryActivities()
+  }
+
   func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
     for context in URLContexts {
+      if context.url.host == "plan" {
+        PushCenter.shared.open(context.url.lastPathComponent)
+        continue
+      }
       _ = RCTLinkingManager.application(.shared, open: context.url, options: [:])
     }
   }

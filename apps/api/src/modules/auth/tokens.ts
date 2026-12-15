@@ -35,9 +35,9 @@ export async function issueToken(
 }
 
 export async function verifyToken(sql: Sql, token: string) {
-    const userId = await repository.tokenUserId(sql, token)
-    if (!userId) throw new Failure(401, 'unauthorized')
-    return userId
+    const session = await repository.tokenSession(sql, token)
+    if (!session) throw new Failure(401, 'unauthorized')
+    return session
 }
 
 export { deleteToken as revokeToken } from './repository.ts'

@@ -25,6 +25,7 @@ import { Action, Field, Panel, Portrait, Sheet, styles, useDelayedFlag, Waiting 
 import { Details } from './plans'
 import { Arrangements, Plans, TitleRow } from './plan-cards'
 import { ScheduleForm } from './schedule'
+import { usePush } from './push'
 import { Account } from './account'
 import { invitationToken } from './invite-link'
 import { NAV_ITEMS, NAV_TABS, type MobileTab } from './navigation'
@@ -47,6 +48,7 @@ function useMobileWorkspace(auth: Session) {
         invitationToken: auth.invitation,
         onClearInvitation: () => auth.setInvitation(''),
     })
+    const push = usePush(workspace, apiBaseUrl, auth.expired)
     const [account, setAccount] = useState(false)
     const activeTab: MobileTab = account
         ? 'account'
@@ -65,7 +67,7 @@ function useMobileWorkspace(auth: Session) {
         return created
     }
 
-    return { ...workspace, activeTab, openTab, createPlan }
+    return { ...workspace, push, activeTab, openTab, createPlan }
 }
 
 type MobileWorkspace = ReturnType<typeof useMobileWorkspace>
@@ -371,7 +373,12 @@ function Dashboard({
                     {friends ? (
                         <Friends workspace={w} />
                     ) : (
-                        <Account workspace={w} expired={auth.expired} logout={auth.logout} />
+                        <Account
+                            push={w.push}
+                            workspace={w}
+                            expired={auth.expired}
+                            logout={auth.logout}
+                        />
                     )}
                 </ScrollView>
             ) : (
@@ -448,6 +455,7 @@ function Workspace({ auth }: { auth: Session }) {
                     {dialog === 'detail' && w.detail && w.profile && (
                         <Details
                             key={w.detail.id}
+                            push={w.push}
                             workspace={w}
                             plan={w.detail}
                             userId={w.profile.id}

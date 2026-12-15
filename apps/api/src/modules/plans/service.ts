@@ -100,6 +100,10 @@ async function requireOption(sql: Sql, id: string, optionId: string) {
         throw new Failure(400, 'invalid_option')
 }
 
+function timeValue(value?: string | null) {
+    return value ? new Date(value).getTime() : null
+}
+
 export async function act(sql: Sql, user: string, planId: string, action: Action) {
     const plan = await planFor(sql, user, planId, 'write')
     validateAction(plan, user, action)
@@ -171,12 +175,28 @@ export async function act(sql: Sql, user: string, planId: string, action: Action
         await invite(sql, id, user, action.inviteeIds ?? [action.userId!], next)
     const timeChanged =
         action.kind === 'setSchedule' &&
-        (action.mealAt !== undefined || action.meetingAt !== undefined)
+        (timeValue(mealAt) !== timeValue(plan.mealAt) ||
+            timeValue(meetingAt) !== timeValue(plan.meetingAt))
     if (timeChanged) await notifications.cancelReminders(sql, id)
     if ((selected && !plan.selectedOptionId) || timeChanged)
         await notifications.scheduleReminders(sql, id, next)
     if (action.kind === 'respond' && action.response === 'accepted')
         await notifications.scheduleReminders(sql, id, next, user)
     if (ended) await notifications.cancelPending(sql, id)
+    if (action.kind === 'transition' && status === 'cancelled')
+        await notifications.notifyChange(sql, id, user, next, 'cancelled')
+    if ((action.kind === 'confirm' || action.kind === 'setSchedule') && status === 'confirmed') {
+        if (plan.status !== 'confirmed')
+            await notifications.notifyChange(sql, id, user, next, 'confirmed')
+        else if (
+            selected !== plan.selectedOptionId ||
+            timeChanged ||
+            (action.kind === 'setSchedule' &&
+                (action.meetingPlace !== undefined || updated.timeZone !== plan.timeZone))
+        )
+            await notifications.notifyChange(sql, id, user, next, 'changed')
+    }
+    if (ended || action.kind === 'confirm' || action.kind === 'setSchedule')
+        await notifications.refreshActivities(sql, id)
     return updated
 }

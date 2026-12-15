@@ -5,6 +5,7 @@
     "scripts": {
         "dev": "node --env-file-if-exists=../../.env src/init-dev.ts && node --env-file-if-exists=../../.env --watch src/server.ts --dev --host 0.0.0.0",
         "start": "node src/server.ts",
+        "push:worker": "node --use-env-proxy --env-file-if-exists=../../.env src/push-worker.ts",
         "db:init": "node --env-file-if-exists=../../.env src/init-db.ts",
         "test": "node --test test/*.test.ts"
     },

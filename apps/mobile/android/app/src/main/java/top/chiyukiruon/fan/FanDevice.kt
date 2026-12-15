@@ -42,7 +42,10 @@ class FanDevice(context: ReactApplicationContext) : ReactContextBaseJavaModule(c
   override fun getConstants(): MutableMap<String, Any> {
     val context = reactApplicationContext
     val info = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
-    return mutableMapOf("hasMap" to !info.metaData?.getString("com.amap.api.v2.apikey").isNullOrBlank())
+    return mutableMapOf(
+      "hasMap" to !info.metaData?.getString("com.amap.api.v2.apikey").isNullOrBlank(),
+      "localApiPort" to BuildConfig.FAN_LOCAL_API_PORT
+    )
   }
 
   @ReactMethod

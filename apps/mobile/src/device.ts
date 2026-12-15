@@ -5,6 +5,7 @@ import type { PlanCalendarEvent } from '@fan/core'
 
 export const device: {
     hasMap: boolean
+    localApiPort?: number
     position(): Promise<Coordinates | null>
     copyText(value: string, sensitive: boolean): Promise<void>
     openCalendarEvent(event: PlanCalendarEvent): Promise<void>

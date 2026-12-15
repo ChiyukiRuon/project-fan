@@ -45,6 +45,7 @@ test-results/
 .gradle/
 .cxx/
 .externalNativeBuild/
+**/android/app/google-services.json
 **/android/local.properties
 **/android/key.properties
 *.jks
@@ -57,6 +58,7 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 *.p12
+*.p8
 *.mobileprovision
 
 # 编辑器与操作系统

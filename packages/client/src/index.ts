@@ -1,5 +1,7 @@
 import type {
     AccessToken,
+    PushRegistration,
+    ActivitySubscription,
     MobileSession,
     Coordinates,
     CreatePlan,
@@ -29,7 +31,7 @@ import type {
 type Transport = (
     url: string,
     init: {
-        method: 'GET' | 'POST' | 'DELETE'
+        method: 'GET' | 'POST' | 'PUT' | 'DELETE'
         headers: Record<string, string>
         body?: string
         credentials?: RequestCredentials
@@ -84,7 +86,7 @@ export function createClient(
     async function request<T>(
         path: string,
         body?: unknown,
-        method: 'GET' | 'POST' | 'DELETE' = body ? 'POST' : 'GET',
+        method: 'GET' | 'POST' | 'PUT' | 'DELETE' = body ? 'POST' : 'GET',
     ): Promise<T> {
         const token = await getToken()
         const response = await transport(base + '/v1/' + path, {
@@ -103,6 +105,13 @@ export function createClient(
     }
     const travelPath = (id: string, optionId: string) => 'plans/' + id + '/travel-times/' + optionId
     return {
+        registerDevice: (input: PushRegistration) =>
+            request<{ id: string; plans: string[] }>('me/devices', input, 'PUT'),
+        unregisterDevice: (id: string) => request<void>('me/devices/' + id, undefined, 'DELETE'),
+        trackPlan: (device: string, plan: string, input: ActivitySubscription) =>
+            request<void>('me/devices/' + device + '/activities/' + plan, input, 'PUT'),
+        untrackPlan: (device: string, plan: string) =>
+            request<void>('me/devices/' + device + '/activities/' + plan, undefined, 'DELETE'),
         me: () => request<MyProfile>('me'),
         setPreferredRouteMode: (mode: RouteMode) =>
             request<void>('me/preferred-route-mode', { mode }),

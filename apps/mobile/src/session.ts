@@ -3,13 +3,18 @@ import { Linking, NativeModules, Platform } from 'react-native'
 import * as Keychain from 'react-native-keychain'
 import { mobileCallback, type MobileLogin, type MobileSession } from '@fan/contracts'
 import { getErrorText } from '@fan/core'
+import { device } from './device'
+import { clearPush } from './push'
 import { invitationToken } from './invite-link'
 import { authorizationState, callbackStatus } from './auth-callback'
 
 const browser: { open(url: string, scheme: string): Promise<string | null> } =
     NativeModules.FanAuthBrowser
 
-export const apiBaseUrl = 'https://fan-test.chiyukiruon.top'
+export const apiBaseUrl =
+    Platform.OS === 'android' && device.localApiPort
+        ? `http://127.0.0.1:${device.localApiPort}`
+        : 'https://fan-test.chiyukiruon.top'
 const credentials = {
     service: 'top.chiyukiruon.fan.session.' + apiBaseUrl,
     accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -37,6 +42,7 @@ export function useMobileSession() {
     const exchanging = useRef(false)
 
     const clear = useCallback(async () => {
+        await clearPush(apiBaseUrl)
         setSession(undefined)
         await Keychain.resetGenericPassword(credentials)
     }, [])

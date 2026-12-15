@@ -2,12 +2,15 @@ import type { Sql } from '../../db.ts'
 import { digest } from '../../db.ts'
 import type { LoginChallenge } from './provider.ts'
 
-export async function tokenUserId(sql: Sql, token: string) {
+export async function tokenSession(sql: Sql, token: string) {
     const { rows } = await sql.query(
-        'SELECT user_id FROM access_tokens WHERE token_hash=$1 AND expires_at>now()',
+        'SELECT user_id,browser_hash FROM access_tokens WHERE token_hash=$1 AND expires_at>now()',
         [digest(token)],
     )
-    return rows.length ? String(rows[0]!.user_id) : null
+    const row = rows[0]
+    return row
+        ? { userId: String(row.user_id), browserHash: row.browser_hash as Uint8Array | null }
+        : null
 }
 
 export async function storeLogin(

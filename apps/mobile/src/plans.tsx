@@ -15,6 +15,7 @@ import {
 import { colors, radius, spacing } from '@fan/design-tokens'
 import type { WorkspaceState } from '@fan/hooks'
 import { Action, Panel, Sheet, styles } from './ui'
+import { PushControl, type PushState } from './push'
 import { device } from './device'
 import { PlaceField } from './places'
 import { ScheduleForm } from './schedule'
@@ -208,7 +209,7 @@ function PlanHistory({ plan, resolveName }: PlanHistoryProps) {
     )
 }
 
-export function Details(props: DetailProps) {
+export function Details(props: DetailProps & { push: PushState }) {
     const { workspace: w, plan, userId } = props
     const permissions = planPermissions(plan, userId)
     const calendarEvent = planCalendarEvent(plan)
@@ -239,6 +240,12 @@ export function Details(props: DetailProps) {
                     }}
                 />
             )}
+            {plan.status === 'confirmed' &&
+                plan.response === 'accepted' &&
+                plan.mealAt &&
+                Date.parse(plan.mealAt) > Date.now() && (
+                    <PushControl push={props.push} planId={plan.id} />
+                )}
             <Weather detail plan={plan} api={w.api} />
             <Members
                 workspace={w}

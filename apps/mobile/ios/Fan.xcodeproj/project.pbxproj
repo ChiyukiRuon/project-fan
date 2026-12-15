@@ -8,14 +8,45 @@
 
 /* Begin PBXBuildFile section */
 		0C80B921A6F3F58F76C31292 /* libPods-Fan.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-Fan.a */; };
+		119ABBA9CA41603171B62E88 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F6DE725A69B652CFA7D617E1 /* Foundation.framework */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		3DB40C4900DF9355DA3528CB /* MealActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1C46CE46CBF0E5ECF8A45D /* MealActivity.swift */; };
+		553D05C50F8439E77AA59EE8 /* MealAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 292D8D8A155EBF7AD5D77A7B /* MealAttributes.swift */; };
 		6834C73B856D445EB58D7F55 /* FanMap.m in Sources */ = {isa = PBXBuildFile; fileRef = 975DB7ADC60E496F932766B8 /* FanMap.m */; };
+		72F8510F9A2DA8B76EF62338 /* FanPushBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 8A905C38F69FEC40605B7E90 /* FanPushBridge.m */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		82CC09D97B6B299196F3FEE8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 		891F05CCF43048E08902384B /* FanAuthBrowser.m in Sources */ = {isa = PBXBuildFile; fileRef = 93DC5F987E0741BFB8BDE22E /* FanAuthBrowser.m */; };
 		A7981139D246BC340D3822F2 /* FanDevice.m in Sources */ = {isa = PBXBuildFile; fileRef = 152E3A49149B47D8B2EF5407 /* FanDevice.m */; };
+		BBDD5FA83C002D17A89A86E7 /* MealAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 292D8D8A155EBF7AD5D77A7B /* MealAttributes.swift */; };
+		C142BDC11A6D9C06481B67E7 /* FanPush.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F7EDE198C21C12670EE658 /* FanPush.swift */; };
+		C3C0A1F442BA754F70C667C4 /* MealActivity.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 2617FD082A024A7501DD7A08 /* MealActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		BF10EF6A92CB7DACCD7BE381 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CCEA846FC35F492C7785B954;
+			remoteInfo = MealActivity;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		65439C674334B6000AE2F90D /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C3C0A1F442BA754F70C667C4 /* MealActivity.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		1093A42BC6514475B5A01091 /* version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = version.xcconfig; path = ../version.xcconfig; sourceTree = "<group>"; };
@@ -24,14 +55,22 @@
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Fan/Info.plist; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = Fan/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		152E3A49149B47D8B2EF5407 /* FanDevice.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = FanDevice.m; path = Fan/FanDevice.m; sourceTree = "<group>"; };
+		1AB9721CD845BB5FD1B5EE4F /* Fan.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; name = Fan.entitlements; path = Fan/Fan.entitlements; sourceTree = "<group>"; };
+		2617FD082A024A7501DD7A08 /* MealActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MealActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		292D8D8A155EBF7AD5D77A7B /* MealAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealAttributes.swift; sourceTree = "<group>"; };
+		381111D0AEB84F1E04EF93DF /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		3A1C46CE46CBF0E5ECF8A45D /* MealActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealActivity.swift; sourceTree = "<group>"; };
 		3B4392A12AC88292D35C810B /* Pods-Fan.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Fan.debug.xcconfig"; path = "Target Support Files/Pods-Fan/Pods-Fan.debug.xcconfig"; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-Fan.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Fan.release.xcconfig"; path = "Target Support Files/Pods-Fan/Pods-Fan.release.xcconfig"; sourceTree = "<group>"; };
 		5DCACB8F33CDC322A6C60F78 /* libPods-Fan.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Fan.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = Fan/AppDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Fan/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		8A905C38F69FEC40605B7E90 /* FanPushBridge.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = FanPushBridge.m; path = Fan/FanPushBridge.m; sourceTree = "<group>"; };
 		93DC5F987E0741BFB8BDE22E /* FanAuthBrowser.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = FanAuthBrowser.m; path = Fan/FanAuthBrowser.m; sourceTree = "<group>"; };
 		975DB7ADC60E496F932766B8 /* FanMap.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = FanMap.m; path = Fan/FanMap.m; sourceTree = "<group>"; };
+		C5F7EDE198C21C12670EE658 /* FanPush.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FanPush.swift; path = Fan/FanPush.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		F6DE725A69B652CFA7D617E1 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -40,6 +79,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				0C80B921A6F3F58F76C31292 /* libPods-Fan.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A474A2AF74176C5CBACE53BB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				119ABBA9CA41603171B62E88 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -57,6 +104,9 @@
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
+				C5F7EDE198C21C12670EE658 /* FanPush.swift */,
+				8A905C38F69FEC40605B7E90 /* FanPushBridge.m */,
+				1AB9721CD845BB5FD1B5EE4F /* Fan.entitlements */,
 			);
 			name = Fan;
 			sourceTree = "<group>";
@@ -66,6 +116,7 @@
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
 				5DCACB8F33CDC322A6C60F78 /* libPods-Fan.a */,
+				A87D98EF534FB0672D5D66F8 /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -86,6 +137,7 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				BBD78D7AC51CEA395F1C20DB /* Pods */,
+				CE3738EE9C3AF348ABA8B3E0 /* MealActivity */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -96,8 +148,17 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* Fan.app */,
+				2617FD082A024A7501DD7A08 /* MealActivity.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A87D98EF534FB0672D5D66F8 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				F6DE725A69B652CFA7D617E1 /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 		BBD78D7AC51CEA395F1C20DB /* Pods */ = {
@@ -107,6 +168,17 @@
 				5709B34CF0A7D63546082F79 /* Pods-Fan.release.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		CE3738EE9C3AF348ABA8B3E0 /* MealActivity */ = {
+			isa = PBXGroup;
+			children = (
+				292D8D8A155EBF7AD5D77A7B /* MealAttributes.swift */,
+				3A1C46CE46CBF0E5ECF8A45D /* MealActivity.swift */,
+				381111D0AEB84F1E04EF93DF /* Info.plist */,
+			);
+			name = MealActivity;
+			path = MealActivity;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -120,6 +192,7 @@
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
+				65439C674334B6000AE2F90D /* Embed App Extensions */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */,
 				E235C05ADACE081382539298 /* [CP] Copy Pods Resources */,
@@ -127,11 +200,29 @@
 			buildRules = (
 			);
 			dependencies = (
+				96D37457C5CD8805CF8DF488 /* PBXTargetDependency */,
 			);
 			name = Fan;
 			productName = Fan;
 			productReference = 13B07F961A680F5B00A75B9A /* Fan.app */;
 			productType = "com.apple.product-type.application";
+		};
+		CCEA846FC35F492C7785B954 /* MealActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0BF628C0A5802B3F1A3A7297 /* Build configuration list for PBXNativeTarget "MealActivity" */;
+			buildPhases = (
+				EC48D1D2F5BCA4128237F653 /* Sources */,
+				A474A2AF74176C5CBACE53BB /* Frameworks */,
+				FB8DD111E72578D3C720B41B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MealActivity;
+			productName = MealActivity;
+			productReference = 2617FD082A024A7501DD7A08 /* MealActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -160,6 +251,7 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* Fan */,
+				CCEA846FC35F492C7785B954 /* MealActivity */,
 			);
 		};
 /* End PBXProject section */
@@ -172,6 +264,13 @@
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				82CC09D97B6B299196F3FEE8 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FB8DD111E72578D3C720B41B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -261,10 +360,31 @@
 				891F05CCF43048E08902384B /* FanAuthBrowser.m in Sources */,
 				A7981139D246BC340D3822F2 /* FanDevice.m in Sources */,
 				6834C73B856D445EB58D7F55 /* FanMap.m in Sources */,
+				C142BDC11A6D9C06481B67E7 /* FanPush.swift in Sources */,
+				72F8510F9A2DA8B76EF62338 /* FanPushBridge.m in Sources */,
+				553D05C50F8439E77AA59EE8 /* MealAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EC48D1D2F5BCA4128237F653 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BBDD5FA83C002D17A89A86E7 /* MealAttributes.swift in Sources */,
+				3DB40C4900DF9355DA3528CB /* MealActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		96D37457C5CD8805CF8DF488 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MealActivity;
+			target = CCEA846FC35F492C7785B954 /* MealActivity */;
+			targetProxy = BF10EF6A92CB7DACCD7BE381 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
@@ -273,6 +393,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Fan/Fan.entitlements;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Fan/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "饭计划";
@@ -303,6 +424,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Fan/Fan.entitlements;
 				INFOPLIST_FILE = Fan/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "饭计划";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
@@ -322,6 +444,29 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
+		70F3387C949959766F3E5BA1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MealActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = top.chiyukiruon.fan.MealActivity;
+				PRODUCT_NAME = MealActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
@@ -485,9 +630,40 @@
 			};
 			name = Release;
 		};
+		D318D90F039E6617C201B39E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MealActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = top.chiyukiruon.fan.MealActivity;
+				PRODUCT_NAME = MealActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0BF628C0A5802B3F1A3A7297 /* Build configuration list for PBXNativeTarget "MealActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				70F3387C949959766F3E5BA1 /* Release */,
+				D318D90F039E6617C201B39E /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "Fan" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

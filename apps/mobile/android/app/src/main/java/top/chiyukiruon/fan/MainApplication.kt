@@ -16,6 +16,7 @@ class MainApplication : Application(), ReactApplication {
       packageList = PackageList(this).packages.apply {
         add(FanAuthBrowserPackage())
         add(FanDevicePackage())
+        add(FanPushPackage())
       },
     ).also { host ->
       if (BuildConfig.DEBUG) {
@@ -27,6 +28,7 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    FanNotifications.createChannels(this)
     loadReactNative(this)
   }
 }

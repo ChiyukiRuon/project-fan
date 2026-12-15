@@ -6,6 +6,7 @@
     },
     "scripts": {
         "dev": "pnpm --filter @fan/api dev",
+        "push:worker": "pnpm --filter @fan/api push:worker",
         "db:init": "pnpm --filter @fan/api db:init",
         "web": "pnpm --filter @fan/web dev",
         "build": "pnpm --filter @fan/web build",

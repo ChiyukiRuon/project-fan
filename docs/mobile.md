@@ -63,9 +63,20 @@ iOS 和 Android 在授权后校验回调地址和本次登录的 state。服务�
 - 选定餐厅后，已加入的成员可在自己的成员行计算、更新或移除行程。设置中的偏好交通方式用于新行程。出发地址仅用于计算，其他成员看到交通方式和预计用时。
 - 用餐地点和时间都确定后，发起人和已加入的成员可在饭局详情中点「添加到日历」。系统日历会预填饭局名称、用餐地点和时间，默认时长为 1 小时，集合安排放在备注里。可修改后保存或取消。饭局改期或取消后，请在日历中手动更新已保存的日程。
 
+## 饭局通知与集合动态
+
+在「设置」中开启「饭局通知」，允许系统发送通知。点击邀请、提醒或动态会使用当前账号重新查询饭局详情。关闭饭局通知会解除本机绑定，退出登录还会清除本机已展示的通知和活动。其他设备的设置保持不变。
+
+已接受且已确认的饭局在用餐时间前提供「集合动态」开关。每个饭局单独开启，首次开启时也会注册本机通知。集合时间到后切换为用餐倒计时，取消、完成或到用餐时间后结束。成员行程是共享时的估算时长，锁屏不展示成员姓名和坐标。
+
+1. 先按[后端部署说明](push.md#部署与迁移)升级数据库、配置服务端密钥并启动 worker。客户端只使用本机令牌，平台私钥和服务账号文件仅放在服务器。
+2. **iOS** 在 Apple 开发者平台为 `top.chiyukiruon.fan` 开启 Push Notifications，注册扩展 `top.chiyukiruon.fan.MealActivity`。在 Xcode 为 Fan 和 MealActivity 选择同一签名团队，团队设置只保留在本地。使用 HTTPS API，保持签名描述文件中的 APNs 环境与 worker 一致。iOS 在集合或用餐前 15 分钟请求远程启动 ActivityKit 活动。用户需允许实时活动，灵动岛由设备支持情况决定。
+3. **Android** 在同一 Firebase 项目登记包名 `top.chiyukiruon.fan`，把客户端配置放到 `apps/mobile/android/app/google-services.json` 并重新构建。文件已忽略。未放置配置时仍可运行其他功能，通知开关会提示配置缺失。使用有 Google Play 服务的设备测试。客户端按 [Firebase 注册流程](https://firebase.google.com/docs/cloud-messaging/android/get-started)取得 FID。Android 13 及以上需通知授权，Android 16 及以上在临近集合或用餐且系统允许时请求提升展示，其他情况显示持续通知。
+4. **验收** 在两台已登录设备上测试邀请、后台与冷启动点击、改期、取消及退出换号。用 15 分钟内开始的饭局验证锁屏展示，更改成员行程后核对时长，关闭集合动态后确认不再收到该活动更新。
+
 ## 本地联调
 
-iOS 和 Android 默认直连 HTTPS 测试环境，无需在本机启动 API。切换到本地 API 时，修改 [apiBaseUrl](../apps/mobile/src/session.ts) 并重新打包。登录凭证按服务地址隔离，切换环境后需要在目标环境登录。
+iOS 和 Android 默认直连 HTTPS 测试环境，无需在本机启动 API。Android 真机可以按下方步骤通过 USB 连接本地 API。其他构建切换到本地 API 时，修改 [apiBaseUrl](../apps/mobile/src/session.ts) 并重新打包。登录凭证按服务地址隔离，切换环境后需要在目标环境登录。
 
 在仓库根目录使用 Node.js 24 和 pnpm 9.9.0，执行 `pnpm install --frozen-lockfile`。本地 API 首次运行按 [README](../README.md#本地开发) 配置 PostgreSQL 和 API。**执行 `pnpm dev` 会重建开发数据。** 已有初始化好的 `fan_dev.fixture` 时，可在单独终端运行以下命令保留测试数据。
 
@@ -91,7 +102,7 @@ pnpm ios
 
 ### Android
 
-安装 Android Studio、JDK 21、Android SDK 36、NDK 27.1.12297006 和模拟器镜像。在设备管理器启动目标虚拟设备。macOS 默认路径如下。
+安装 Android Studio、JDK 21、Android SDK 36、NDK 27.1.12297006 和模拟器镜像。Gradle 守护进程使用本机 JDK 21，避免 JDK 25 的原生访问警告导致 Prefab 构建失败。在设备管理器启动目标虚拟设备。macOS 默认路径如下。
 
 ```sh
 export ANDROID_HOME="$HOME/Library/Android/sdk"
@@ -106,6 +117,22 @@ pnpm android
 ```sh
 cd apps/mobile/android
 ./gradlew :app:assembleLan
+adb -d install -r app/build/outputs/apk/lan/app-lan.apk
+```
+
+通过 USB 联调本地推送时，先确认开发库已按 [推送部署说明](push.md#部署与迁移) 升级。保留已有开发数据时，在仓库根目录分两个终端启动 API 和推送进程。
+
+```sh
+PORT=3310 pnpm --filter @fan/api exec node --use-env-proxy --env-file=../../.env src/server.ts --dev --host 127.0.0.1
+pnpm push:worker --dev
+```
+
+在第三个终端构建并安装。端口参数仅影响 Lan 包。使用期间保持 USB 连接，重新连接后需重新执行 `adb -d reverse` 那一行。登录和 Firebase 仍需设备和电脑能访问相应的外部服务。
+
+```sh
+cd apps/mobile/android
+./gradlew :app:assembleLan -PfanLocalApiPort=3310
+adb -d reverse tcp:3310 tcp:3310
 adb -d install -r app/build/outputs/apk/lan/app-lan.apk
 ```
 

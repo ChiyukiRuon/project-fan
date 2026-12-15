@@ -1,6 +1,7 @@
 import type { TravelRequest } from '@fan/contracts'
 import type { Sql } from '../../db.ts'
 import { Failure } from '../../shared/failure.ts'
+import { refreshActivities } from '../plans/notifications.repository.ts'
 import { requireActiveMember } from '../plans/service.ts'
 import type { EnvironmentService } from '../environment/service.ts'
 import * as repository from './repository.ts'
@@ -49,6 +50,7 @@ export async function publish(
     return withDestination(async (sql, user, target) => {
         const { id } = await travelPlan(sql, user, target)
         await repository.save(sql, id, user, input.mode, Math.ceil(route.durationSeconds))
+        await refreshActivities(sql, id)
         return repository.travelTimes(sql, id)
     })
 }
@@ -56,5 +58,6 @@ export async function publish(
 export async function remove(sql: Sql, user: string, target: Destination) {
     const { id } = await travelPlan(sql, user, target)
     await repository.remove(sql, id, user)
+    await refreshActivities(sql, id)
     return repository.travelTimes(sql, id)
 }

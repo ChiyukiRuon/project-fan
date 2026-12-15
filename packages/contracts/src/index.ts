@@ -247,3 +247,9 @@ export type PlanAction =
     | { kind: 'vote'; optionId: string; support: boolean }
     | { kind: 'confirm'; optionId: string }
     | { kind: 'confirm'; mealPlace: Place }
+
+export type PushRegistration = {
+    installationId: string
+    endpoint: string
+} & ({ provider: 'apns' | 'apns-sandbox'; startToken?: string } | { provider: 'fcm' | 'huawei' })
+export type ActivitySubscription = { mode: 'scheduled' } | { mode: 'active'; token?: string }

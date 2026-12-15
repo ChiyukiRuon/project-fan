@@ -1,6 +1,9 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
 
 react {
     // pnpm 将 Hermes 编译器安装在 React Native 的依赖目录中。
@@ -40,6 +43,7 @@ android {
         applicationId "top.chiyukiruon.fan"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        buildConfigField "int", "FAN_LOCAL_API_PORT", "0"
         manifestPlaceholders.amapKey = providers.exec {
             commandLine 'node', file('../../scripts/map-key.mjs'), 'android'
         }.standardOutput.asText.get()
@@ -53,6 +57,12 @@ android {
             signingConfig signingConfigs.debug
             matchingFallbacks = ['release']
             manifestPlaceholders.usesCleartextTraffic = "true"
+            // adb reverse 将手机的回环端口转发到电脑，本地联调无需修改其他构建的 API 地址。
+            def localApiPort = providers.gradleProperty("fanLocalApiPort").orElse("0").get().toInteger()
+            if (localApiPort < 0 || localApiPort > 65535) {
+                throw new GradleException("fanLocalApiPort 必须在 0 到 65535 之间")
+            }
+            buildConfigField "int", "FAN_LOCAL_API_PORT", localApiPort.toString()
         }
         release {
             minifyEnabled enableProguardInReleaseBuilds
@@ -63,6 +73,8 @@ android {
 
 dependencies {
     implementation("com.amap.api:3dmap-location-search:11.3.100_loc11.3.101_sea9.8.1")
+    implementation("com.google.firebase:firebase-messaging:25.1.2")
+    implementation("androidx.core:core:1.17.0")
     implementation("androidx.browser:browser:1.9.0")
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")

@@ -42,6 +42,10 @@ class MainActivity : ReactActivity() {
 
   // Custom Tabs fallback delivers the redirect via an intent and reports a cancelled result.
   override fun onNewIntent(intent: Intent) {
+    if (intent.hasExtra("planId")) {
+      setIntent(intent)
+      FanPush.signal("fanPushOpen")
+    }
     val uri = intent.data
     if (authorization != null && uri?.scheme == packageName && uri.host == "auth" && uri.path == "/callback") {
       authorization?.resolve(uri.toString())

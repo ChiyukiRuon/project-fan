@@ -6,6 +6,7 @@ import { mcpPath, routeModes, type McpSettings, type RouteMode } from '@fan/cont
 import { getErrorText } from '@fan/core'
 import { colors, radius } from '@fan/design-tokens'
 import type { WorkspaceState } from '@fan/hooks'
+import { PushControl, type PushState } from './push'
 import { apiBaseUrl } from './session'
 import { Action, CopyAction, Panel, Portrait, styles, useDelayedFlag } from './ui'
 
@@ -137,9 +138,7 @@ function McpPanel({ api, expired }: { api: WorkspaceState['api']; expired: () =>
             {!!error && <Text style={styles.error}>{error}</Text>}
             {settings?.enabled ? (
                 <>
-                    <Text style={styles.muted}>
-                        关闭后 Token 立即失效。
-                    </Text>
+                    <Text style={styles.muted}>关闭后 Token 立即失效。</Text>
                     <View style={styles.row}>
                         <Text style={[styles.muted, styles.grow]}>Streamable HTTP</Text>
                         <CopyAction label="复制地址" value={apiBaseUrl + mcpPath} />
@@ -163,9 +162,7 @@ function McpPanel({ api, expired }: { api: WorkspaceState['api']; expired: () =>
                 </>
             ) : (
                 <>
-                    <Text style={styles.muted}>
-                        开启后生成 MCP 专用 Token。
-                    </Text>
+                    <Text style={styles.muted}>开启后生成 MCP 专用 Token。</Text>
                 </>
             )}
         </Panel>
@@ -173,11 +170,13 @@ function McpPanel({ api, expired }: { api: WorkspaceState['api']; expired: () =>
 }
 
 export function Account({
+    push,
     workspace: w,
     expired,
     logout,
 }: {
     workspace: WorkspaceState
+    push: PushState
     expired: () => void
     logout: () => Promise<void>
 }) {
@@ -205,6 +204,7 @@ export function Account({
                     <Text style={styles.error}>{routePreference.error}</Text>
                 )}
             </Panel>
+            <PushControl push={push} />
             <McpPanel api={w.api} expired={expired} />
             <Action label="退出饭计划" variant="danger-soft" onPress={() => w.run(logout)} />
         </>

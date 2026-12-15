@@ -470,15 +470,15 @@ test('plan lifecycle', async (t) => {
         const pending = async () =>
             (
                 await query(
-                    'SELECT * FROM notifications WHERE cancelled_at IS NULL AND plan_id=$1',
+                    'SELECT kind FROM notifications WHERE cancelled_at IS NULL AND plan_id=$1 ORDER BY kind',
                     [path.slice(1)],
                 )
-            ).rows.length
+            ).rows.map((row) => row.kind)
         await act('owner', 5, 'confirm', { optionId })
-        assert.equal(await pending(), 2)
+        assert.deepEqual(await pending(), ['confirmed', 'reminder', 'reminder'])
         await act('guest', 6, 'vote', { optionId, support: false }, 409)
         await act('owner', 6, 'transition', { status: 'completed' })
-        assert.equal(await pending(), 0)
+        assert.deepEqual(await pending(), [])
         await act('owner', 7, 'transition', { status: 'archived' })
         const result = await request('guest', path, 200)
         assert.equal(result.outcome, 'completed')
