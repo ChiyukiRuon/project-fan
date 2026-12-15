@@ -1,5 +1,5 @@
 - All components **MUST** either use HeroUI directly or be built as wrappers around it; custom components are prohibited without authorization.
-- The project is currently in the development phase; there is no production environment, so migration issues do not need to be considered for any changes.
+- The project currently has a online test environment; however, when modifications are required, the optimal changes should be implemented directly—without regard for migration costs—followed by the development of a migration plan.
 - Keep Xcode signing team settings (`DEVELOPMENT_TEAM` and `DevelopmentTeam`) local. When committing other Xcode project changes, exclude team settings from the staged diff and preserve them in the working tree.
 - **Loading states MUST NOT cause layout shift or page flicker**:
   - Scope loading/busy states to the specific control or section being updated; do not disable an entire dialog or page (`<Fieldset disabled={busy}>` / global `busy`) for isolated toggle or inline actions.

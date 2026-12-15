@@ -4,8 +4,8 @@
 
 | 平台 | 界面和登录 | 默认连接 |
 | --- | --- | --- |
-| iOS 26.0 及以上 | React Native、HeroUI Native、ASWebAuthenticationSession | `http://192.168.31.177:3000` |
-| Android API 24 及以上 | React Native、HeroUI Native、Auth Tab 或 Custom Tabs | `http://192.168.31.177:3000` |
+| iOS 26.0 及以上 | React Native、HeroUI Native、ASWebAuthenticationSession | `https://fan-test.chiyukiruon.top` |
+| Android API 24 及以上 | React Native、HeroUI Native、Auth Tab 或 Custom Tabs | `https://fan-test.chiyukiruon.top` |
 | HarmonyOS API 12 及以上 | ArkWeb 加载 HeroUI Web 应用，使用 Web 登录 | `http://192.168.31.177:5173` |
 
 ## 应用版本
@@ -64,7 +64,9 @@ iOS 和 Android 在授权后校验回调地址和本次登录的 state。服务�
 
 ## 本地联调
 
-在仓库根目录使用 Node.js 24 和 pnpm 9.9.0，执行 `pnpm install --frozen-lockfile`。首次运行按 [README](../README.md#本地开发) 配置 PostgreSQL 和 API。**执行 `pnpm dev` 会重建开发数据。** 已有初始化好的 `fan_dev.fixture` 时，可在单独终端运行以下命令保留测试数据。
+iOS 和 Android 默认直连 HTTPS 测试环境，无需在本机启动 API。切换到本地 API 时，修改 [apiBaseUrl](../apps/mobile/src/session.ts) 并重新打包。登录凭证按服务地址隔离，切换环境后需要在目标环境登录。
+
+在仓库根目录使用 Node.js 24 和 pnpm 9.9.0，执行 `pnpm install --frozen-lockfile`。本地 API 首次运行按 [README](../README.md#本地开发) 配置 PostgreSQL 和 API。**执行 `pnpm dev` 会重建开发数据。** 已有初始化好的 `fan_dev.fixture` 时，可在单独终端运行以下命令保留测试数据。
 
 ```sh
 docker compose start --wait db
@@ -84,7 +86,7 @@ pnpm ios
 
 命令优先选择已启动的 iPhone，打开模拟器窗口并安装调试应用。可用 `FAN_IOS_SIMULATOR="iPhone 17" pnpm ios` 指定设备名称，也可填写 UDID。手动构建时打开 `apps/mobile/ios/Fan.xcworkspace`。请保留模拟器默认的本地签名，禁用签名可能导致钥匙串不可用。
 
-真机脱离 Metro 运行时，在 Xcode 选择已连接的 iPhone 和开发团队，将 Fan 方案中 Run 的构建配置设为 Release 后运行。请保持局域网 API 在线。
+真机脱离 Metro 运行时，在 Xcode 选择已连接的 iPhone 和开发团队，将 Fan 方案中 Run 的构建配置设为 Release 后运行。
 
 ### Android
 
@@ -98,7 +100,7 @@ pnpm android
 
 模拟器需要安装支持 Custom Tabs 的浏览器。浏览器首次使用时可能出现初始化向导。
 
-已连接的 Android 真机可安装内置界面资源的局域网联调包。该包使用调试签名，允许通过 HTTP 访问局域网 API，无需启动 Metro。在仓库根目录执行以下命令。
+已连接的 Android 真机可安装内置界面资源的 Lan 联调包。该包使用调试签名，默认连接 HTTPS 测试环境，无需启动 Metro。在仓库根目录执行以下命令。
 
 ```sh
 cd apps/mobile/android

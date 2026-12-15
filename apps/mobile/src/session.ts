@@ -9,7 +9,7 @@ import { authorizationState, callbackStatus } from './auth-callback'
 const browser: { open(url: string, scheme: string): Promise<string | null> } =
     NativeModules.FanAuthBrowser
 
-export const apiBaseUrl = 'http://192.168.31.177:3000'
+export const apiBaseUrl = 'https://fan-test.chiyukiruon.top'
 const credentials = {
     service: 'top.chiyukiruon.fan.session.' + apiBaseUrl,
     accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
