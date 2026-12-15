@@ -27,6 +27,9 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def appVersion = new Properties()
+file('../../version.xcconfig').withInputStream { appVersion.load(it) }
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -40,8 +43,8 @@ android {
         manifestPlaceholders.amapKey = providers.exec {
             commandLine 'node', file('../../scripts/map-key.mjs'), 'android'
         }.standardOutput.asText.get()
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersion.CURRENT_PROJECT_VERSION.toInteger()
+        versionName appVersion.MARKETING_VERSION
     }
     buildTypes {
         // 真机局域网联调包内置 JS，沿用已在高德登记的调试签名。

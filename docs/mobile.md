@@ -8,6 +8,15 @@
 | Android API 24 及以上 | React Native、HeroUI Native、Auth Tab 或 Custom Tabs | `http://192.168.31.177:3000` |
 | HarmonyOS API 12 及以上 | ArkWeb 加载 HeroUI Web 应用，使用 Web 登录 | `http://192.168.31.177:5173` |
 
+## 应用版本
+
+iOS、Android 和鸿蒙共用 [apps/mobile/version.xcconfig](../apps/mobile/version.xcconfig)。修改后直接重新构建目标平台，无需运行同步脚本。
+
+- `MARKETING_VERSION` 是用户看到的版本号，使用三段数字，例如 `1.0.1`。
+- `CURRENT_PROJECT_VERSION` 是构建号，使用正整数。每次分发新构建时递增，即使版本号不变也要递增。
+
+保留每行一个 `键 = 值` 的格式，值不加引号或行尾注释。不要在 Xcode 的 Fan 目标上单独设置版本，以免覆盖共享配置。鸿蒙 `AppScope/app.json5` 中的版本字段仅用于清单校验，由 Hvigor 在构建时覆盖。`package.json` 和 `oh-package.json5` 中的包版本独立于安装包版本。
+
 ## Rauthy
 
 按 [Web 登录配置](web.md#rauthy-登录) 准备服务，在根目录 `.env` 指定的 `RAUTHY_CLIENT_ID` 对应客户端中登记两个精确的 Redirect URI，启用授权码模式、PKCE S256 以及 `openid profile`。
