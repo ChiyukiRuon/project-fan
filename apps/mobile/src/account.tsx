@@ -1,0 +1,199 @@
+import { useEffect, useRef, useState } from 'react'
+import { Text, View } from 'react-native'
+import { Button, Spinner, Switch } from 'heroui-native'
+import { Bike, BusFront, Car, Footprints } from 'lucide-react-native'
+import { routeModes, type McpSettings, type RouteMode } from '@fan/contracts'
+import { getErrorText } from '@fan/core'
+import { colors, radius } from '@fan/design-tokens'
+import type { WorkspaceState } from '@fan/hooks'
+import { Action, CopyAction, Panel, Portrait, styles, useDelayedFlag } from './ui'
+
+export const modes = {
+    walking: { label: '步行', Icon: Footprints },
+    bicycling: { label: '骑行', Icon: Bike },
+    transit: { label: '公交地铁', Icon: BusFront },
+    driving: { label: '驾车', Icon: Car },
+}
+
+export function TravelModes({
+    value,
+    change,
+    saving = false,
+}: {
+    value: RouteMode
+    change: (mode: RouteMode) => void
+    saving?: boolean
+}) {
+    const waiting = useDelayedFlag(saving)
+    return (
+        <View style={styles.wrap}>
+            {routeModes.map((mode) => {
+                const { Icon, label } = modes[mode]
+                const active = value === mode
+                return (
+                    <Button
+                        key={mode}
+                        accessibilityState={{ selected: active }}
+                        variant={active ? 'primary' : 'secondary'}
+                        style={{ flexGrow: 1, flexBasis: '44%', borderRadius: radius.control }}
+                        onPress={() => change(mode)}
+                        isDisabled={waiting}
+                    >
+                        {active && waiting ? (
+                            <Spinner size="sm" color={colors.surface} />
+                        ) : (
+                            <Icon size={16} color={active ? colors.surface : colors.accent} />
+                        )}
+                        <Button.Label>{label}</Button.Label>
+                    </Button>
+                )
+            })}
+        </View>
+    )
+}
+
+const cache = new WeakMap<WorkspaceState['api'], McpSettings>()
+
+function McpPanel({ api, expired }: { api: WorkspaceState['api']; expired: () => void }) {
+    const [settings, setSettings] = useState(() => cache.get(api))
+    const [error, setError] = useState('')
+    const [visible, setVisible] = useState(false)
+    const [retry, setRetry] = useState(0)
+    const [saving, setSaving] = useState(false)
+    const lock = useRef(false)
+    const waiting = useDelayedFlag(saving || (!settings && !error))
+    useEffect(() => {
+        let active = true
+        const previous = cache.get(api)
+        api.mcpSettings().then(
+            (result) => {
+                if (cache.get(api) !== previous) return
+                cache.set(api, result)
+                if (active) setSettings(result)
+            },
+            (err) => {
+                if (!active) return
+                if (err instanceof Error && err.message === 'unauthorized') expired()
+                else if (!previous) setError('无法加载 MCP 设置')
+            },
+        )
+        return () => {
+            active = false
+        }
+    }, [api, retry, expired])
+    async function toggle(enabled: boolean) {
+        if (!settings || lock.current) return
+        lock.current = true
+        setSaving(true)
+        setError('')
+        setVisible(false)
+        try {
+            const next = await api.setMcpEnabled(enabled)
+            cache.set(api, next)
+            setSettings(next)
+        } catch (err) {
+            if (err instanceof Error && err.message === 'unauthorized') expired()
+            else setError(getErrorText(err))
+        } finally {
+            lock.current = false
+            setSaving(false)
+        }
+    }
+    return (
+        <Panel>
+            <View style={styles.row}>
+                <Text style={[styles.heading, styles.grow]}>MCP</Text>
+                <View
+                    style={{
+                        height: 36,
+                        width: 64,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                    }}
+                >
+                    {waiting ? (
+                        <Spinner size="sm" />
+                    ) : settings ? (
+                        <Switch
+                            accessibilityLabel="启用 MCP"
+                            isSelected={settings.enabled}
+                            onSelectedChange={toggle}
+                        />
+                    ) : error ? (
+                        <Action
+                            small
+                            label="重试"
+                            onPress={() => {
+                                setError('')
+                                setRetry(retry + 1)
+                            }}
+                        />
+                    ) : null}
+                </View>
+            </View>
+            <Text style={[styles.muted, { minHeight: 20 }]}>
+                {settings
+                    ? settings.enabled
+                        ? '关闭后，当前 Token 将立即失效。'
+                        : '开启后生成 MCP 专用 Token。'
+                    : error}
+            </Text>
+            {settings && !!error && <Text style={styles.error}>{error}</Text>}
+            {settings?.enabled && (
+                <>
+                    <Text selectable={visible} style={styles.body}>
+                        {visible ? settings.token : '••••••••••••••••'}
+                    </Text>
+                    <View style={styles.wrap}>
+                        <Action
+                            small
+                            variant="ghost"
+                            label={visible ? '隐藏' : '显示'}
+                            onPress={() => setVisible(!visible)}
+                        />
+                        <CopyAction label="复制 Token" value={settings.token} sensitive />
+                    </View>
+                </>
+            )}
+        </Panel>
+    )
+}
+
+export function Account({
+    workspace: w,
+    expired,
+    logout,
+}: {
+    workspace: WorkspaceState
+    expired: () => void
+    logout: () => Promise<void>
+}) {
+    const { profile, routePreference } = w
+    if (!profile) return null
+    return (
+        <>
+            <Panel>
+                <View style={styles.row}>
+                    <Portrait person={profile} />
+                    <Text style={[styles.heading, styles.grow]}>{profile.displayName}</Text>
+                    <CopyAction label="复制好友 ID" value={profile.id} />
+                </View>
+                <Text selectable style={styles.muted}>
+                    {profile.id}
+                </Text>
+            </Panel>
+            <Panel title="偏好交通方式">
+                <TravelModes
+                    value={profile.preferredRouteMode}
+                    change={routePreference.save}
+                    saving={routePreference.saving}
+                />
+                {!!routePreference.error && (
+                    <Text style={styles.error}>{routePreference.error}</Text>
+                )}
+            </Panel>
+            <McpPanel api={w.api} expired={expired} />
+            <Action label="退出饭计划" variant="danger-soft" onPress={() => w.run(logout)} />
+        </>
+    )
+}
