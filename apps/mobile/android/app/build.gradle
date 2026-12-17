@@ -44,6 +44,11 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "top.chiyukiruon.fan"
+    // CI 和验签脚本共用指定的密钥库，本地开发仍使用默认调试签名。
+    def lanKeystore = providers.environmentVariable("FAN_ANDROID_KEYSTORE").orNull
+    if (lanKeystore) {
+        signingConfigs.debug.storeFile = file(lanKeystore)
+    }
     defaultConfig {
         applicationId "top.chiyukiruon.fan"
         minSdkVersion rootProject.ext.minSdkVersion

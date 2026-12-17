@@ -135,9 +135,7 @@ jobs:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           umask 077
-          store="${ANDROID_USER_HOME:-$HOME/.android}"
-          mkdir -p "$store"
-          printf '%s' "${ANDROID_DEBUG_KEYSTORE_BASE64:?缺少 Android 调试签名}" | base64 -d > "$store/debug.keystore"
+          printf '%s' "${ANDROID_DEBUG_KEYSTORE_BASE64:?缺少 Android 调试签名}" | base64 -d > "$RUNNER_TEMP/fan-debug.keystore"
           if [[ -n "$GOOGLE_SERVICES_JSON_BASE64" ]]; then
             printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > apps/mobile/android/app/google-services.json
           else
@@ -148,6 +146,7 @@ jobs:
         if: matrix.platform == 'android'
         env:
           AMAP_ANDROID_KEY: ${{ secrets.AMAP_ANDROID_KEY }}
+          FAN_ANDROID_KEYSTORE: ${{ runner.temp }}/fan-debug.keystore
         run: bash apps/mobile/scripts/ci/android.sh
 
       - name: 安装 iOS 依赖
