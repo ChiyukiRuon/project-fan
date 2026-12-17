@@ -122,6 +122,12 @@ jobs:
             apps/mobile/harmony/entry/build/default/outputs/default/entry-default-unsigned.hap \
             "$RUNNER_TEMP/packages/Fan-$FAN_VERSION-harmony-debug.hap"
 
+      - name: 安装 Android SDK 和原生构建工具
+        if: matrix.platform == 'android'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006 cmake;3.22.1
+
       - name: 准备 Android 调试签名和 Firebase 客户端配置
         if: matrix.platform == 'android'
         env:
@@ -142,9 +148,7 @@ jobs:
         if: matrix.platform == 'android'
         env:
           AMAP_ANDROID_KEY: ${{ secrets.AMAP_ANDROID_KEY }}
-        run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
-          bash apps/mobile/scripts/ci/android.sh
+        run: bash apps/mobile/scripts/ci/android.sh
 
       - name: 安装 iOS 依赖
         if: matrix.platform == 'ios'
