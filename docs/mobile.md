@@ -17,6 +17,56 @@ iOS、Android 和鸿蒙共用 [apps/mobile/version.xcconfig](../apps/mobile/vers
 
 保留每行一个 `键 = 值` 的格式，值不加引号或行尾注释。不要在 Xcode 的 Fan 目标上单独设置版本，以免覆盖共享配置。鸿蒙 `AppScope/app.json5` 中的版本字段仅用于清单校验，由 Hvigor 在构建时覆盖。`package.json` 和 `oh-package.json5` 中的包版本独立于安装包版本。
 
+## GitHub Actions 构建安装包
+
+[移动端安装包工作流](../.github/workflows/mobile.yml) 读取共享版本，不自动递增版本号。公开仓库的手动构建和标签发布都只上传未签名的鸿蒙 HAP，无需提供鸿蒙密钥或调试 Profile。
+
+### 推送版本标签并发布
+
+先将工作流和版本变更提交到要发布的版本。以 `MARKETING_VERSION = 0.3.0` 为例，在对应提交上执行以下命令。
+
+```bash
+git tag -a v0.3.0 -m "饭计划 0.3.0"
+git push origin v0.3.0
+```
+
+支持 `v0.3.0`、`0.3.0` 和 `v0.3.0-rc.1` 等标签。带连字符后缀的标签创建预发布版本。标签的三段版本号必须与该提交的 `MARKETING_VERSION` 一致。普通分支推送和删除标签不会发布。
+
+标签触发三端并行构建。全部成功后，发布任务核对三个文件和标签指向的提交，自动生成说明并将安装包直接附加到 [GitHub Releases](https://github.com/ChiyukiRuon/project-fan/releases)。重新运行时会替换该版本的同名附件，并发布已存在的同标签草稿。构建任务只有仓库读取权限，发布任务通过工作流自带的 `GITHUB_TOKEN` 获得 `contents: write`。建议限制版本标签的创建和修改权限，只允许可信维护者发布。
+
+### 手动构建
+
+工作流合入默认分支后，在 **Actions → 移动端安装包 → Run workflow** 选择可信分支和平台。默认 `all` 并行构建三端，也可单选 `harmony`、`android` 或 `ios`。手动运行只保留 **Artifacts**，不创建 Release。每次运行的 Actions 产物保留 7 天。
+
+| 平台 | 产物示例 | 安装条件 |
+| --- | --- | --- |
+| 鸿蒙 | `Fan-0.3.0-4-harmony-unsigned.hap` | 下载后在本机签名，再通过 HDC 安装到调试 Profile 已登记的设备 |
+| Android | `Fan-0.3.0-4-android-lan.apk` | 内置 JS 和固定调试签名，可覆盖安装同签名的 Lan 包 |
+| iOS | `Fan-0.3.0-4-ios-unsigned.ipa` | 真机 Release 包，包含 MealActivity 扩展。安装前需分别为扩展和主应用匹配描述文件并重签，远程推送还需 APNs 权限 |
+
+### 构建配置
+
+在仓库 **Settings → Secrets and variables → Actions** 配置以下项目。文件使用单行 Base64，高德 Key 使用原值。标签发布需要 Android 调试密钥库。
+
+| Repository secret | 内容 |
+| --- | --- |
+| `ANDROID_DEBUG_KEYSTORE_BASE64` | 已在高德登记的 `~/.android/debug.keystore`，使用 Android 默认调试别名和密码 |
+| `GOOGLE_SERVICES_JSON_BASE64` | 可选，`apps/mobile/android/app/google-services.json`。省略后 Android 无法使用 FCM |
+| `AMAP_HARMONY_KEY`、`AMAP_ANDROID_KEY`、`AMAP_IOS_KEY` | 可选，各端高德客户端 Key。未设置时使用静态地图 |
+
+鸿蒙 Linux 构建使用 [命令行工具镜像](https://github.com/ErBWs/ohos-sdk/releases/tag/26.0.1.450)，下载后先验证固定的 SHA-256 摘要。iOS 不需要 Apple 证书或开发团队配置。
+
+在 macOS 上可以使用 GitHub CLI 从标准输入设置文件类 Secret。执行前先确认 `gh repo view` 显示的是目标仓库。
+
+```bash
+base64 < "$HOME/.android/debug.keystore" | tr -d '\n' | gh secret set ANDROID_DEBUG_KEYSTORE_BASE64
+base64 < apps/mobile/android/app/google-services.json | tr -d '\n' | gh secret set GOOGLE_SERVICES_JSON_BASE64
+```
+
+不要提交签名文件、密码或 Base64 文本。客户端构建不需要华为或 Firebase 服务账号私钥。签名后的鸿蒙调试 HAP 内嵌 Profile 和已登记设备的 UDID，请私下分发。
+
+仅在私有仓库手动构建鸿蒙时，工作流使用 `HARMONY_P12_BASE64`、`HARMONY_CER_BASE64`、`HARMONY_PROFILE_BASE64` 和 `HARMONY_STORE_PASSWORD` 签名。密钥密码与密钥库密码不同时另设 `HARMONY_KEY_PASSWORD`。密钥别名默认是 `fan-harmony-debug-key`，可通过仓库变量 `HARMONY_KEY_ALIAS` 修改。标签发布始终使用未签名 HAP。
+
 ## Rauthy
 
 按 [Web 登录配置](web.md#rauthy-登录) 准备服务，在根目录 `.env` 指定的 `RAUTHY_CLIENT_ID` 对应客户端中登记两个精确的 Redirect URI，启用授权码模式、PKCE S256 以及 `openid profile`。

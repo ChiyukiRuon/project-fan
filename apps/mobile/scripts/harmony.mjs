@@ -4,16 +4,19 @@ import { join, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const home = process.env.DEVECO_HOME || '/Applications/DevEco-Studio.app/Contents'
+const cli = process.env.DEVECO_CLI_HOME
 const tools = join(home, 'tools')
+const nodeBin = cli ? join(cli, 'tool/node/bin') : join(tools, 'node/bin')
 const cwd = fileURLToPath(new URL('../harmony/', import.meta.url))
 const env = {
     ...process.env,
-    DEVECO_SDK_HOME: process.env.DEVECO_SDK_HOME || join(home, 'sdk'),
-    PATH: [join(tools, 'node/bin'), process.env.PATH].join(delimiter),
+    DEVECO_SDK_HOME: process.env.DEVECO_SDK_HOME || join(cli || home, 'sdk'),
+    PATH: [nodeBin, process.env.PATH].join(delimiter),
 }
 
 function run(tool, file, args) {
-    execFileSync(join(tools, tool, 'bin', file), args, { cwd, env, stdio: 'inherit' })
+    const bin = cli ? join(cli, 'bin') : join(tools, tool, 'bin')
+    execFileSync(join(bin, file), args, { cwd, env, stdio: 'inherit' })
 }
 
 function reactNative(...args) {
