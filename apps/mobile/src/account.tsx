@@ -7,6 +7,7 @@ import { getErrorText } from '@fan/core'
 import { colors, radius } from '@fan/design-tokens'
 import type { WorkspaceState } from '@fan/hooks'
 import { PushControl, type PushState } from './push'
+import { NotificationPanel } from './notification-settings'
 import { apiBaseUrl } from './session'
 import { Action, CopyAction, Panel, Portrait, styles, useDelayedFlag } from './ui'
 
@@ -205,6 +206,7 @@ export function Account({
                 )}
             </Panel>
             <PushControl push={push} />
+            <NotificationPanel settings={push.settings} />
             <McpPanel api={w.api} expired={expired} />
             <Action label="退出饭计划" variant="danger-soft" onPress={() => w.run(logout)} />
         </>

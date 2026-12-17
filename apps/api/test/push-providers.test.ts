@@ -127,6 +127,7 @@ test('HarmonyOS Push Kit signs PS256 and checks application results even for HTT
         assert.equal(headers.get('push-type'), '0')
         const body = JSON.parse(String(init?.body))
         assert.equal(body.pushOptions.testMessage, true)
+        assert.equal('category' in body.payload.notification, false)
         assert.deepEqual(body.payload.notification.clickAction, {
             actionType: 0,
             data: { id: sample.id, planId: sample.planId, kind: sample.kind },
@@ -136,4 +137,21 @@ test('HarmonyOS Push Kit signs PS256 and checks application results even for HTT
     })
     for (const result of ['sent', 'retry', 'invalid', 'failed'])
         assert.equal(await send(sample), result)
+})
+
+test('HarmonyOS applies approved categories per notification group', async () => {
+    const categories: (string | undefined)[] = []
+    const send = huawei(
+        { private_key, key_id: 'key', sub_account: 'account' },
+        'fan',
+        true,
+        { invitations: 'SUBSCRIPTION', changes: 'WORK' },
+        async (_, init) => {
+            categories.push(JSON.parse(String(init?.body)).payload.notification.category)
+            return Response.json({ code: '80000000' })
+        },
+    )
+    for (const kind of ['invite', 'confirmed', 'changed', 'cancelled', 'reminder'])
+        assert.equal(await send({ ...sample, kind }), 'sent')
+    assert.deepEqual(categories, ['SUBSCRIPTION', 'WORK', 'WORK', 'WORK', undefined])
 })

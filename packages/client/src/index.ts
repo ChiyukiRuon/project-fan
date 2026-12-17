@@ -1,5 +1,7 @@
 import type {
     AccessToken,
+    NotificationKey,
+    NotificationSettings,
     PushRegistration,
     ActivitySubscription,
     MobileSession,
@@ -105,6 +107,9 @@ export function createClient(
     }
     const travelPath = (id: string, optionId: string) => 'plans/' + id + '/travel-times/' + optionId
     return {
+        notificationSettings: () => request<NotificationSettings>('me/notification-settings'),
+        setNotification: (key: NotificationKey, enabled: boolean) =>
+            request<void>('me/notification-settings/' + key, { enabled }, 'PUT'),
         registerDevice: (input: PushRegistration) =>
             request<{ id: string; plans: string[] }>('me/devices', input, 'PUT'),
         unregisterDevice: (id: string) => request<void>('me/devices/' + id, undefined, 'DELETE'),

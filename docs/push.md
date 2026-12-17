@@ -4,19 +4,38 @@ API 负责绑定设备和记录饭局事件，独立进程负责投递。[三端
 
 ## 部署与迁移
 
-升级较早的开发库前，先备份并对照 [当前表结构](../apps/api/schema.sql) 检查会话和邀请数据。推送迁移只处理推送相关的表。缺少 `browser_sessions.created_at`、`last_seen_at` 时，登录后换取访问令牌会失败。补齐两列并用迁移时间初始化旧记录，保留原到期时间。若邀请标记仍在 `plan_members`，需补齐 `owner_plan_id` 和发起人约束，把原有 `link_tag`、`qr_tag` 按渠道复制到 `plan_invite_tags`，核对数量并验证旧链接。
+升级较早的开发库前，先备份并对照 [当前表结构](../apps/api/schema.sql) 检查会话和邀请数据。分类迁移会在用户表增加四个布尔字段。缺少 `browser_sessions.created_at`、`last_seen_at` 时，登录后换取访问令牌会失败。补齐两列并用迁移时间初始化旧记录，保留原到期时间。若邀请标记仍在 `plan_members`，需补齐 `owner_plan_id` 和发起人约束，把原有 `link_tag`、`qr_tag` 按渠道复制到 `plan_invite_tags`，核对数量并验证旧链接。
 
-1. 新库沿用 `pnpm db:init`。旧库先备份，确认已执行 [001](../apps/api/migrations/001-plan-travel-times.sql)，再由数据库维护账号执行一次 [002-push.sql](../apps/api/migrations/002-push.sql)。脚本保留现有通知。如果旧版占位表已有设备，事务会中止。先备份核对来源，安排客户端重新注册，再清理旧绑定并重跑。部署时先升级数据库，再启动新 API 和 worker。
-2. 参考 [.env.example](../.env.example)。以 `openssl rand -hex 32` 生成 `PUSH_SECRET`，同一环境的 API 和 worker 保持一致，不同环境分开。端点用 AES-256-GCM 加密，另用独立派生密钥计算 HMAC-SHA256 去重。直接换密钥会使原端点无法解密，换密钥前需安排重新加密或重新注册。未配置时 PUT 返回 503，其他饭局功能仍可用。
+1. 新库沿用 `pnpm db:init`。旧库先备份，确认已执行 [001](../apps/api/migrations/001-plan-travel-times.sql)，再由数据库维护账号执行一次 [002-push.sql](../apps/api/migrations/002-push.sql)。脚本保留现有通知。如果旧版占位表已有设备，事务会中止。先备份核对来源，安排客户端重新注册，再清理旧绑定并重跑。已完成 002 的数据库只需执行一次 [003-notification-settings.sql](../apps/api/migrations/003-notification-settings.sql)。先停止所有旧 worker，升级数据库，再更新 API 和全部 worker，最后发布客户端。已有账号的总开关和三个分类均默认开启，保留原来的设备绑定和接收范围。
+2. 参考 [.env.example](../.env.example)。以 `openssl rand -hex 32` 生成 `PUSH_SECRET`，同一环境的 API 和 worker 保持一致，不同环境分开。端点用 AES-256-GCM 加密，另用独立派生密钥计算 HMAC-SHA256 去重。直接换密钥会使原端点无法解密，换密钥前需安排重新加密或重新注册。未配置时注册设备返回 503，其他饭局功能仍可用。
 3. 仅给 worker 提供所需的平台凭证，至少配置一个渠道。文件路径支持绝对路径和相对仓库根目录的路径。建议放在仓库外，禁止提交密钥和服务账号文件。
 4. 在根目录运行 `pnpm push:worker`，连接 `DATABASE_URL`。FCM 鉴权和推送请求会读取进程环境中的 `HTTPS_PROXY` 和 `NO_PROXY`，未配置代理时直连。本机开发先启动 `pnpm dev`，再另开终端运行 `pnpm push:worker --dev`，仅使用 `fan_dev.fixture`。重建开发库前先停止 worker。开发模式仍会向已配置的平台发送请求，使用独立测试凭证和测试设备。
-5. 回退时先停止 worker，再回退 API。旧 API 不使用设备表，可以保留新表和通知记录。需要完全恢复旧结构时使用迁移前备份，并单独核对迁移后新增的数据。
+5. 回退时先停止 worker，再回退 API。保留用户表中的通知设置和原有数据。旧 worker 不会检查用户已关闭的分类，请暂停普通通知投递，直到恢复支持分类的 worker。需要完全恢复旧结构时使用迁移前备份，并单独核对迁移后新增的数据。
 
 | 渠道 | worker 配置 |
 | --- | --- |
 | APNs | `APNS_KEY_FILE` 指向 .p8，设置 `APNS_KEY_ID`、`APNS_TEAM_ID`。默认包名为 `top.chiyukiruon.fan`。`APNS_ENVIRONMENT` 显式填写 `sandbox` 或 `production`，分别处理 `apns-sandbox` 或 `apns`。如需同时投递两个环境，各起一个对应进程。 |
 | FCM | `FCM_SERVICE_ACCOUNT_FILE` 指向具有发送权限的 Google 服务账号 JSON。使用 [FCM 注册后的 FID](https://firebase.google.com/docs/cloud-messaging/migrate/tokens-to-fids)。 |
-| HarmonyOS | `HUAWEI_SERVICE_ACCOUNT_FILE` 指向推送服务 API 的[服务账号密钥](https://developer.huawei.com/consumer/cn/doc/harmonyos-Guides/push-jwt-token/)，需包含 `key_id`、`sub_account` 和 `private_key`。客户端配置 `agconnect-services.json` 不能用于签名。缺少 `project_id` 时填写 `HUAWEI_PROJECT_ID`，两处同时指定时必须一致。默认发送测试消息，正式发送显式设置 `HUAWEI_TEST_MESSAGE=false`。只有全部消息都符合已获批分类时才填写 `HUAWEI_CATEGORY`，否则留空。 |
+| HarmonyOS | `HUAWEI_SERVICE_ACCOUNT_FILE` 指向推送服务 API 的[服务账号密钥](https://developer.huawei.com/consumer/cn/doc/harmonyos-Guides/push-jwt-token/)，需包含 `key_id`、`sub_account` 和 `private_key`。客户端配置 `agconnect-services.json` 不能用于签名。缺少 `project_id` 时填写 `HUAWEI_PROJECT_ID`，两处同时指定时必须一致。默认发送测试消息，正式发送显式设置 `HUAWEI_TEST_MESSAGE=false`。按下表分别配置各场景的已获批分类。 |
+
+## 账号通知设置
+
+同一账号的所有设备共用四个开关。接口使用当前用户的 Bearer 令牌，不需要先注册设备。每次只更新指定字段，不同设备对不同分类的修改可以合并。多端修改同一字段时，以数据库最后一次成功写入为准。
+
+| 接口 | 行为 |
+| --- | --- |
+| GET /v1/me/notification-settings | 获取当前账号设置，默认返回 `{"enabled":true,"invitations":true,"changes":true,"reminders":true}` |
+| PUT /v1/me/notification-settings/:key | 提交 `{"enabled":false}` 或 `{"enabled":true}`，成功返回 204。key 为总开关 `enabled` 或下表中的分类名 |
+
+| 分类 | 事件 | 华为 worker 环境变量 |
+| --- | --- | --- |
+| `invitations` 好友聚餐邀请 | `invite` | `HUAWEI_INVITATIONS_CATEGORY` |
+| `changes` 饭局安排变更 | `confirmed`、`changed`、`cancelled` | `HUAWEI_CHANGES_CATEGORY` |
+| `reminders` 集合与用餐提醒 | `reminder` | `HUAWEI_REMINDERS_CATEGORY` |
+
+升级时移除旧的 `HUAWEI_CATEGORY`。各场景仅在[华为审批](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/push-apply-right/)通过后填写对应的 `SUBSCRIPTION` 或 `WORK`，其余留空，留空时请求省略分类字段。更新配置后重启 worker。
+
+总开关和对应分类都开启时才分配普通通知。每次实际投递前再次检查，已关闭的任务标记为 `skipped`，重新开启不会补发已跳过的任务。通知偏好独立于设备注册、令牌刷新和集合动态。
 
 ## 设备接口
 
@@ -40,7 +59,7 @@ API 负责绑定设备和记录饭局事件，独立进程负责投递。[三端
 
 - **iOS** 用户选择预约后提交 `{"mode":"scheduled"}`。默认在集合前 15 分钟请求远程启动，集合时间已过或未设时按用餐时间计算。已进入窗口会尽快发送。收到启动推送后，或用户从本地开启时，提交 `{"mode":"active","token":"活动独立令牌"}`，后续令牌轮换也要重新提交。远程启动成功后等待客户端回传，避免重复启动。详见 [ActivityKit 推送格式](https://developer.apple.com/documentation/ActivityKit/starting-and-updating-live-activities-with-activitykit-push-notifications)。
 - **Android** 用户开启跟踪时提交 `{"mode":"active"}`。FCM 发送数据消息，客户端按 `event` 的 `update` 或 `end` 更新或移除系统通知，`state` 是 JSON 字符串。
-- **HarmonyOS** 仅支持普通通知。点击时系统将 `clickAction.data` 传入 `Want.parameters`。应用在冷启动和再次唤起时读取 `planId`，等待登录完成后用当前账号查询详情。已部署推送表的环境只需配置并重启 worker，再更新客户端，无需新增数据库迁移。
+- **HarmonyOS** 仅支持普通通知。点击时系统将 `clickAction.data` 传入 `Want.parameters`。应用在冷启动和再次唤起时读取 `planId`，等待登录完成后用当前账号查询详情。
 
 iOS 属性类型为 `MealAttributes`，静态属性包含字符串 `planId`、`subscriptionId` 和 `proof`。服务端生成的 `proof` 仅授权这一条订阅的令牌回传，不可作为用户登录令牌，也不要记录到日志。活动删除后凭证随之失效。
 

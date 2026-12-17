@@ -1,4 +1,4 @@
-import type { RouteMode } from '@fan/contracts'
+import type { NotificationKey, NotificationSettings, RouteMode } from '@fan/contracts'
 import type { Sql } from '../../db.ts'
 import { optionalAvatar } from '../../shared/optional-avatar.ts'
 
@@ -15,6 +15,32 @@ export async function findProfile(sql: Sql, user: string, scope: 'self' | 'frien
 
 export async function setPreferredRouteMode(sql: Sql, user: string, mode: RouteMode) {
     await sql.query('UPDATE users SET preferred_route_mode=$2 WHERE id=$1', [user, mode])
+}
+
+export async function notificationSettings(sql: Sql, user: string) {
+    const { rows } = await sql.query(
+        `SELECT notify_enabled AS enabled, notify_invitations AS invitations,
+            notify_changes AS changes, notify_reminders AS reminders FROM users WHERE id=$1`,
+        [user],
+    )
+    return rows[0] as NotificationSettings
+}
+
+const notificationColumns: Record<NotificationKey, string> = {
+    enabled: 'notify_enabled',
+    invitations: 'notify_invitations',
+    changes: 'notify_changes',
+    reminders: 'notify_reminders',
+}
+
+export async function setNotification(
+    sql: Sql,
+    user: string,
+    key: NotificationKey,
+    enabled: boolean,
+) {
+    // 同一账号的不同设备可以同时修改不同分类，各自只更新一列。
+    await sql.query(`UPDATE users SET ${notificationColumns[key]}=$2 WHERE id=$1`, [user, enabled])
 }
 
 export async function listFriends(sql: Sql, user: string) {

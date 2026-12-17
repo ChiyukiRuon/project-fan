@@ -258,11 +258,18 @@ const huaweiKey = z.object({
     sub_account: field,
     private_key: field,
 })
+const huaweiCategory = z.enum(['SUBSCRIPTION', 'WORK']).optional()
+type HuaweiCategories = {
+    invitations?: z.infer<typeof huaweiCategory>
+    changes?: z.infer<typeof huaweiCategory>
+    reminders?: z.infer<typeof huaweiCategory>
+}
+
 export function huawei(
     credentials: z.infer<typeof huaweiKey>,
     project: string | undefined,
     test: boolean,
-    category?: string,
+    categories: HuaweiCategories = {},
     request = fetch,
 ) {
     const projectId = project || credentials.project_id
@@ -280,6 +287,12 @@ export function huawei(
         'https://push-api.cloud.huawei.com/v3/' + encodeURIComponent(projectId) + '/messages:send'
     return async (m: Message): Promise<Result> => {
         if (m.event !== 'alert') return 'failed'
+        const category =
+            m.kind === 'invite'
+                ? categories.invitations
+                : m.kind === 'reminder'
+                  ? categories.reminders
+                  : categories.changes
         const response = await post(
             endpoint,
             { authorization: 'Bearer ' + jwt(), 'push-type': '0' },
@@ -327,7 +340,11 @@ export function configureSenders(env: NodeJS.ProcessEnv) {
             huaweiKey.parse(JSON.parse(read(env.HUAWEI_SERVICE_ACCOUNT_FILE))),
             env.HUAWEI_PROJECT_ID,
             env.HUAWEI_TEST_MESSAGE !== 'false',
-            env.HUAWEI_CATEGORY || undefined,
+            {
+                invitations: huaweiCategory.parse(env.HUAWEI_INVITATIONS_CATEGORY || undefined),
+                changes: huaweiCategory.parse(env.HUAWEI_CHANGES_CATEGORY || undefined),
+                reminders: huaweiCategory.parse(env.HUAWEI_REMINDERS_CATEGORY || undefined),
+            },
         )
     }
     if (!Object.keys(senders).length) throw new Error('Configure at least one push provider')

@@ -1,13 +1,14 @@
 import type { FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
-import { routeModes } from '@fan/contracts'
+import { notificationKeys, routeModes } from '@fan/contracts'
 import { mcpSettings, setMcpEnabled } from '../auth/mcp.ts'
 import type { Session } from '../auth/session.ts'
 import * as users from './service.ts'
 
 const friend = z.strictObject({ userId: z.uuid() })
 const routePreference = z.strictObject({ mode: z.enum(routeModes) })
-const mcp = z.strictObject({ enabled: z.boolean() })
+const toggle = z.strictObject({ enabled: z.boolean() })
+const notification = z.strictObject({ key: z.enum(notificationKeys) })
 
 export function usersController({ authenticated }: Session) {
     return {
@@ -19,10 +20,23 @@ export function usersController({ authenticated }: Session) {
             )
             return reply.code(204).send()
         },
+        notificationSettings: (req: FastifyRequest) =>
+            authenticated(req, users.notificationSettings),
+        async setNotification(req: FastifyRequest, reply: FastifyReply) {
+            await authenticated(req, (sql, user) =>
+                users.setNotification(
+                    sql,
+                    user,
+                    notification.parse(req.params).key,
+                    toggle.parse(req.body).enabled,
+                ),
+            )
+            return reply.code(204).send()
+        },
         mcpSettings: (req: FastifyRequest) => authenticated(req, mcpSettings),
         setMcpEnabled: (req: FastifyRequest) =>
             authenticated(req, (sql, user) =>
-                setMcpEnabled(sql, user, mcp.parse(req.body).enabled),
+                setMcpEnabled(sql, user, toggle.parse(req.body).enabled),
             ),
         friends: (req: FastifyRequest) => authenticated(req, users.listFriends),
         addFriend: (req: FastifyRequest) =>

@@ -2,6 +2,10 @@ CREATE TABLE users (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     display_name text NOT NULL CHECK (length(trim(display_name)) BETWEEN 1 AND 64),
     avatar_url text,
+    notify_enabled boolean NOT NULL DEFAULT true,
+    notify_invitations boolean NOT NULL DEFAULT true,
+    notify_changes boolean NOT NULL DEFAULT true,
+    notify_reminders boolean NOT NULL DEFAULT true,
     preferred_route_mode text NOT NULL DEFAULT 'driving'
         CHECK (preferred_route_mode IN ('walking','bicycling','transit','driving')),
     created_at timestamptz NOT NULL DEFAULT now(),

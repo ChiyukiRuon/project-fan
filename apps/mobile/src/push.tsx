@@ -12,12 +12,12 @@ import {
     TurboModuleRegistry,
     View,
 } from 'react-native'
-import { Spinner, Switch } from 'heroui-native'
 import { harmony } from './device'
 import * as Keychain from './credentials'
 import type { PushRegistration } from '@fan/contracts'
 import type { WorkspaceState } from '@fan/hooks'
-import { Action, Panel, styles, useDelayedFlag } from './ui'
+import { Action, Panel, styles } from './ui'
+import { PushSwitch, useNotificationSettings } from './notification-settings'
 
 const apple = Platform.OS === 'ios'
 const android = Platform.OS === 'android'
@@ -62,6 +62,7 @@ function message(error: unknown) {
 
 export function usePush(w: WorkspaceState, base: string, expired: () => void) {
     const { api, profile, showPlan, busy } = w
+    const settings = useNotificationSettings(api, expired)
     const user = profile?.id
     const storage = preferences(base)
     const [loaded, setLoaded] = useState(false)
@@ -219,7 +220,7 @@ export function usePush(w: WorkspaceState, base: string, expired: () => void) {
             void showPlan(open)
         }
     }, [open, busy, showPlan, user])
-    return { loaded, binding, pending, issue, change }
+    return { loaded, binding, pending, issue, change, settings }
 }
 export type PushState = ReturnType<typeof usePush>
 
@@ -227,45 +228,32 @@ export function PushControl({ push, planId = '' }: { push: PushState; planId?: s
     const key = planId || 'device'
     const tracking = Boolean(planId)
     const enabled = tracking ? !!push.binding?.plans.includes(planId) : Boolean(push.binding)
-    const waiting = useDelayedFlag(!push.loaded || push.pending === key)
     if (harmony && tracking) return null
     const error = push.issue?.key === key ? push.issue.text : ''
     const missingFirebase = android && native.configured === false
-    const label = tracking ? '集合动态' : '饭局通知'
+    const label = tracking ? '集合动态' : '本机接收推送'
     const hint = tracking
         ? apple
             ? '集合或用餐前 15 分钟开启锁屏实时活动。'
             : '在通知栏持续显示倒计时和成员预计行程。'
-        : '在本机接收邀请、安排变更和出发提醒。'
+        : harmony
+          ? '仅控制这台设备，不影响其他设备。'
+          : '关闭后，本机的通知和集合动态都会停止。'
     return (
         <Panel>
             <View style={styles.row}>
                 <Text style={[styles.heading, styles.grow]}>{label}</Text>
-                <View
-                    style={{
-                        height: 36,
-                        width: 64,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
-                >
-                    {waiting ? (
-                        <Spinner size="sm" />
-                    ) : push.loaded ? (
-                        <Switch
-                            accessibilityLabel={label}
-                            isSelected={enabled}
-                            isDisabled={missingFirebase && !enabled}
-                            onSelectedChange={(value) => void push.change(planId, value)}
-                        />
-                    ) : null}
-                </View>
+                <PushSwitch
+                    label={label}
+                    selected={push.loaded ? enabled : undefined}
+                    busy={!push.loaded || push.pending === key}
+                    disabled={missingFirebase && !enabled}
+                    change={(value) => void push.change(planId, value)}
+                />
             </View>
             <Text style={styles.muted}>
                 {missingFirebase ? '此版本未配置 Firebase，暂时无法接收通知。' : hint}
-                {!missingFirebase && tracking && !push.binding
-                    ? '开启时会同时开启本机饭局通知。'
-                    : ''}
+                {!missingFirebase && tracking && !push.binding ? '开启时会同时开启本机推送。' : ''}
             </Text>
             {!!error && <Text style={styles.error}>{error}</Text>}
             {error.includes('系统') && (

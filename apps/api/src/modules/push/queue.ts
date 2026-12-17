@@ -9,6 +9,7 @@ export interface Job {
     revision: string
     attempts: number
     notification_id: string | null
+    alert_enabled: boolean
     activity_id: string | null
     device_id: string
     user_id: string
@@ -30,15 +31,23 @@ export interface Job {
     cancelled_at: Date | null
 }
 
+// 分配时不为已关闭的分类创建投递，重试时再读取一次最新设置。
+const alertEnabled = `u.notify_enabled AND CASE
+    WHEN n.kind='invite' THEN u.notify_invitations
+    WHEN n.kind='reminder' THEN u.notify_reminders
+    WHEN n.kind IN ('confirmed','changed','cancelled') THEN u.notify_changes
+    ELSE false END`
+
 // Snapshot recipients once. A device added later must not replay past alerts.
 export async function dispatch(sql: Sql) {
     const { rows } = await sql.query(`WITH due AS (
         SELECT id FROM notifications WHERE dispatched_at IS NULL AND sent_at IS NULL
         AND cancelled_at IS NULL AND due_at<=now() ORDER BY due_at,id LIMIT 100 FOR UPDATE SKIP LOCKED
     ), claimed AS (
-        UPDATE notifications n SET dispatched_at=now() FROM due WHERE n.id=due.id RETURNING n.id,n.user_id
+        UPDATE notifications n SET dispatched_at=now() FROM due WHERE n.id=due.id RETURNING n.id,n.user_id,n.kind
     ) INSERT INTO push_deliveries(notification_id,device_id)
         SELECT n.id,d.id FROM claimed n JOIN devices d ON d.user_id=n.user_id
+        JOIN users u ON u.id=n.user_id WHERE ${alertEnabled}
         ON CONFLICT DO NOTHING RETURNING id`)
     return rows.length
 }
@@ -55,12 +64,14 @@ async function claim(sql: Sql, providers: string[]) {
         FROM candidate c WHERE j.id=c.id RETURNING j.*
     )
     SELECT j.*,d.provider,d.user_id,d.endpoint_ciphertext,d.start_ciphertext,
+        (${alertEnabled}) AS alert_enabled,
         a.phase,a.token_ciphertext,n.kind,n.due_at,n.cancelled_at,
         p.id AS plan_id,p.status,p.outcome,p.version,p.meal_at,p.meeting_at,m.response,
         (d.browser_hash IS NULL OR COALESCE(s.expires_at>now(),false)) AS valid_session,
         CASE WHEN a.id IS NOT NULL THEN ARRAY(SELECT duration_seconds FROM plan_travel_times
             WHERE plan_id=p.id ORDER BY updated_at DESC,user_id LIMIT 6) END AS travel_seconds
     FROM job j JOIN devices d ON d.id=j.device_id
+    JOIN users u ON u.id=d.user_id
     LEFT JOIN browser_sessions s ON s.session_hash=d.browser_hash
     LEFT JOIN notifications n ON n.id=j.notification_id AND n.user_id=d.user_id
     LEFT JOIN live_activities a ON a.id=j.activity_id AND a.device_id=d.id

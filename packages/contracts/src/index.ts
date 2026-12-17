@@ -248,6 +248,10 @@ export type PlanAction =
     | { kind: 'confirm'; optionId: string }
     | { kind: 'confirm'; mealPlace: Place }
 
+export const notificationKeys = ['enabled', 'invitations', 'changes', 'reminders'] as const
+export type NotificationKey = (typeof notificationKeys)[number]
+export type NotificationSettings = Record<NotificationKey, boolean>
+
 export type PushRegistration = {
     installationId: string
     endpoint: string

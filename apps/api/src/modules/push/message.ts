@@ -6,7 +6,7 @@ export type Result = 'sent' | 'retry' | 'failed' | 'invalid'
 export type Senders = Partial<Record<Provider, (message: Message) => Promise<Result>>>
 
 const alerts = {
-    invite: '你收到了一份聚餐邀请',
+    invite: '好友邀请你参加聚餐，请查看并回复邀请。',
     reminder: '聚餐即将开始，请留意集合和用餐时间',
     confirmed: '你参加的饭局已确认',
     changed: '饭局安排有变，请查看最新时间和地点',
@@ -40,7 +40,7 @@ export function prepare(job: Job, keys: PushKeys, now: number): Message | Date |
     const base = { id: job.notification_id ?? job.activity_id!, planId: job.plan_id }
     if (job.notification_id) {
         const kind = job.kind
-        if (job.cancelled_at || !Object.hasOwn(alerts, kind)) return
+        if (!job.alert_enabled || job.cancelled_at || !Object.hasOwn(alerts, kind)) return
         if (kind === 'cancelled' ? job.outcome !== 'cancelled' : job.outcome !== null) return
         if (job.response !== (kind === 'invite' ? 'invited' : 'accepted')) return
         if (kind === 'reminder' && job.status !== 'confirmed') return

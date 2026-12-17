@@ -2,7 +2,14 @@ import type { Sql } from '../../db.ts'
 import { Failure } from '../../shared/failure.ts'
 import * as repository from './repository.ts'
 
-export { listFriends, removeFriend, setPreferredRouteMode, syncIdentity } from './repository.ts'
+export {
+    listFriends,
+    removeFriend,
+    setPreferredRouteMode,
+    syncIdentity,
+    notificationSettings,
+    setNotification,
+} from './repository.ts'
 export type { Identity } from './repository.ts'
 
 export async function profile(sql: Sql, user: string, scope: 'self' | 'friend') {
