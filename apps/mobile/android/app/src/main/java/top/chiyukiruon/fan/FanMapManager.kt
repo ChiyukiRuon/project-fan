@@ -41,7 +41,7 @@ class FanMapView(private val react: ThemedReactContext) : FrameLayout(react), Li
   private var texture: TextureMapView? = null
 
   init {
-    // The notice is accepted before React mounts this view.
+    // 用户确认当前版本的隐私政策后，才会挂载地图视图。
     MapsInitializer.updatePrivacyShow(react, true, true)
     MapsInitializer.updatePrivacyAgree(react, true)
     val view = TextureMapView(react)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { PRIVACY_VERSION } from '@fan/core'
 import type { BrowserSessionStatus } from '@fan/contracts'
 
 export function readInvitationToken() {
@@ -12,14 +13,37 @@ export function clearInvitationUrl() {
 }
 
 const pendingInvite = 'fan-login-invite'
+const pendingPrivacy = 'fan-login-privacy'
+const savedPrivacy = 'fan-privacy'
 
-function restoreInvitation() {
+function rememberPrivacy(userId: string | null) {
+    try {
+        if (userId) localStorage.setItem(savedPrivacy, userId + ':' + PRIVACY_VERSION)
+        else localStorage.removeItem(savedPrivacy)
+    } catch {
+        // 浏览器禁用持久存储时，仅在当前页面保留确认状态。
+    }
+}
+
+function hasConsent(userId: string) {
+    try {
+        return localStorage.getItem(savedPrivacy) === userId + ':' + PRIVACY_VERSION
+    } catch {
+        return false
+    }
+}
+
+function restoreLogin() {
     const result = new URLSearchParams(location.search).get('login')
-    if (location.pathname !== '/' || (result !== 'success' && result !== 'failed')) return ''
+    if (location.pathname !== '/' || (result !== 'success' && result !== 'failed'))
+        return { error: '', accepted: false }
     const invitation = sessionStorage.getItem(pendingInvite)
+    const accepted =
+        result === 'success' && sessionStorage.getItem(pendingPrivacy) === PRIVACY_VERSION
+    sessionStorage.removeItem(pendingPrivacy)
     sessionStorage.removeItem(pendingInvite)
     history.replaceState(null, '', invitation ? '/invite#' + invitation : '/')
-    return result === 'failed' ? '登录未完成，请重试' : ''
+    return { error: result === 'failed' ? '登录未完成，请重试' : '', accepted }
 }
 
 async function login(provider: string) {
@@ -30,6 +54,7 @@ async function login(provider: string) {
     if (!response.ok) throw new Error(data.error)
     // Keep the invitation fragment in this tab, away from both OIDC endpoints.
     sessionStorage.setItem(pendingInvite, readInvitationToken())
+    sessionStorage.setItem(pendingPrivacy, PRIVACY_VERSION)
     location.assign(data.url)
 }
 
@@ -55,7 +80,9 @@ function isLoopbackAlias(target: URL) {
 
 export function useBrowserSession() {
     const [status, setStatus] = useState<BrowserSessionStatus>()
-    const [error, setError] = useState(restoreInvitation)
+    const [callback] = useState(restoreLogin)
+    const [error, setError] = useState(callback.error)
+    const [needsConsent, setNeedsConsent] = useState(false)
     const [unavailable, setUnavailable] = useState(false)
 
     useEffect(() => {
@@ -72,15 +99,27 @@ export function useBrowserSession() {
                     location.replace(target.href)
                     return
                 }
+                if (session.userId && !target) {
+                    if (callback.accepted) rememberPrivacy(session.userId)
+                    else setNeedsConsent(!hasConsent(session.userId))
+                }
                 setStatus(session)
             })
             .catch(() => {
                 if (!controller.signal.aborted) setUnavailable(true)
             })
         return () => controller.abort()
-    }, [])
+    }, [callback])
+
+    function acceptPrivacy() {
+        if (!status?.userId) return
+        rememberPrivacy(status.userId)
+        setNeedsConsent(false)
+    }
 
     const clearSession = useCallback(() => {
+        rememberPrivacy(null)
+        setNeedsConsent(false)
         setStatus((current) => current && { ...current, userId: null })
     }, [])
 
@@ -103,6 +142,8 @@ export function useBrowserSession() {
     return {
         providers: status?.providers ?? [],
         pending: !status,
+        needsConsent,
+        acceptPrivacy,
         unavailable,
         configuredUrl: configuredWebUrl(status?.webOrigin),
         browserUserId: status?.userId ?? undefined,

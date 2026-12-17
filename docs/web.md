@@ -38,7 +38,7 @@ RAUTHY_CLIENT_SECRET=
 ```
 
 4. 按 [本地开发步骤](../README.md#本地开发) 启动数据库，分别运行 `pnpm dev`、`pnpm web`。修改配置后重启两者。生产环境通过 API 进程环境变量注入配置，密钥仅供后端使用。
-5. 在 `PUBLIC_URL` 打开饭计划，点击「使用 Rauthy 登录」。同协议、同端口的本机别名（如 `localhost` 和 `127.0.0.1`）会在登录前自动跳到配置地址，保留邀请链接。首次登录自动创建账号，再次登录沿用原好友 ID 和饭局。通过邀请链接登录会回到原预览，点击「加入饭局」才会加入。
+5. 在 `PUBLIC_URL` 打开饭计划，点《隐私政策》，阅读后点正文末尾的「我已阅读并同意」，再点击「使用 Rauthy 登录」。同协议、同端口的本机别名（如 `localhost` 和 `127.0.0.1`）会在登录前自动跳到配置地址，保留邀请链接。首次登录自动创建账号，再次登录沿用原好友 ID 和饭局。通过邀请链接登录会回到原预览，点击「加入饭局」才会加入。
 
 好友 ID 是饭计划首次创建账号时生成的 UUID。每次登录都会同步显示名和头像链接。浏览器直接从该链接加载图片，未设置头像或加载失败时显示昵称首字。换头像或删除头像后，退出饭计划再登录即可同步。若暂时无法获取 UserInfo，饭计划会保留上次同步的头像链接。
 
@@ -46,11 +46,17 @@ RAUTHY_CLIENT_SECRET=
 
 点击「退出饭计划」会立即撤销当前浏览器会话及其签发的所有令牌。Rauthy 的单点登录会话仍有效，如需在共享设备上换人，请同时登出 Rauthy。服务端不保存 Rauthy 访问令牌或刷新令牌，饭计划会话到期后需重新登录。
 
+## 隐私政策与升级
+
+公开页面 `/privacy` 无需登录，可从设置打开。Web 和移动端共用[政策正文和版本](../packages/core/src/privacy.ts)。修改政策需要用户重新确认时，同步更新 `PRIVACY_VERSION`，构建并发布 Web 与移动端。
+
+部署时将 `/privacy` 回退至 `index.html`。无需修改 API 或数据库。浏览器按当前账号在本地记录确认版本，退出后清除。旧会话、政策版本变化或本地记录缺失时，先展示政策，用户可确认后继续或退出。浏览器禁用持久存储时，刷新页面需重新确认。
+
 ## 联调与构建
 
 1. 开发服务器将 `/v1` 代理至根目录 .env 中 PORT 对应的本机端口，默认 3000。PUBLIC_URL 应指向浏览器能打开的 Web 源。分享链接和二维码由 API 生成，使用 `/invite#...` 预览。不要用链接自行生成二维码。
 2. 创建时默认选择设备当前的 GMT 偏移，可自行更改。用餐和集合共用同一时区。修改时区时保留表单中填写的钟表时间，例如从 GMT+08:00 换到 GMT+09:00，19:00 仍显示为 19:00，实际时间提前一小时。固定偏移不会随夏令时变化。
-3. `pnpm check` 检查类型并运行测试，`pnpm build` 生成 apps/web/dist。部署时将同源的 `/v1` 和 `/_AMapService/` 原样转发给 API，保留 Authorization、Origin、X-Fan-User、Cookie 和 Set-Cookie。保留隐藏目录 `.well-known` 并直接提供 [鸿蒙 App Linking](mobile.md#app-linking-邀请链接) 的 `/.well-known/applinking.json`，其余前端路由（包括 `/invite`）回退至 index.html。避免在代理日志中记录回调查询参数、Authorization 或 Cookie。
+3. `pnpm check` 检查类型并运行测试，`pnpm build` 生成 apps/web/dist。部署时将同源的 `/v1` 和 `/_AMapService/` 原样转发给 API，保留 Authorization、Origin、X-Fan-User、Cookie 和 Set-Cookie。保留隐藏目录 `.well-known` 并直接提供 [鸿蒙 App Linking](mobile.md#app-linking-邀请链接) 的 `/.well-known/applinking.json`，其余前端路由（包括 `/invite` 和 `/privacy`）回退至 index.html。避免在代理日志中记录回调查询参数、Authorization 或 Cookie。
 
 ## 计划卡片地图
 

@@ -77,3 +77,5 @@ export type {
     StatusBadgeProps,
     UpcomingBannerProps,
 } from './ui-contracts.ts'
+
+export { PRIVACY_SECTIONS, PRIVACY_SUMMARY, PRIVACY_VERSION } from './privacy.ts'

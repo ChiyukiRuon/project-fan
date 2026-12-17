@@ -1,7 +1,9 @@
 const path = require('node:path')
 const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config')
 const { withUniwindConfig } = require('uniwind/metro')
+const writeAbout = require('./scripts/about.cjs')
 
+writeAbout()
 const config = mergeConfig(getDefaultConfig(__dirname), {
     watchFolders: [path.resolve(__dirname, '../..')],
     resolver: {

@@ -51,3 +51,12 @@ approval_mode = "approve"
 
 [mcp_servers.xcode.tools.RunProject]
 approval_mode = "approve"
+
+[mcp_servers.xcode.tools.DeviceInteractionStartWorkspaceSession]
+approval_mode = "approve"
+
+[mcp_servers.xcode.tools.DeviceInteractionStartSession]
+approval_mode = "approve"
+
+[mcp_servers.xcode.tools.DeviceInteractionEndSession]
+approval_mode = "approve"

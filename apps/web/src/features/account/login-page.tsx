@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Button, Card, Spinner, Typography } from '@heroui/react'
 import { LogIn } from 'lucide-react'
 import type { LoginProviderInfo } from '@fan/contracts'
-import { ErrorBanner } from '../../ui'
+import { ErrorBanner, useDelayedFlag } from '../../ui'
+import { PrivacyConsent } from './privacy-page'
 import styles from './login-page.module.css'
 
 interface LoginPageProps {
@@ -13,6 +15,8 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ busy, error, hasInvitation, onLogin, providers }: LoginPageProps) {
+    const [accepted, setAccepted] = useState(false)
+    const pending = useDelayedFlag(busy)
     return (
         <main className={styles.page}>
             <Card
@@ -43,11 +47,13 @@ export function LoginPage({ busy, error, hasInvitation, onLogin, providers }: Lo
                         key={id}
                         fullWidth
                         size="lg"
-                        isDisabled={busy}
-                        onPress={() => onLogin(id)}
+                        isDisabled={!accepted || pending}
+                        onPress={() => {
+                            if (accepted && !busy) onLogin(id)
+                        }}
                     >
                         <span className={styles.icon}>
-                            {busy ? (
+                            {pending ? (
                                 <Spinner size="sm" aria-label="登录中" />
                             ) : (
                                 <LogIn size={18} aria-hidden="true" />
@@ -61,6 +67,7 @@ export function LoginPage({ busy, error, hasInvitation, onLogin, providers }: Lo
                         重新加载
                     </Button>
                 )}
+                <PrivacyConsent accepted={accepted} onChange={setAccepted} />
             </Card>
         </main>
     )

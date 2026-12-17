@@ -2,7 +2,9 @@ const path = require('node:path')
 const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config')
 const { createHarmonyMetroConfig } = require('@react-native-oh/react-native-harmony/metro.config')
 const { withUniwindConfig } = require('uniwind/metro')
+const writeAbout = require('../scripts/about.cjs')
 
+writeAbout(true)
 const harmony = createHarmonyMetroConfig({
     reactNativeHarmonyPackageName: '@react-native-oh/react-native-harmony',
 })

@@ -42,7 +42,7 @@ struct FanMapView {
         this.events = new FanMap.EventEmitter(this.ctx.rnInstance, this.tag)
         this.name = 'FanMap-' + this.tag
         try {
-            // 只有用户在 HeroUI 面板中同意后才会挂载此视图。
+            // 用户确认当前版本的隐私政策后，才会挂载地图视图。
             const key = mapKey(context)
             if (!key) throw new Error('missing_map_key')
             MapsInitializer.updatePrivacyShow(AMapPrivacyShowStatus.DidShow, AMapPrivacyInfoStatus.DidContain, context)

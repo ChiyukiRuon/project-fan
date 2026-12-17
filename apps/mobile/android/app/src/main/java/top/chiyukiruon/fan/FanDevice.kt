@@ -38,6 +38,18 @@ class FanDevicePackage : BaseReactPackage() {
 
 class FanDevice(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   override fun getName() = NAME
+  private val updates = AppUpdates(context)
+
+  @ReactMethod
+  fun installUpdate(asset: ReadableMap, promise: Promise) = updates.install(asset, promise)
+
+  @ReactMethod
+  fun cancelUpdate() = updates.cancel()
+
+  override fun invalidate() {
+    updates.cancel()
+    super.invalidate()
+  }
 
   override fun getConstants(): MutableMap<String, Any> {
     val context = reactApplicationContext

@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Linking, NativeModules, Platform } from 'react-native'
 import * as Keychain from './credentials'
 import { mobileCallback, type MobileLogin, type MobileSession } from '@fan/contracts'
-import { getErrorText } from '@fan/core'
+import { getErrorText, PRIVACY_VERSION } from '@fan/core'
 import { device, harmony } from './device'
 import { clearPush } from './push'
 import { invitationToken } from './invite-link'
+import { readStoredSession, sessionUsername } from './session-storage'
 import { authorizationState, callbackStatus } from './auth-callback'
 
 const browser: { open(url: string, scheme: string): Promise<string | null> } =
@@ -35,8 +36,19 @@ async function request<T>(path: string, data: object = {}): Promise<T> {
     return response.json()
 }
 
+async function saveSession(session: MobileSession) {
+    if (
+        !(await Keychain.setGenericPassword(
+            sessionUsername(session.userId),
+            session.mobileSession,
+            credentials,
+        ))
+    )
+        throw new Error('storage')
+}
+
 export function useMobileSession() {
-    const [session, setSession] = useState<MobileSession>()
+    const [stored, setStored] = useState<ReturnType<typeof readStoredSession>>()
     const [ready, setReady] = useState(false)
     const [error, setError] = useState('')
     const [invitation, setInvitation] = useState('')
@@ -44,7 +56,7 @@ export function useMobileSession() {
 
     const clear = useCallback(async () => {
         await clearPush(apiBaseUrl)
-        setSession(undefined)
+        setStored(undefined)
         await Keychain.resetGenericPassword(credentials)
     }, [])
 
@@ -60,10 +72,12 @@ export function useMobileSession() {
             const saved = await Keychain.getGenericPassword(challenge)
             if (!saved) return
             await Keychain.resetGenericPassword(challenge)
-            const { state, invite } = JSON.parse(saved.username) as {
+            const { state, invite, privacyVersion } = JSON.parse(saved.username) as {
                 state: string
                 invite: string
+                privacyVersion?: string
             }
+            if (privacyVersion !== PRIVACY_VERSION) throw new Error('invalid_callback')
             const status = callbackStatus(url, state)
             if (status === 'invalid') throw new Error('invalid_callback')
             if (status === 'cancelled') return
@@ -71,17 +85,10 @@ export function useMobileSession() {
                 url,
                 verifier: saved.password,
             })
-            if (
-                !(await Keychain.setGenericPassword(
-                    result.userId,
-                    result.mobileSession,
-                    credentials,
-                ))
-            )
-                throw new Error('storage')
+            await saveSession(result)
             setError('')
             if (invite) setInvitation(invite)
-            setSession(result)
+            setStored({ session: result, needsConsent: false })
         } catch {
             setError('登录未完成，请重新登录')
         } finally {
@@ -103,7 +110,7 @@ export function useMobileSession() {
         async function restore() {
             const saved = await Keychain.getGenericPassword(credentials)
             if (!active) return
-            if (saved) setSession({ userId: saved.username, mobileSession: saved.password })
+            if (saved) setStored(readStoredSession(saved.username, saved.password))
             const initial = await Linking.getInitialURL()
             if (active && (!saved || invitationToken(initial ?? ''))) await restoreCallback(initial)
         }
@@ -118,14 +125,25 @@ export function useMobileSession() {
         }
     }, [receive])
 
-    async function login() {
+    async function login(accepted: boolean) {
+        if (!accepted) return
+        if (stored) {
+            try {
+                await saveSession(stored.session)
+                setError('')
+                setStored({ ...stored, needsConsent: false })
+            } catch {
+                setError('无法保存隐私政策确认记录，请检查设备的安全存储')
+            }
+            return
+        }
         setError('')
         try {
             const { url, verifier } = await request<MobileLogin>('login')
             const state = authorizationState(url)
             if (
                 !(await Keychain.setGenericPassword(
-                    JSON.stringify({ state, invite: invitation }),
+                    JSON.stringify({ state, invite: invitation, privacyVersion: PRIVACY_VERSION }),
                     verifier,
                     challenge,
                 ))
@@ -147,14 +165,24 @@ export function useMobileSession() {
     }
 
     async function logout() {
-        if (!session) return
+        if (!stored) return
         try {
-            await request<void>('logout', session)
+            await request<void>('logout', stored.session)
         } catch (err) {
             if (!(err instanceof Error && err.message === 'unauthorized')) throw err
         }
         await clear()
     }
 
-    return { ready, session, error, expired, login, logout, invitation, setInvitation }
+    return {
+        ready,
+        session: stored?.needsConsent ? undefined : stored?.session,
+        needsConsent: stored?.needsConsent,
+        error,
+        expired,
+        login,
+        logout,
+        invitation,
+        setInvitation,
+    }
 }

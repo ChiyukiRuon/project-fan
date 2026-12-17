@@ -1,12 +1,22 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-    KeyboardAvoidingView,
+    createContext,
+    useContext,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react'
+import {
+    Keyboard,
     Modal,
     Platform,
     ScrollView,
     StyleSheet,
     Text,
     View,
+    type HostInstance,
+    type KeyboardEvent,
 } from 'react-native'
 import {
     Avatar,
@@ -28,6 +38,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { device } from './device'
+import { inputScrollDelta, sheetBounds } from './sheet-layout'
 
 export const styles = StyleSheet.create({
     fill: { flex: 1, backgroundColor: colors.background },
@@ -125,6 +136,9 @@ export function Panel({ title, children }: { title?: string; children: ReactNode
     )
 }
 
+const supportsSheetKeyboard = Platform.OS === 'ios' || Platform.OS === 'android'
+const SheetInput = createContext<((input: HostInstance | null) => void) | null>(null)
+
 export function Field({
     label,
     value,
@@ -140,12 +154,15 @@ export function Field({
     maxLength?: number
     onSearch?: () => void
 }) {
+    const setInput = useContext(SheetInput)
     return (
         <TextField>
             <Label>{label}</Label>
             <Input
                 style={{ borderRadius: radius.control, borderWidth: 1, borderColor: colors.line }}
                 returnKeyType={onSearch ? 'search' : 'done'}
+                onFocus={(event) => setInput?.(event.currentTarget)}
+                onBlur={() => setInput?.(null)}
                 onSubmitEditing={onSearch}
                 value={value}
                 autoCapitalize="none"
@@ -200,6 +217,70 @@ const sheetEntrance = {
     animationTimingFunction: cubicBezier(0.32, 0.72, 0, 1),
 } as const
 
+function useSheetKeyboard(top: number) {
+    const setParentInput = useContext(SheetInput)
+    const [input, setInput] = useState<HostInstance | null>(null)
+    const [windowHeight, setWindowHeight] = useState(0)
+    const [keyboardTop, setKeyboardTop] = useState<number>()
+    const scroll = useRef<ScrollView>(null)
+
+    // 打开子弹窗时释放上一层的焦点，避免多层同时响应同一个键盘。
+    useLayoutEffect(() => {
+        if (setParentInput) {
+            setParentInput(null)
+            Keyboard.dismiss()
+        }
+    }, [setParentInput])
+
+    useLayoutEffect(() => {
+        if (!input) {
+            setKeyboardTop(undefined)
+            return
+        }
+        setKeyboardTop(Keyboard.metrics()?.screenY)
+        function update(event: KeyboardEvent) {
+            setKeyboardTop(event.endCoordinates.screenY)
+        }
+        const shown = Keyboard.addListener('keyboardDidShow', update)
+        const changing =
+            Platform.OS === 'ios' &&
+            Keyboard.addListener('keyboardWillChangeFrame', (event) => {
+                Keyboard.scheduleLayoutAnimation(event)
+                update(event)
+            })
+        const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardTop(undefined))
+        return () => {
+            shown.remove()
+            if (changing) changing.remove()
+            hidden.remove()
+        }
+    }, [input])
+
+    function revealInput() {
+        const viewport = scroll.current?.getNativeScrollRef()
+        if (!input || !viewport) return
+        const delta = inputScrollDelta(
+            viewport.getBoundingClientRect(),
+            input.getBoundingClientRect(),
+            spacing.sm,
+        )
+        if (delta)
+            scroll.current?.scrollTo({
+                y: Math.max(0, viewport.scrollTop + delta),
+                animated: false,
+            })
+    }
+    useLayoutEffect(revealInput, [input])
+
+    return {
+        scroll,
+        revealInput,
+        setInput: supportsSheetKeyboard ? setInput : null,
+        setWindowHeight,
+        ...sheetBounds(windowHeight, top, keyboardTop),
+    }
+}
+
 export function Sheet({
     title,
     close,
@@ -217,16 +298,21 @@ export function Sheet({
 }) {
     const insets = useSafeAreaInsets()
     const reduceMotion = useReducedMotion()
+    const top = insets.top + spacing.sm
+    const keyboard = useSheetKeyboard(top)
+    // iOS 的输入框聚焦描边画在控件外侧，给滚动区域两边留出空间，同时保持内容对齐。
+    const outlineSpace = Platform.OS === 'ios' ? spacing.xs : 0
     return (
         <Modal transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
             <GestureHandlerRootView style={styles.grow}>
-                <KeyboardAvoidingView
-                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                <View
+                    onLayout={(event) => keyboard.setWindowHeight(event.nativeEvent.layout.height)}
                     style={{
                         flex: 1,
                         justifyContent: 'flex-end',
                         alignItems: 'center',
-                        paddingTop: insets.top + 8,
+                        paddingTop: top,
+                        paddingBottom: keyboard.paddingBottom,
                     }}
                 >
                     <PressableFeedback
@@ -243,7 +329,8 @@ export function Sheet({
                             ...(!reduceMotion && sheetEntrance),
                             width: '100%',
                             maxWidth: 640,
-                            maxHeight: '100%',
+                            maxHeight: keyboard.maxHeight || '100%',
+                            flexShrink: 1,
                             height: fixedHeight,
                             borderRadius: 0,
                             borderTopLeftRadius: radius.sheet,
@@ -273,18 +360,25 @@ export function Sheet({
                             </Text>
                         )}
                         <ScrollView
+                            ref={keyboard.scroll}
+                            onLayout={keyboard.revealInput}
                             keyboardShouldPersistTaps="handled"
-                            style={{ flexGrow: fixedHeight ? 1 : 0 }}
+                            style={{
+                                flexGrow: fixedHeight ? 1 : 0,
+                                marginHorizontal: -outlineSpace,
+                            }}
                             contentContainerStyle={[
                                 styles.stack,
-                                { paddingVertical: spacing.small },
+                                { paddingVertical: spacing.small, paddingHorizontal: outlineSpace },
                             ]}
                         >
-                            {children}
+                            <SheetInput.Provider value={keyboard.setInput}>
+                                {children}
+                            </SheetInput.Provider>
                         </ScrollView>
                         {footer && <View style={{ paddingTop: spacing.sm }}>{footer}</View>}
                     </AnimatedSurface>
-                </KeyboardAvoidingView>
+                </View>
             </GestureHandlerRootView>
         </Modal>
     )

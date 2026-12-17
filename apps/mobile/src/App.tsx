@@ -26,6 +26,7 @@ import { Details } from './plans'
 import { Arrangements, Plans, TitleRow } from './plan-cards'
 import { ScheduleForm } from './schedule'
 import { usePush } from './push'
+import { PrivacyLink } from './privacy'
 import { Account } from './account'
 import { invitationToken } from './invite-link'
 import { NAV_ITEMS, NAV_TABS, type MobileTab } from './navigation'
@@ -245,9 +246,27 @@ function Friends({ workspace: w }: { workspace: WorkspaceState }) {
     )
 }
 
-function Login({ auth, enter }: { auth: Session; enter: () => void }) {
+function Login({
+    auth,
+    enter,
+    workspace,
+}: {
+    auth: Session
+    enter: () => void
+    workspace: MobileWorkspace
+}) {
+    const [accepted, setAccepted] = useState(false)
+    const error = auth.error || workspace.error
     return (
-        <View style={styles.center}>
+        <ScrollView
+            contentContainerStyle={{
+                flexGrow: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 12,
+                paddingVertical: 24,
+            }}
+        >
             <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
                 <Defs>
                     <RadialGradient id="glow" cx="50%" cy="0%" rx="82%" ry="72%">
@@ -274,20 +293,36 @@ function Login({ auth, enter }: { auth: Session; enter: () => void }) {
                     <View style={{ alignItems: 'center', gap: 8 }}>
                         <Image style={{ width: 68, height: 68, borderRadius: 16 }} source={logo} />
                         <Text style={[styles.title, { fontSize: fontSize.heading, marginTop: 8 }]}>
-                            登录饭计划
+                            {auth.needsConsent ? '确认隐私政策' : '登录饭计划'}
                         </Text>
-                        <Text style={styles.muted}>和好友约时间、选餐厅，一起吃顿饭。</Text>
+                        <Text style={styles.muted}>
+                            {auth.needsConsent
+                                ? '请先阅读并同意当前版本的隐私政策。'
+                                : auth.invitation
+                                  ? '登录以继续接受邀请。'
+                                  : '和好友约时间、选餐厅，一起吃顿饭。'}
+                        </Text>
                     </View>
-                    {!!auth.error && <Text style={styles.error}>{auth.error}</Text>}
+                    {!!error && <Text style={styles.error}>{error}</Text>}
                     <Action
-                        label="使用 Rauthy 登录"
+                        disabled={!accepted}
+                        label={auth.needsConsent ? '继续使用当前账号' : '使用 Rauthy 登录'}
                         icon={<LogIn size={18} color={colors.surface} />}
-                        onPress={auth.login}
+                        onPress={() => auth.login(accepted)}
                     />
+                    <PrivacyLink accepted={accepted} onChange={setAccepted} />
                 </Card>
             </View>
-            <Action variant="ghost" label="打开饭局邀请链接" onPress={enter} />
-        </View>
+            {auth.needsConsent ? (
+                <Action
+                    variant="ghost"
+                    label="退出饭计划"
+                    onPress={() => workspace.run(auth.logout)}
+                />
+            ) : (
+                <Action variant="ghost" label="打开饭局邀请链接" onPress={enter} />
+            )}
+        </ScrollView>
     )
 }
 
@@ -403,7 +438,12 @@ function Workspace({ auth }: { auth: Session }) {
             {auth.session ? (
                 <Dashboard workspace={w} enter={enter} auth={auth} />
             ) : (
-                <Login auth={auth} enter={enter} />
+                <Login
+                    key={auth.needsConsent ? 'resume' : 'login'}
+                    auth={auth}
+                    enter={enter}
+                    workspace={w}
+                />
             )}
             {paste && (
                 <Sheet title="打开饭局邀请" close={() => setPaste(false)}>
@@ -444,7 +484,9 @@ function Workspace({ auth }: { auth: Session }) {
                                 <Arrangements plan={preview} />
                                 <Action
                                     label={auth.session ? '加入饭局' : '登录后加入'}
-                                    onPress={auth.session ? w.joinInvitation : auth.login}
+                                    onPress={
+                                        auth.session ? w.joinInvitation : () => w.setDialog('')
+                                    }
                                 />
                             </>
                         ) : !w.error ? (

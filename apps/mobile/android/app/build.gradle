@@ -33,6 +33,11 @@ def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 def appVersion = new Properties()
 file('../../version.xcconfig').withInputStream { appVersion.load(it) }
 
+// 仅调整版本或依赖时，也要重新打包「关于」页的数据。
+tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
+    inputs.files('../../version.xcconfig', '../../scripts/about.cjs', '../../package.json', '../../../../pnpm-lock.yaml')
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -72,6 +77,7 @@ android {
 }
 
 dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.9.2")
     implementation("com.amap.api:3dmap-location-search:11.3.100_loc11.3.101_sea9.8.1")
     implementation("com.google.firebase:firebase-messaging:25.1.2")
     implementation("androidx.core:core:1.17.0")

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Card, Spinner, Typography } from '@heroui/react'
+import { Button, Card, Link, Spinner, Typography } from '@heroui/react'
 import { LogOut } from 'lucide-react'
 import type { AccountViewProps } from '@fan/core'
 import type { WorkspaceState } from '@fan/hooks'
@@ -104,6 +104,9 @@ export function AccountPanel({
                 {profile && <McpSettingsCard api={api} onSessionExpired={onSessionExpired} />}
             </ModalBody>
             <ModalFooter>
+                <Link href="/privacy" target="_blank" rel="noopener noreferrer">
+                    隐私政策
+                </Link>
                 <Button type="button" variant="ghost" onPress={onLogout}>
                     <LogOut size={16} />
                     退出饭计划

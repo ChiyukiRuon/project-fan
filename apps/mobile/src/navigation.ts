@@ -43,3 +43,10 @@ export function swipedPlanTab(dx: number, dy: number) {
     if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return
     return dx < 0 ? 'history' : 'home'
 }
+
+export function shouldPopPage(distance: number, velocity: number, width: number) {
+    'worklet'
+    // 向左快速回拖时取消返回，短距离向右快滑也能完成返回。
+    if (width <= 0 || distance <= 0 || velocity < -500) return false
+    return distance >= width / 3 || (distance >= 16 && velocity >= 700)
+}

@@ -73,7 +73,7 @@ RCT_EXPORT_VIEW_PROPERTY(scene, NSDictionary)
 
 - (UIView *)view
 {
-  // Only mounted after the user accepts the SDK notice.
+  // 用户确认当前版本的隐私政策后，才会挂载地图视图。
   [MAMapView updatePrivacyShow:AMapPrivacyShowStatusDidShow privacyInfo:AMapPrivacyInfoStatusDidContain];
   [MAMapView updatePrivacyAgree:AMapPrivacyAgreeStatusDidAgree];
   NSString *path = [NSBundle.mainBundle pathForResource:@"FanMapKey" ofType:@"txt"];

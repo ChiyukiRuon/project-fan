@@ -3,7 +3,7 @@ import { LogIn, RefreshCw } from 'lucide-react'
 import { NAV_TABS } from '@fan/core'
 import { AppShell, PageHeader } from '../layout'
 import { EmptyState, ErrorBanner } from '../ui'
-import { LoginPage } from '../features/account'
+import { LoginPage, PrivacyPage } from '../features/account'
 import { FriendsView } from '../features/friends'
 import { PlansView } from '../features/plans'
 import { DialogHost } from './dialog-host'
@@ -132,6 +132,8 @@ export function App() {
                 <Spinner aria-label="检查登录状态" />
             </div>
         )
+    if (session.needsConsent)
+        return <PrivacyPage onAccept={session.acceptPrivacy} onLogout={session.logout} />
     return (
         <WorkspaceProvider key={session.browserUserId ?? 'anonymous'} {...session}>
             <WorkspaceScreen />

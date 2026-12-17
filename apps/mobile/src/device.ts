@@ -8,6 +8,7 @@ import {
 import type { Client } from '@fan/client'
 import type { Coordinates } from '@fan/contracts'
 import type { PlanCalendarEvent } from '@fan/core'
+import type { AndroidUpdate } from './updates'
 
 export const harmony = String(Platform.OS) === 'harmony'
 
@@ -16,6 +17,8 @@ interface Device extends TurboModule {
     hasMapKey?(): boolean
     offsetMinutes?(zone: string, timestamp: number): number
     localApiPort?: number
+    installUpdate?(asset: AndroidUpdate): Promise<'permission' | 'installer' | 'ready'>
+    cancelUpdate?(): void
     position(): Promise<Coordinates | null>
     copyText(value: string, sensitive: boolean): Promise<void>
     openCalendarEvent(event: PlanCalendarEvent): Promise<void>
