@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Platform, Text, View } from 'react-native'
-import DateTimePicker from '@react-native-community/datetimepicker'
+import DateTimePicker from './date-picker'
+import { device } from './device'
 import { PressableFeedback } from 'heroui-native'
 import { FriendPicker } from './invitations'
 import { PlaceField } from './places'
@@ -108,7 +109,7 @@ export function ScheduleForm({
     const [meeting, setMeeting] = useState(!!plan)
     const [title, setTitle] = useState('')
     const [mealPlace, setMealPlace] = useState<Place | undefined>(plan?.mealPlace ?? undefined)
-    const schedule = useSchedule(plan)
+    const schedule = useSchedule(plan, device.offsetMinutes)
     const changed = !!optionId || mealPlace !== (plan?.mealPlace ?? undefined)
     const invalid =
         schedule.invalidOrder ||

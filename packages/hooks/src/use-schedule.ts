@@ -2,10 +2,13 @@ import { useState } from 'react'
 import type { Place, PlanDetail } from '@fan/contracts'
 import { clockTime, instantAt, offsetString, zoneOffset } from '@fan/core'
 
-export function useSchedule(plan?: PlanDetail) {
+export function useSchedule(
+    plan?: PlanDetail,
+    offsetMinutes?: (zone: string, timestamp: number) => number,
+) {
     const [initial] = useState(() => {
         const offset = plan
-            ? zoneOffset(plan.timeZone, plan.mealAt ?? plan.meetingAt)
+            ? zoneOffset(plan.timeZone, plan.mealAt ?? plan.meetingAt, offsetMinutes)
             : offsetString(-new Date().getTimezoneOffset())
         return {
             offset,

@@ -7,7 +7,19 @@
         "deliveryWithInstall": true,
         "installationFree": false,
         "pages": "$profile:main_pages",
-        "requestPermissions": [{ "name": "ohos.permission.INTERNET" }],
+        "requestPermissions": [
+            { "name": "ohos.permission.INTERNET" },
+            {
+                "name": "ohos.permission.APPROXIMATELY_LOCATION",
+                "reason": "$string:location_reason",
+                "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+            },
+            {
+                "name": "ohos.permission.LOCATION",
+                "reason": "$string:location_reason",
+                "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+            }
+        ],
         "abilities": [{
             "name": "EntryAbility",
             "srcEntry": "./ets/entryability/EntryAbility.ets",
@@ -16,9 +28,24 @@
             "startWindowIcon": "$media:icon",
             "startWindowBackground": "$color:background",
             "exported": true,
+            "launchType": "singleton",
             "skills": [{
                 "entities": ["entity.system.home"],
                 "actions": ["ohos.want.action.home"]
+            }, {
+                "entities": ["entity.system.browsable", "entity.system.default"],
+                "actions": ["ohos.want.action.viewData"],
+                "uris": [
+                    { "scheme": "top.chiyukiruon.fan", "host": "auth", "path": "callback" },
+                    { "scheme": "top.chiyukiruon.fan", "host": "invite" }
+                ]
+            }, {
+                "entities": ["entity.system.browsable"],
+                "actions": ["ohos.want.action.viewData"],
+                "domainVerify": true,
+                "uris": [
+                    { "scheme": "https", "host": "fan-test.chiyukiruon.top", "path": "invite" }
+                ]
             }]
         }]
     }

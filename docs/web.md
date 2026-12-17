@@ -50,7 +50,7 @@ RAUTHY_CLIENT_SECRET=
 
 1. 开发服务器将 `/v1` 代理至根目录 .env 中 PORT 对应的本机端口，默认 3000。PUBLIC_URL 应指向浏览器能打开的 Web 源。分享链接和二维码由 API 生成，使用 `/invite#...` 预览。不要用链接自行生成二维码。
 2. 创建时默认选择设备当前的 GMT 偏移，可自行更改。用餐和集合共用同一时区。修改时区时保留表单中填写的钟表时间，例如从 GMT+08:00 换到 GMT+09:00，19:00 仍显示为 19:00，实际时间提前一小时。固定偏移不会随夏令时变化。
-3. `pnpm check` 检查类型并运行测试，`pnpm build` 生成 apps/web/dist。部署时将同源的 `/v1` 和 `/_AMapService/` 原样转发给 API，保留 Authorization、Origin、X-Fan-User、Cookie 和 Set-Cookie，其他前端路径（包括 `/invite`）回退至 index.html。避免在代理日志中记录回调查询参数、Authorization 或 Cookie。
+3. `pnpm check` 检查类型并运行测试，`pnpm build` 生成 apps/web/dist。部署时将同源的 `/v1` 和 `/_AMapService/` 原样转发给 API，保留 Authorization、Origin、X-Fan-User、Cookie 和 Set-Cookie。保留隐藏目录 `.well-known` 并直接提供 [鸿蒙 App Linking](mobile.md#app-linking-邀请链接) 的 `/.well-known/applinking.json`，其余前端路由（包括 `/invite`）回退至 index.html。避免在代理日志中记录回调查询参数、Authorization 或 Cookie。
 
 ## 计划卡片地图
 

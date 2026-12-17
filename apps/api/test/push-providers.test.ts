@@ -105,36 +105,35 @@ test('FCM uses a cached OAuth credential, FID targeting and data-only activity u
 
 test('HarmonyOS Push Kit signs PS256 and checks application results even for HTTP 200', async () => {
     const codes = ['80000000', '80000001', '80300007', '80300011']
-    const send = huawei(
-        { private_key, key_id: 'key', sub_account: 'account' },
-        'fan',
-        true,
-        undefined,
-        async (url, init) => {
-            assert.equal(url, 'https://push-api.cloud.huawei.com/v3/fan/messages:send')
-            const headers = new Headers(init?.headers)
-            const { data, signature, claims } = parts(headers.get('authorization')!.slice(7))
-            assert.ok(
-                verify(
-                    'sha256',
-                    data,
-                    {
-                        key: rsa.publicKey,
-                        padding: constants.RSA_PKCS1_PSS_PADDING,
-                        saltLength: 32,
-                    },
-                    signature,
-                ),
-            )
-            assert.equal(claims.iss, 'account')
-            assert.equal(headers.get('push-type'), '0')
-            const body = JSON.parse(String(init?.body))
-            assert.equal(body.pushOptions.testMessage, true)
-            assert.equal(body.payload.notification.clickAction.data.planId, 'plan')
-            assert.deepEqual(body.target.token, ['endpoint'])
-            return Response.json({ code: codes.shift() })
-        },
-    )
+    const credentials = { private_key, key_id: 'key', sub_account: 'account', project_id: 'fan' }
+    assert.throws(() => huawei(credentials, 'other', true), /does not match/)
+    const send = huawei(credentials, undefined, true, undefined, async (url, init) => {
+        assert.equal(url, 'https://push-api.cloud.huawei.com/v3/fan/messages:send')
+        const headers = new Headers(init?.headers)
+        const { data, signature, claims } = parts(headers.get('authorization')!.slice(7))
+        assert.ok(
+            verify(
+                'sha256',
+                data,
+                {
+                    key: rsa.publicKey,
+                    padding: constants.RSA_PKCS1_PSS_PADDING,
+                    saltLength: 32,
+                },
+                signature,
+            ),
+        )
+        assert.equal(claims.iss, 'account')
+        assert.equal(headers.get('push-type'), '0')
+        const body = JSON.parse(String(init?.body))
+        assert.equal(body.pushOptions.testMessage, true)
+        assert.deepEqual(body.payload.notification.clickAction, {
+            actionType: 0,
+            data: { id: sample.id, planId: sample.planId, kind: sample.kind },
+        })
+        assert.deepEqual(body.target.token, ['endpoint'])
+        return Response.json({ code: codes.shift() })
+    })
     for (const result of ['sent', 'retry', 'invalid', 'failed'])
         assert.equal(await send(sample), result)
 })

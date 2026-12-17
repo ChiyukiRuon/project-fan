@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Button, Card, Typography } from '@heroui/react'
-import { CalendarPlus, Check, X } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import type { Client } from '@fan/client'
 import type { MyProfile, PlanAction, PlanDetail as PlanDetailModel, Profile } from '@fan/contracts'
-import { planCalendarEvent, planPermissions, resolveMemberName } from '@fan/core'
+import { planPermissions, resolveMemberName } from '@fan/core'
 import { usePlanWeather } from '@fan/hooks'
 import { ModalBody, ModalFooter } from '../../../ui'
 import { PlanScheduleSummary } from '../components/plan-schedule-summary'
@@ -16,20 +16,6 @@ import { PlanHistory } from './plan-history'
 import { PlanInviteModal } from './plan-invite-modal'
 import { PlanMembers } from './plan-members'
 import styles from './plan-detail.module.css'
-
-declare global {
-    interface Window {
-        FanCalendar?: {
-            open(
-                title: string,
-                location: string,
-                startTime: number,
-                endTime: number,
-                notes: string,
-            ): void
-        }
-    }
-}
 
 export interface PlanDetailViewProps {
     plan: PlanDetailModel
@@ -49,8 +35,6 @@ export function PlanDetailView({
     onAddFriend,
 }: PlanDetailViewProps) {
     const can = planPermissions(plan, me.id)
-    const calendar = window.FanCalendar
-    const event = calendar && planCalendarEvent(plan)
     const weather = usePlanWeather(plan, api)
     const [editOpen, setEditOpen] = useState(false)
     const [inviteOpen, setInviteOpen] = useState(false)
@@ -71,23 +55,6 @@ export function PlanDetailView({
                     </div>
 
                     <PlanScheduleSummary plan={plan} />
-                    {calendar && event && (
-                        <Button
-                            variant="secondary"
-                            onPress={() =>
-                                calendar.open(
-                                    event.title,
-                                    event.location,
-                                    event.startTime,
-                                    event.endTime,
-                                    event.notes,
-                                )
-                            }
-                        >
-                            <CalendarPlus size={16} />
-                            添加到日历
-                        </Button>
-                    )}
 
                     {weather && plan.mealAt && (
                         <div className={styles.weather}>

@@ -3,7 +3,12 @@ import { Text, View } from 'react-native'
 import { Button, Card, Chip } from 'heroui-native'
 import { UserPlus } from 'lucide-react-native'
 import type { Place, PlanDetail, TravelRequest, TravelTime } from '@fan/contracts'
-import { formatTravelDuration, getErrorText, MEMBER_RESPONSE_LABELS } from '@fan/core'
+import {
+    formatPlanTime,
+    formatTravelDuration,
+    getErrorText,
+    MEMBER_RESPONSE_LABELS,
+} from '@fan/core'
 import { colors, memberResponseTones } from '@fan/design-tokens'
 import { useTravelTimes, type WorkspaceState } from '@fan/hooks'
 import { modes, TravelModes } from './account'
@@ -206,13 +211,7 @@ function MemberList({ workspace: w, plan, travel, onInvite }: { travel?: Travel 
                                         {formatTravelDuration(time.durationSeconds)}
                                     </Text>
                                     <Text style={styles.caption}>
-                                        {new Date(time.updatedAt).toLocaleString('zh-CN', {
-                                            month: 'numeric',
-                                            day: 'numeric',
-                                            hour: '2-digit',
-                                            minute: '2-digit',
-                                        })}{' '}
-                                        更新
+                                        {formatPlanTime(time.updatedAt)} 更新
                                     </Text>
                                 </>
                             )}

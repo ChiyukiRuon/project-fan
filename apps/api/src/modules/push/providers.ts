@@ -252,14 +252,23 @@ export function firebase(credentials: z.infer<typeof firebaseKey>, request = fet
     }
 }
 
-const huaweiKey = z.object({ key_id: field, sub_account: field, private_key: field })
+const huaweiKey = z.object({
+    project_id: field.optional(),
+    key_id: field,
+    sub_account: field,
+    private_key: field,
+})
 export function huawei(
     credentials: z.infer<typeof huaweiKey>,
-    project: string,
+    project: string | undefined,
     test: boolean,
     category?: string,
     request = fetch,
 ) {
+    const projectId = project || credentials.project_id
+    if (!projectId) throw new Error('HUAWEI_PROJECT_ID is required')
+    if (credentials.project_id && credentials.project_id !== projectId)
+        throw new Error('HUAWEI_PROJECT_ID does not match the service account')
     const jwt = signer(
         'PS256',
         credentials.private_key,
@@ -268,7 +277,7 @@ export function huawei(
         'https://oauth-login.cloud.huawei.com/oauth2/v3/token',
     )
     const endpoint =
-        'https://push-api.cloud.huawei.com/v3/' + encodeURIComponent(project) + '/messages:send'
+        'https://push-api.cloud.huawei.com/v3/' + encodeURIComponent(projectId) + '/messages:send'
     return async (m: Message): Promise<Result> => {
         if (m.event !== 'alert') return 'failed'
         const response = await post(
@@ -314,7 +323,6 @@ export function configureSenders(env: NodeJS.ProcessEnv) {
     if (env.FCM_SERVICE_ACCOUNT_FILE)
         senders.fcm = firebase(firebaseKey.parse(JSON.parse(read(env.FCM_SERVICE_ACCOUNT_FILE))))
     if (env.HUAWEI_SERVICE_ACCOUNT_FILE) {
-        if (!env.HUAWEI_PROJECT_ID) throw new Error('HUAWEI_PROJECT_ID is required')
         senders.huawei = huawei(
             huaweiKey.parse(JSON.parse(read(env.HUAWEI_SERVICE_ACCOUNT_FILE))),
             env.HUAWEI_PROJECT_ID,

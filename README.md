@@ -11,7 +11,7 @@
 | packages/hooks | React 与 React Native 共用的数据加载、计划操作和地点搜索 Hook |
 | packages/design-tokens | 跨端颜色、间距、字号和圆角 |
 | apps/web | React、TypeScript、HeroUI、Vite，适配桌面和手机浏览器 |
-| apps/mobile | [移动端开发与模拟器](docs/mobile.md)，iOS 26+ 和 Android 使用 React Native、HeroUI Native，鸿蒙使用 ArkWeb |
+| apps/mobile | [移动端开发与模拟器](docs/mobile.md)，iOS 26+、Android 和鸿蒙共享 React Native 与 HeroUI Native 界面，鸿蒙使用 RNOH |
 
 [Rauthy 登录配置](docs/web.md#rauthy-登录) · [后端与数据库设计](docs/architecture.md) · [接口和联调示例](docs/api.md) · [MCP 客户端接入](docs/api.md#mcp-工具服务) · [数据库结构](apps/api/schema.sql)
 

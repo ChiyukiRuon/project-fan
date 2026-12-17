@@ -1,6 +1,6 @@
 # 移动端推送
 
-API 负责绑定设备和记录饭局事件，独立进程负责投递。[iOS 和 Android 客户端](mobile.md#饭局通知与集合动态)已实现通知授权、注册回调、点击跳转和系统展示。当前接入 APNs、FCM HTTP v1 和 HarmonyOS 5+ Push Kit，国内 Android 厂商通道及鸿蒙实况窗尚未接入。
+API 负责绑定设备和记录饭局事件，独立进程负责投递。[三端客户端](mobile.md#饭局通知与集合动态)已实现通知授权、设备注册和点击跳转。当前接入 APNs、FCM HTTP v1 和 HarmonyOS 5+ Push Kit，国内 Android 厂商通道及鸿蒙实况窗尚未接入。
 
 ## 部署与迁移
 
@@ -16,7 +16,7 @@ API 负责绑定设备和记录饭局事件，独立进程负责投递。[iOS �
 | --- | --- |
 | APNs | `APNS_KEY_FILE` 指向 .p8，设置 `APNS_KEY_ID`、`APNS_TEAM_ID`。默认包名为 `top.chiyukiruon.fan`。`APNS_ENVIRONMENT` 显式填写 `sandbox` 或 `production`，分别处理 `apns-sandbox` 或 `apns`。如需同时投递两个环境，各起一个对应进程。 |
 | FCM | `FCM_SERVICE_ACCOUNT_FILE` 指向具有发送权限的 Google 服务账号 JSON。使用 [FCM 注册后的 FID](https://firebase.google.com/docs/cloud-messaging/migrate/tokens-to-fids)。 |
-| HarmonyOS | `HUAWEI_PROJECT_ID` 和 `HUAWEI_SERVICE_ACCOUNT_FILE` 对应开通 Push Kit 的项目和[服务账号密钥](https://developer.huawei.com/consumer/cn/doc/harmonyos-Guides/push-jwt-token/)。默认发送测试消息，正式发送显式设置 `HUAWEI_TEST_MESSAGE=false`。只有全部消息都符合已获批分类时才填写 `HUAWEI_CATEGORY`，否则留空。 |
+| HarmonyOS | `HUAWEI_SERVICE_ACCOUNT_FILE` 指向推送服务 API 的[服务账号密钥](https://developer.huawei.com/consumer/cn/doc/harmonyos-Guides/push-jwt-token/)，需包含 `key_id`、`sub_account` 和 `private_key`。客户端配置 `agconnect-services.json` 不能用于签名。缺少 `project_id` 时填写 `HUAWEI_PROJECT_ID`，两处同时指定时必须一致。默认发送测试消息，正式发送显式设置 `HUAWEI_TEST_MESSAGE=false`。只有全部消息都符合已获批分类时才填写 `HUAWEI_CATEGORY`，否则留空。 |
 
 ## 设备接口
 
@@ -40,7 +40,7 @@ API 负责绑定设备和记录饭局事件，独立进程负责投递。[iOS �
 
 - **iOS** 用户选择预约后提交 `{"mode":"scheduled"}`。默认在集合前 15 分钟请求远程启动，集合时间已过或未设时按用餐时间计算。已进入窗口会尽快发送。收到启动推送后，或用户从本地开启时，提交 `{"mode":"active","token":"活动独立令牌"}`，后续令牌轮换也要重新提交。远程启动成功后等待客户端回传，避免重复启动。详见 [ActivityKit 推送格式](https://developer.apple.com/documentation/ActivityKit/starting-and-updating-live-activities-with-activitykit-push-notifications)。
 - **Android** 用户开启跟踪时提交 `{"mode":"active"}`。FCM 发送数据消息，客户端按 `event` 的 `update` 或 `end` 更新或移除系统通知，`state` 是 JSON 字符串。
-- **HarmonyOS** 仅支持普通通知。点击参数通过 `clickAction.data` 传递。
+- **HarmonyOS** 仅支持普通通知。点击时系统将 `clickAction.data` 传入 `Want.parameters`。应用在冷启动和再次唤起时读取 `planId`，等待登录完成后用当前账号查询详情。已部署推送表的环境只需配置并重启 worker，再更新客户端，无需新增数据库迁移。
 
 iOS 属性类型为 `MealAttributes`，静态属性包含字符串 `planId`、`subscriptionId` 和 `proof`。服务端生成的 `proof` 仅授权这一条订阅的令牌回传，不可作为用户登录令牌，也不要记录到日志。活动删除后凭证随之失效。
 

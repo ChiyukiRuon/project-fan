@@ -8,22 +8,29 @@ import {
     PermissionsAndroid,
     Platform,
     Text,
+    type TurboModule,
+    TurboModuleRegistry,
     View,
 } from 'react-native'
 import { Spinner, Switch } from 'heroui-native'
-import * as Keychain from 'react-native-keychain'
+import { harmony } from './device'
+import * as Keychain from './credentials'
 import type { PushRegistration } from '@fan/contracts'
 import type { WorkspaceState } from '@fan/hooks'
 import { Action, Panel, styles, useDelayedFlag } from './ui'
 
 const apple = Platform.OS === 'ios'
-const native: {
+const android = Platform.OS === 'android'
+interface PushModule extends TurboModule {
     configured?: boolean
-    registration(request: boolean, api: string): Promise<PushRegistration>
+    registration(request: boolean, api: string): Promise<PushRegistration | { error: string }>
     takePlan(): Promise<string | null>
     stop(id: string): Promise<void>
-    allow(plan: string): Promise<void>
-} = NativeModules.FanPush
+    allow?(plan: string): Promise<void>
+}
+const native: PushModule = harmony
+    ? TurboModuleRegistry.getEnforcing<PushModule>('FanPush')
+    : NativeModules.FanPush
 const events = apple ? new NativeEventEmitter(NativeModules.FanPush) : DeviceEventEmitter
 const preferences = (base: string) => ({
     service: 'top.chiyukiruon.fan.push.' + base,
@@ -40,6 +47,9 @@ function message(error: unknown) {
     const code = error instanceof Error && 'code' in error ? error.code : undefined
     if (code === 'permission_denied') return '系统通知已关闭，请在系统设置中允许通知。'
     if (code === 'firebase_missing') return '此版本未配置 Firebase，暂时无法接收通知。'
+    if (code === 'push_unsupported') return '此设备暂不支持华为推送。'
+    if (code === 'push_not_configured')
+        return '此安装包缺少华为推送权限，请检查应用签名和推送配置。'
     if (code === 'registration_failed') return '暂时无法向推送服务注册，请稍后重试。'
     if (error instanceof Error && error.message === 'storage')
         return '无法保存本机通知设置，请检查设备的安全存储。'
@@ -76,6 +86,7 @@ export function usePush(w: WorkspaceState, base: string, expired: () => void) {
     }
 
     async function change(plan: string, enabled: boolean, background = false) {
+        if (harmony && plan) return
         if (!loaded || !user || lock.current) {
             if (background) refresh.current = true
             return
@@ -100,22 +111,23 @@ export function usePush(w: WorkspaceState, base: string, expired: () => void) {
                 }
                 return
             }
-            if (!apple && native.configured === false)
+            if (android && native.configured === false)
                 throw Object.assign(new Error(), { code: 'firebase_missing' })
-            if (!background && !apple && Number(Platform.Version) >= 33) {
+            if (!background && android && Number(Platform.Version) >= 33) {
                 const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
                 if (!(await PermissionsAndroid.check(permission)))
                     await PermissionsAndroid.request(permission)
             }
             const endpoint = await native.registration(!background, base)
             if (!alive.current) return
+            if ('error' in endpoint) throw Object.assign(new Error(), { code: endpoint.error })
             if (plan && apple && (!('startToken' in endpoint) || !endpoint.startToken))
                 throw new Error('activity_disabled')
             const { id, plans } = await api.registerDevice(endpoint)
             const next = { device: id, plans }
             if (previous?.device !== id || previous.plans.join() !== plans.join()) await save(next)
             if (plan) {
-                if (!apple) await native.allow(plan)
+                if (android) await native.allow?.(plan)
                 try {
                     await api.trackPlan(id, plan, { mode: apple ? 'scheduled' : 'active' })
                 } catch (error) {
@@ -216,8 +228,9 @@ export function PushControl({ push, planId = '' }: { push: PushState; planId?: s
     const tracking = Boolean(planId)
     const enabled = tracking ? !!push.binding?.plans.includes(planId) : Boolean(push.binding)
     const waiting = useDelayedFlag(!push.loaded || push.pending === key)
+    if (harmony && tracking) return null
     const error = push.issue?.key === key ? push.issue.text : ''
-    const missingFirebase = !apple && native.configured === false
+    const missingFirebase = android && native.configured === false
     const label = tracking ? '集合动态' : '饭局通知'
     const hint = tracking
         ? apple

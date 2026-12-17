@@ -1,15 +1,31 @@
-import { NativeModules, PermissionsAndroid, Platform } from 'react-native'
+import {
+    NativeModules,
+    PermissionsAndroid,
+    Platform,
+    type TurboModule,
+    TurboModuleRegistry,
+} from 'react-native'
 import type { Client } from '@fan/client'
 import type { Coordinates } from '@fan/contracts'
 import type { PlanCalendarEvent } from '@fan/core'
 
-export const device: {
-    hasMap: boolean
+export const harmony = String(Platform.OS) === 'harmony'
+
+interface Device extends TurboModule {
+    hasMap?: boolean
+    hasMapKey?(): boolean
+    offsetMinutes?(zone: string, timestamp: number): number
     localApiPort?: number
     position(): Promise<Coordinates | null>
     copyText(value: string, sensitive: boolean): Promise<void>
     openCalendarEvent(event: PlanCalendarEvent): Promise<void>
-} = NativeModules.FanDevice
+}
+
+export const device: Device = harmony
+    ? TurboModuleRegistry.getEnforcing<Device>('FanDevice')
+    : NativeModules.FanDevice
+
+export const hasMap = harmony ? device.hasMapKey?.() : device?.hasMap
 
 export async function locate(api: Client, signal: AbortSignal) {
     if (Platform.OS === 'android') {

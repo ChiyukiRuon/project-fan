@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | iOS 26.0 及以上 | React Native、HeroUI Native、ASWebAuthenticationSession | `https://fan-test.chiyukiruon.top` |
 | Android API 24 及以上 | React Native、HeroUI Native、Auth Tab 或 Custom Tabs | `https://fan-test.chiyukiruon.top` |
-| HarmonyOS API 12 及以上 | ArkWeb 加载 HeroUI Web 应用，使用 Web 登录 | `http://192.168.31.177:5173` |
+| HarmonyOS API 12 及以上 | RNOH、HeroUI Native、系统浏览器 | `https://fan-test.chiyukiruon.top` |
 
 ## 应用版本
 
@@ -21,18 +21,18 @@ iOS、Android 和鸿蒙共用 [apps/mobile/version.xcconfig](../apps/mobile/vers
 
 按 [Web 登录配置](web.md#rauthy-登录) 准备服务，在根目录 `.env` 指定的 `RAUTHY_CLIENT_ID` 对应客户端中登记两个精确的 Redirect URI，启用授权码模式、PKCE S256 以及 `openid profile`。
 
-- iOS 和 Android 共用 `top.chiyukiruon.fan://auth/callback`。不要添加结尾斜杠。
-- Web 和鸿蒙共用 `PUBLIC_URL` 加 `/v1/auth/rauthy/callback`。服务端仅允许回环地址使用 HTTP 登录。鸿蒙默认的局域网 HTTP 地址可加载页面，登录需要将 ArkWeb 入口和 `PUBLIC_URL` 设为同一可访问的 HTTPS 地址，并在 Rauthy 登记对应回调。
+- iOS、Android 和鸿蒙共用 `top.chiyukiruon.fan://auth/callback`。不要添加结尾斜杠。
+- Web 使用 `PUBLIC_URL` 加 `/v1/auth/rauthy/callback`。服务端仅允许回环地址使用 HTTP 登录。
 
 如果 Rauthy 显示 `400 Invalid redirect uri`，先检查授权请求中的 `client_id` 和上述回调是否与该客户端配置一致。修改回调白名单后从应用重新发起登录。
 
-点击「使用 Rauthy 登录」后，iOS 通过系统授权窗口显示登录页，首次使用时可能提示确认。Android 优先使用 Auth Tab，浏览器不支持时由 Custom Tabs 承接。关闭授权窗口或按返回键会回到饭计划，可以直接重试。鸿蒙在当前 ArkWeb 窗口内完成登录。
+点击「使用 Rauthy 登录」后，iOS 通过系统授权窗口显示登录页，首次使用时可能提示确认。Android 优先使用 Auth Tab，浏览器不支持时由 Custom Tabs 承接。关闭授权窗口或按返回键会回到饭计划，可以直接重试。鸿蒙通过系统浏览器打开授权页，授权后通过应用链接返回饭计划。
 
-iOS 和 Android 在授权后校验回调地址和本次登录的 state。服务端负责换码、验签和按签发方与主体绑定账号，客户端密钥仅保存在服务端。应用通过系统安全存储保存 PKCE 校验值和设备会话，按需换取短期 Bearer 令牌。退出饭计划撤销当前设备会话，系统浏览器中的 Rauthy 单点登录会话仍有效。参见[移动端会话接口](api.md#移动端登录)。
+三端在授权后校验回调地址和本次登录的 state。服务端负责换码、验签和按签发方与主体绑定账号，客户端密钥仅保存在服务端。应用通过系统安全存储保存 PKCE 校验值和设备会话，按需换取短期 Bearer 令牌。退出饭计划撤销当前设备会话，系统浏览器中的 Rauthy 单点登录会话仍有效。参见[移动端会话接口](api.md#移动端登录)。
 
 ## MCP
 
-在「设置」中开启 MCP，复制服务地址和 Token，按 [MCP 接入说明](api.md#mcp-工具服务)配置客户端。iOS 和 Android 显示当前 API 的地址，鸿蒙使用网页地址。请确认客户端所在设备能访问该地址。关闭 MCP 会撤销该账号在所有设备上使用的 Token。
+在「设置」中开启 MCP，复制服务地址和 Token，按 [MCP 接入说明](api.md#mcp-工具服务)配置客户端。三端均显示当前 API 的地址。请确认客户端所在设备能访问该地址。关闭 MCP 会撤销该账号在所有设备上使用的 Token。
 
 ## 高德地图
 
@@ -42,8 +42,9 @@ iOS 和 Android 在授权后校验回调地址和本次登录的 state。服务�
 | --- | --- | --- |
 | `AMAP_ANDROID_KEY` | [Android 地图 SDK](https://lbs.amap.com/api/android-sdk/summary/) | 包名 `top.chiyukiruon.fan` 和当前 APK 的签名证书 SHA1 |
 | `AMAP_IOS_KEY` | [iOS 地图 SDK](https://lbs.amap.com/api/ios-sdk/summary/) | Bundle ID `top.chiyukiruon.fan` |
+| `AMAP_HARMONY_KEY` | [HarmonyOS NEXT 地图 SDK](https://lbs.amap.com/api/harmonyosnext-map3d-sdk/guide/create-map/show-map) | 在高德控制台选择 HarmonyOS 平台，绑定[签名对应的 AppID](https://lbs.amap.com/api/harmonyosnext-map3d-sdk/guide/get-key) |
 | `AMAP_KEY` | 服务端地点搜索、坐标转换、静态地图和路线计算 | Web 服务 |
-| `AMAP_JS_KEY` 和 `AMAP_JS_SECURITY_CODE` | Web 和鸿蒙的交互地图 | [Web 端配置](web.md#地图选点) |
+| `AMAP_JS_KEY` 和 `AMAP_JS_SECURITY_CODE` | Web 的交互地图 | [Web 端配置](web.md#地图选点) |
 
 在 `apps/mobile/android` 执行 `./gradlew :app:signingReport`，查找对应构建变体的 `SHA1`。也可以直接核对本机安装包的签名。调试和发布签名需要分别核对，其他开发机的调试证书也可能不同。
 
@@ -53,17 +54,21 @@ iOS 和 Android 在授权后校验回调地址和本次登录的 state。服务�
 
 在「地图选点」中切换到地图视图，同意[高德开放平台隐私权政策](https://lbs.amap.com/pages/privacy/)后启用原生地图。当前 iOS 地图 SDK 仅提供真机二进制文件。iOS 模拟器、未配置原生 Key 或选择静态地图时，使用服务端静态地图，支持缩放、拖动和点选。首页卡片也使用静态地图。
 
+鸿蒙升级后在仓库根目录执行 `pnpm harmony`，生成 RNOH 地图组件接口并将鸿蒙 Key 写入 HAP 的原生资源。更换或清空 Key 后重新构建。签名真机调试时先执行此命令，再用 DevEco Studio 构建并运行已签名的应用。若高德提示鉴权失败，请先核对当前签名的 AppID。地点搜索、静态地图及路线计算继续使用服务端的 `AMAP_KEY`。
+
 首次打开「地图选点」或在「计算行程时间」中点「使用当前位置」时，应用会申请前台定位权限。iOS 可选「使用 App 期间」，Android 也支持大致位置。拒绝后可手动选城、搜索或填写出发地址。若系统不再弹窗，可在系统设置中打开饭计划的位置权限。
 
 ## 邀请与行程
 
-- iOS 和 Android 上，点击底栏中间的绿色加号发起饭局。「我的饭局」默认显示「未开始」，在「下一场饭局」下方点选标签或左右滑动即可切换。已完成和已取消的饭局都在「已结束」中。
+- 点击底栏中间的绿色加号发起饭局。「我的饭局」默认显示「未开始」，在「下一场饭局」下方点选标签或左右滑动即可切换。已完成和已取消的饭局都在「已结束」中。
 - 发起时可搜索并勾选多位好友。已加入的成员可在详情中继续邀请、复制链接或展示二维码。发起人重置链接后，旧链接和二维码立即失效。
-- 在手机浏览器预览邀请时可点「在 App 打开」。iOS 和 Android 也可在登录页或点击「邀请」页右上角的链接图标后粘贴完整链接。未登录时先预览，登录后再确认加入。分享给其他设备时，确保 `PUBLIC_URL` 在对方设备上可以访问。
+- 在手机浏览器预览邀请时可点「在 App 打开」。也可在登录页或点击「邀请」页右上角的链接图标后粘贴完整链接。未登录时先预览，登录后再确认加入。分享给其他设备时，确保 `PUBLIC_URL` 在对方设备上可以访问。
 - 选定餐厅后，已加入的成员可在自己的成员行计算、更新或移除行程。设置中的偏好交通方式用于新行程。出发地址仅用于计算，其他成员看到交通方式和预计用时。
 - 用餐地点和时间都确定后，发起人和已加入的成员可在饭局详情中点「添加到日历」。系统日历会预填饭局名称、用餐地点和时间，默认时长为 1 小时，集合安排放在备注里。可修改后保存或取消。饭局改期或取消后，请在日历中手动更新已保存的日程。
 
 ## 饭局通知与集合动态
+
+三端均支持饭局通知。集合动态仅适用于 iOS 和 Android。
 
 在「设置」中开启「饭局通知」，允许系统发送通知。点击邀请、提醒或动态会使用当前账号重新查询饭局详情。关闭饭局通知会解除本机绑定，退出登录还会清除本机已展示的通知和活动。其他设备的设置保持不变。
 
@@ -72,11 +77,12 @@ iOS 和 Android 在授权后校验回调地址和本次登录的 state。服务�
 1. 先按[后端部署说明](push.md#部署与迁移)升级数据库、配置服务端密钥并启动 worker。客户端只使用本机令牌，平台私钥和服务账号文件仅放在服务器。
 2. **iOS** 在 Apple 开发者平台为 `top.chiyukiruon.fan` 开启 Push Notifications，注册扩展 `top.chiyukiruon.fan.MealActivity`。在 Xcode 为 Fan 和 MealActivity 选择同一签名团队，团队设置只保留在本地。使用 HTTPS API，保持签名描述文件中的 APNs 环境与 worker 一致。iOS 在集合或用餐前 15 分钟请求远程启动 ActivityKit 活动。用户需允许实时活动，灵动岛由设备支持情况决定。
 3. **Android** 在同一 Firebase 项目登记包名 `top.chiyukiruon.fan`，把客户端配置放到 `apps/mobile/android/app/google-services.json` 并重新构建。文件已忽略。未放置配置时仍可运行其他功能，通知开关会提示配置缺失。使用有 Google Play 服务的设备测试。客户端按 [Firebase 注册流程](https://firebase.google.com/docs/cloud-messaging/android/get-started)取得 FID。Android 13 及以上需通知授权，Android 16 及以上在临近集合或用餐且系统允许时请求提升展示，其他情况显示持续通知。
-4. **验收** 在两台已登录设备上测试邀请、后台与冷启动点击、改期、取消及退出换号。用 15 分钟内开始的饭局验证锁屏展示，更改成员行程后核对时长，关闭集合动态后确认不再收到该活动更新。
+4. **鸿蒙** 按[华为接入准备](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-guides/push-config-setting/)关联已注册应用并启用 Push Kit。手动签名时，开通后重新申请 Profile 并签名，在真机验证。用户主动开启饭局通知时才请求授权。已绑定的设备每次启动重新获取 Push Token，返回前台时复查权限。关闭系统通知后，应用在下次同步时解绑。重新授权后需在应用中重新打开开关。
+5. **验收** 在两台已登录设备上测试邀请、后台与冷启动点击、改期、取消及退出换号。iOS 和 Android 另用 15 分钟内开始的饭局验证锁屏展示，更改成员行程后核对时长，关闭集合动态后确认不再收到该活动更新。
 
 ## 本地联调
 
-iOS 和 Android 默认直连 HTTPS 测试环境，无需在本机启动 API。Android 真机可以按下方步骤通过 USB 连接本地 API。其他构建切换到本地 API 时，修改 [apiBaseUrl](../apps/mobile/src/session.ts) 并重新打包。登录凭证按服务地址隔离，切换环境后需要在目标环境登录。
+三端默认直连 HTTPS 测试环境，无需在本机启动 API。Android 真机可以按下方步骤通过 USB 连接本地 API。其他构建切换到本地 API 时，修改 [apiBaseUrl](../apps/mobile/src/session.ts) 并重新打包。登录凭证按服务地址隔离，切换环境后需要在目标环境登录。
 
 在仓库根目录使用 Node.js 24 和 pnpm 9.9.0，执行 `pnpm install --frozen-lockfile`。本地 API 首次运行按 [README](../README.md#本地开发) 配置 PostgreSQL 和 API。**执行 `pnpm dev` 会重建开发数据。** 已有初始化好的 `fan_dev.fixture` 时，可在单独终端运行以下命令保留测试数据。
 
@@ -138,9 +144,20 @@ adb -d install -r app/build/outputs/apk/lan/app-lan.apk
 
 ### 鸿蒙
 
-安装 DevEco Studio，使用设备管理器启动手机模拟器。先运行 `pnpm web`，再在另一终端执行 `pnpm harmony --run`。脚本默认使用 macOS 的 `/Applications/DevEco-Studio.app/Contents` 和模拟器 `127.0.0.1:5557`。自定义路径和设备时设置 `DEVECO_HOME`、`DEVECO_SDK_HOME` 和 `FAN_HARMONY_EMULATOR`。只构建 HAP 可运行 `pnpm harmony`。
+安装 DevEco Studio，用设备管理器启动 ARM64 手机模拟器。在仓库根目录运行 `pnpm harmony --run` 即可构建、安装和启动。只构建 HAP 时运行 `pnpm harmony`。脚本会把共享移动端入口和图片打进 HAP，运行时无需启动 Web 或 Metro 服务。修改 JS、样式或原生代码后重新运行构建命令。
 
-鸿蒙通过局域网直连 Web 服务，无需 hdc 端口转发。模拟器使用未签名的调试 HAP。真机需要在 DevEco Studio 配置相应的签名。
+默认使用 macOS 的 `/Applications/DevEco-Studio.app/Contents`。可通过 `DEVECO_HOME` 和 `DEVECO_SDK_HOME` 指定工具和 SDK 目录。只有一台设备时自动选中，多台设备时将 `FAN_HARMONY_EMULATOR` 设为 `hdc list targets` 输出中的目标地址。模拟器使用未签名的调试 HAP，真机需在 DevEco Studio 配置签名。
+
+[鸿蒙工作区](../apps/mobile/harmony/package.json) 固定 RNOH 0.84.6 和 React Native 0.84.1，以匹配 Reanimated、Worklets 和手势库的鸿蒙适配包。升级时同步检查 JS 依赖、HAR 和 CMake 注册，验证登录、邀请弹窗、滑动切换、时间选择、定位和日历。
+
+#### App Linking 邀请链接
+
+1. 部署 Web 构建产物，保留隐藏目录 `.well-known`。也可单独上传 [applinking.json](../apps/web/public/.well-known/applinking.json) 到站点根目录下的 `.well-known/`。访问 [测试环境验证地址](https://fan-test.chiyukiruon.top/.well-known/applinking.json) 应直接返回 HTTP 200 和 JSON。为此路径关闭登录限制、重定向和单页应用回退。只部署这个公开文件，服务账号密钥保留在 worker 所在服务器。
+2. 按[华为 App Linking 指南](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/app-linking-startupapp/)为此应用关联并发布域名 `fan-test.chiyukiruon.top`。核对文件里的 `appIdentifier` 与华为应用的 APP ID 一致。测试环境 API 的 `PUBLIC_URL` 设为 `https://fan-test.chiyukiruon.top`。
+3. 覆盖安装签名应用，联网等待域名验证完成。从其他应用打开分享链接，分别验证冷启动和已运行时的预览、登录后加入。当前只接管 `/invite`，保留 `#入口ID.来源标记` 和旧版自定义 Scheme。未安装时仍可在 Web 预览。无需更新已有邀请或迁移数据。
+4. 更换域名时同步修改 [module.json5](../apps/mobile/harmony/entry/src/main/module.json5)、移动端 API 地址和服务端 `PUBLIC_URL`，在新域名重新部署文件并完成平台关联后再分发应用。
+
+**从 ArkWeb 迁移**。保持包名和签名一致，确认 Rauthy 已登记移动端回调后覆盖安装。首次打开需重新登录，旧网页的 Cookie 不会转为设备会话。饭局和好友数据保留在服务端，无需迁移数据库。登录后核对账号和饭局列表，再验证重启后能恢复会话。
 
 ## 验证
 

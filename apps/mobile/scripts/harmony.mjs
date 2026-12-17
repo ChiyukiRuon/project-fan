@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -15,6 +16,33 @@ function run(tool, file, args) {
     execFileSync(join(tools, tool, 'bin', file), args, { cwd, env, stdio: 'inherit' })
 }
 
+function reactNative(...args) {
+    execFileSync(process.execPath, ['../node_modules/react-native/cli.js', ...args], {
+        cwd,
+        stdio: 'inherit',
+    })
+}
+
+const resources = 'entry/src/main/resources/rawfile'
+const key = execFileSync(process.execPath, ['../scripts/map-key.mjs', 'harmony'], { cwd })
+mkdirSync(join(cwd, resources), { recursive: true })
+writeFileSync(join(cwd, resources, 'FanMapKey.txt'), key)
+reactNative(
+    'codegen-harmony',
+    '--cpp-output-path',
+    'entry/src/main/cpp/generated',
+    '--ets-output-path',
+    'entry/src/main/ets/generated',
+)
+reactNative(
+    'bundle-harmony',
+    '--dev',
+    'false',
+    '--bundle-output',
+    resources + '/bundle.harmony.js',
+    '--assets-dest',
+    resources + '/assets',
+)
 run('ohpm', 'ohpm', ['install'])
 run('hvigor', 'hvigorw', [
     'assembleHap',
@@ -27,7 +55,11 @@ run('hvigor', 'hvigorw', [
 
 if (process.argv.includes('--run')) {
     const hdc = join(env.DEVECO_SDK_HOME, 'default/openharmony/toolchains/hdc')
-    const target = process.env.FAN_HARMONY_EMULATOR || '127.0.0.1:5557'
+    const targets = execFileSync(hdc, ['list', 'targets'], { cwd, env, encoding: 'utf8' })
+        .split(/\s+/)
+        .filter((id) => id && id !== '[Empty]')
+    const target = process.env.FAN_HARMONY_EMULATOR || (targets.length === 1 && targets[0])
+    if (!target) throw new Error('请启动一台鸿蒙模拟器，或用 FAN_HARMONY_EMULATOR 指定目标设备')
     const device = (...args) => {
         const output = execFileSync(hdc, ['-t', target, ...args], { cwd, env, encoding: 'utf8' })
         if (/\[Fail\]|install failed|start ability failed/i.test(output)) throw new Error(output)

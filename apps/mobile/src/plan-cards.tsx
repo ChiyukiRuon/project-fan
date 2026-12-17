@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Image, Linking, StyleSheet, Text, View, type FlatList } from 'react-native'
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
     cancelAnimation,
     clamp,
@@ -565,49 +565,47 @@ function PlanPager({
         },
     )
 
-    const scrollHeader = usePanGesture({
-        activeOffsetY: [-12, 12],
-        failOffsetX: [-12, 12],
-        maxPointers: 1,
-        onActivate: () => {
+    const scrollHeader = Gesture.Pan()
+        .activeOffsetY([-12, 12])
+        .failOffsetX([-12, 12])
+        .maxPointers(1)
+        .onStart(() => {
             'worklet'
             headerOrigin.value = headerOffset.value
-        },
-        onUpdate: ({ translationY }) => {
+        })
+        .onUpdate(({ translationY }) => {
             'worklet'
             const offset = clamp(headerOrigin.value - translationY, 0, headerHeight)
             scrollTo(section === 'home' ? home : history, 0, offset, false)
-        },
-    })
+        })
 
     useEffect(() => {
         progress.value = withTiming(index, slide)
     }, [index, progress])
 
-    const swipe = usePanGesture({
-        activeOffsetX: [-12, 12],
-        failOffsetY: [-12, 12],
-        maxPointers: 1,
-        onActivate: () => {
+    const swipe = Gesture.Pan()
+        .activeOffsetX([-12, 12])
+        .failOffsetY([-12, 12])
+        .maxPointers(1)
+        .onStart(() => {
             'worklet'
             cancelAnimation(progress)
             origin.value = progress.value
-        },
-        onUpdate: ({ translationX }) => {
+        })
+        .onUpdate(({ translationX }) => {
             'worklet'
             if (!reducedMotion)
                 progress.value = clamp(origin.value - translationX / width.value, 0, 1)
-        },
-        onDeactivate: ({ translationX, translationY, canceled }) => {
+        })
+        .onEnd(({ translationX, translationY }, success) => {
             'worklet'
-            const target = canceled ? undefined : swipedPlanTab(translationX, translationY)
+            const target = success ? swipedPlanTab(translationX, translationY) : undefined
             if (target && target !== section) {
                 scheduleOnRN(navigate, target)
             } else {
                 progress.value = withTiming(index, slide)
             }
-        },
-    })
+        })
     const pages = useAnimatedStyle(() => ({
         transform: [{ translateX: -progress.value * width.value }],
     }))

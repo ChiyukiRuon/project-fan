@@ -70,6 +70,7 @@ Thumbs.db
 Desktop.ini
 
 # HarmonyOS 与原生构建缓存
+agconnect-services.json
 oh_modules/
 .hvigor/
 **/harmony/local.properties
@@ -79,3 +80,7 @@ oh_modules/
 *.app
 **/ios/*.xcworkspace/xcshareddata/
 apps/mobile/uniwind-types.d.ts
+apps/mobile/harmony/entry/src/main/resources/rawfile/
+apps/mobile/harmony/uniwind-types.d.ts
+apps/mobile/harmony/entry/src/main/cpp/generated/
+apps/mobile/harmony/entry/src/main/ets/generated/

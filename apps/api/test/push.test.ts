@@ -124,6 +124,46 @@ test('push registration, rotation, rebind and logout are scoped to the session',
     assert.equal((await db.query('SELECT * FROM devices')).rows.length, 0)
 })
 
+test('HarmonyOS routes alerts to the latest token and stops after unbinding', async (t) => {
+    const { app, db, plan, claim, api } = await setup(t)
+    const client = testClient(app, 'guest')
+    const device = {
+        provider: 'huawei' as const,
+        installationId: randomUUID(),
+        endpoint: randomUUID(),
+    }
+    const binding = await client.registerDevice(device)
+    assert.deepEqual(binding.plans, [])
+    const meal = await plan()
+    assert.equal(await claim(), 1)
+    const endpoint = randomUUID()
+    assert.deepEqual(await client.registerDevice({ ...device, endpoint }), binding)
+    const messages: Message[] = []
+    await deliverOne(db, keys, {
+        huawei: async (message) => {
+            messages.push(message)
+            return 'sent'
+        },
+    })
+    assert.equal(messages.length, 1)
+    assert.equal(messages[0]!.event, 'alert')
+    assert.equal(messages[0]!.kind, 'invite')
+    assert.equal(messages[0]!.planId, meal.id)
+    assert.equal(messages[0]!.endpoint, endpoint)
+    await api('guest', '/plans/' + meal.id + '/actions', {
+        kind: 'respond',
+        response: 'accepted',
+        version: 1,
+    })
+    await assert.rejects(
+        client.trackPlan(binding.id, meal.id, { mode: 'active' }),
+        /unsupported_activity/,
+    )
+    await client.unregisterDevice(binding.id)
+    await plan()
+    assert.equal(await claim(), 0)
+})
+
 test('fanout is atomic, retries are isolated and obsolete reminders are suppressed', async (t) => {
     const { db, api, register, plan, claim, deliver, messages, drain } = await setup(t)
     await register('guest')

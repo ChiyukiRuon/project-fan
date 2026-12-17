@@ -11,7 +11,7 @@ import { PressableFeedback, Surface } from 'heroui-native'
 import type { Coordinates } from '@fan/contracts'
 import { MAP_OVERVIEW, MAP_ZOOM } from '@fan/core'
 import type { usePlacePicker } from '@fan/hooks'
-import { device } from './device'
+import { hasMap } from './device'
 import { Action, Panel, styles } from './ui'
 
 type Pin = Coordinates & { index: number; active: boolean }
@@ -20,10 +20,10 @@ type MapEvent =
     | { kind: 'select'; index: number }
     | { kind: 'ready' | 'error' }
 interface MapProps extends ViewProps {
-    scene: Coordinates & { zoom: number; pins: Pin[] }
+    scene: Coordinates & { zoom: number; recenter: number; pins: Pin[] }
     onMapEvent: (event: NativeSyntheticEvent<MapEvent>) => void
 }
-const NativeMap = device?.hasMap ? requireNativeComponent<MapProps>('FanMap') : null
+const NativeMap = hasMap ? requireNativeComponent<MapProps>('FanMap') : null
 let consent: 'native' | 'static' | undefined
 
 export function MapPanel({
@@ -70,8 +70,8 @@ export function MapPanel({
         return (
             <Panel title="使用高德地图">
                 <Text style={styles.muted}>
-                    为显示和操作地图，高德地图 SDK
-                    会处理设备信息、网络信息和地图交互数据。定位需单独授权。你也可以继续使用静态地图。
+                    为显示地图和选点，北京高德图强科技有限公司的高德开放平台地图 SDK
+                    会处理地图经纬度、应用和设备信息、网络信息及地图交互数据。定位需单独授权。你也可以继续使用静态地图。
                 </Text>
                 <PressableFeedback
                     accessibilityRole="link"

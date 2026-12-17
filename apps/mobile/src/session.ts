@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Linking, NativeModules, Platform } from 'react-native'
-import * as Keychain from 'react-native-keychain'
+import * as Keychain from './credentials'
 import { mobileCallback, type MobileLogin, type MobileSession } from '@fan/contracts'
 import { getErrorText } from '@fan/core'
-import { device } from './device'
+import { device, harmony } from './device'
 import { clearPush } from './push'
 import { invitationToken } from './invite-link'
 import { authorizationState, callbackStatus } from './auth-callback'
@@ -21,11 +21,12 @@ const credentials = {
 }
 const challenge = { ...credentials, service: credentials.service + '.pkce' }
 
-async function request<T>(path: string, data?: object): Promise<T> {
+// 鸿蒙的网络层会为无正文的 POST 添加内容类型，登录时也发送有效的 JSON。
+async function request<T>(path: string, data: object = {}): Promise<T> {
     const response = await fetch(apiBaseUrl + '/v1/auth/mobile/' + path, {
         method: 'POST',
         credentials: 'omit',
-        headers: data ? { 'Content-Type': 'application/json' } : {},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
     })
     if (response.status === 204) return undefined as T
@@ -90,12 +91,12 @@ export function useMobileSession() {
 
     useEffect(() => {
         let active = true
-        // Restore an Android redirect if the OS reclaimed the app during authorization.
+        // 授权期间进程可能被系统回收，冷启动时也要处理回调。
         function restoreCallback(url: string | null) {
             if (!url) return
             const invite = invitationToken(url)
             if (invite) setInvitation(invite)
-            else if (Platform.OS === 'android' && url.startsWith(mobileCallback + '?'))
+            else if ((harmony || Platform.OS === 'android') && url.startsWith(mobileCallback + '?'))
                 return receive(url)
         }
         const listener = Linking.addEventListener('url', ({ url }) => void restoreCallback(url))
@@ -130,6 +131,10 @@ export function useMobileSession() {
                 ))
             )
                 throw new Error('storage')
+            if (harmony) {
+                await Linking.openURL(url)
+                return
+            }
             const callback = await browser.open(url, mobileCallback.split(':')[0]!)
             if (callback) await receive(callback)
             else await Keychain.resetGenericPassword(challenge)

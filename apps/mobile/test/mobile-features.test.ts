@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { PlanSummary } from '@fan/contracts'
 import { groupPlans, projectToStaticMap } from '@fan/core'
@@ -70,6 +71,23 @@ test('both app links and pasted Web invitations preserve the two-part token', ()
     }
 })
 
+test('HarmonyOS verifies only the invitation path and preserves the invitation fragment', () => {
+    const manifest = new URL('../harmony/entry/src/main/module.json5', import.meta.url)
+    const skills = JSON.parse(readFileSync(manifest, 'utf8')).module.abilities[0].skills
+    const verified = skills.filter((skill: { domainVerify?: boolean }) => skill.domainVerify)
+    assert.equal(verified.length, 1)
+    assert.ok(verified[0].entities.includes('entity.system.browsable'))
+    assert.ok(verified[0].actions.includes('ohos.want.action.viewData'))
+    assert.deepEqual(verified[0].uris, [
+        { scheme: 'https', host: 'fan-test.chiyukiruon.top', path: 'invite' },
+    ])
+    assert.equal(invitationToken('https://fan-test.chiyukiruon.top/invite#' + token), token)
+    const file = new URL('../../web/public/.well-known/applinking.json', import.meta.url)
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), {
+        applinking: { apps: [{ appIdentifier: '6917624465571972272' }] },
+    })
+})
+
 test('malformed links and login redirects cannot become invitations', () => {
     for (const address of [
         'top.chiyukiruon.fan://auth/callback',
@@ -108,6 +126,7 @@ test('build scripts emit only the matching native SDK key and allow static fallb
         AMAP_JS_KEY: 'browser',
         AMAP_ANDROID_KEY: 'android123',
         AMAP_IOS_KEY: 'ios456',
+        AMAP_HARMONY_KEY: 'harmony789',
     }
     const read = (platform: string, overrides = {}) =>
         execFileSync(process.execPath, [script, platform], {
@@ -116,6 +135,8 @@ test('build scripts emit only the matching native SDK key and allow static fallb
         })
     assert.equal(read('android'), env.AMAP_ANDROID_KEY)
     assert.equal(read('ios'), env.AMAP_IOS_KEY)
+    assert.equal(read('harmony'), env.AMAP_HARMONY_KEY)
+    assert.equal(read('harmony', { AMAP_HARMONY_KEY: '' }), '')
     assert.equal(read('android', { AMAP_ANDROID_KEY: '' }), '')
     assert.equal(read('ios', { AMAP_IOS_KEY: '' }), '')
 })

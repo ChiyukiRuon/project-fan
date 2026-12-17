@@ -9,9 +9,14 @@ export function offsetString(minutes: number) {
     )
 }
 
-export function zoneOffset(zone: string, instant: string | null) {
+export function zoneOffset(
+    zone: string,
+    instant: string | null,
+    offsetMinutes?: (zone: string, timestamp: number) => number,
+) {
     if (/^[+-]\d\d:\d\d$/.test(zone)) return zone
     const date = instant ? new Date(instant) : new Date()
+    if (offsetMinutes) return offsetString(offsetMinutes(zone, date.getTime()))
     const parts = new Intl.DateTimeFormat('en-GB', {
         timeZone: zone,
         timeZoneName: 'longOffset',
@@ -30,21 +35,22 @@ export function instantAt(clock: string, offset: string) {
     return clock ? new Date(clock + offset).toISOString() : undefined
 }
 
+// 鸿蒙的 Hermes 未内置 Intl，按设备本地时间显示中文日期和 24 小时制时间。
+function localClock(date: Date) {
+    return (
+        String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
+    )
+}
+
 export function formatPlanTime(value: string | null) {
     if (!value) return '时间待定'
-    return new Intl.DateTimeFormat('zh-CN', {
-        month: 'long',
-        day: 'numeric',
-        weekday: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-    })
-        .format(new Date(value))
-        .replace('日', '日 ')
+    const date = new Date(value)
+    const weekday = '日一二三四五六'[date.getDay()]
+    return `${date.getMonth() + 1}月${date.getDate()}日 周${weekday} ${localClock(date)}`
 }
 
 export function formatWeatherDate(instant: string) {
+    if (typeof Intl === 'undefined') return clockTime(instant, '+08:00').slice(0, 10)
     return new Date(instant).toLocaleDateString('sv-SE', {
         timeZone: 'Asia/Shanghai',
     })
@@ -57,11 +63,7 @@ export function formatTravelDuration(seconds: number) {
 export function formatDepartureTime(mealAt: string, durationSeconds: number) {
     const meal = new Date(mealAt)
     const departure = new Date(meal.getTime() - durationSeconds * 1000)
-    const clock = departure.toLocaleTimeString('zh-CN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-    })
+    const clock = localClock(departure)
     if (departure.toDateString() === meal.toDateString()) return clock
     return departure.getMonth() + 1 + '月' + departure.getDate() + '日 ' + clock
 }

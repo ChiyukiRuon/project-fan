@@ -5,8 +5,32 @@ import {
     formatDepartureTime,
     formatPlanTime,
     formatTravelDuration,
+    formatWeatherDate,
     instantAt,
+    zoneOffset,
 } from '@fan/core'
+
+test('runtimes without Intl use the native offset only for named time zones', () => {
+    const original = globalThis.Intl
+    const instant = '2026-07-01T16:15:00Z'
+    try {
+        Reflect.set(globalThis, 'Intl', undefined)
+        assert.match(formatPlanTime(instant), /^\d+月\d+日 周. \d\d:\d\d$/)
+        assert.equal(formatWeatherDate(instant), '2026-07-02')
+        assert.equal(
+            zoneOffset('+05:30', instant, () => 0),
+            '+05:30',
+        )
+        const offset = zoneOffset('America/New_York', instant, (zone, timestamp) => {
+            assert.equal(zone, 'America/New_York')
+            assert.equal(timestamp, Date.parse(instant))
+            return -240
+        })
+        assert.equal(offset, '-04:00')
+    } finally {
+        Reflect.set(globalThis, 'Intl', original)
+    }
+})
 
 test('recommended departure uses the local clock and includes the date across midnight', () => {
     const previous = process.env.TZ
