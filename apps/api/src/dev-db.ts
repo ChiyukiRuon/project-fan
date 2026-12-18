@@ -30,7 +30,9 @@ export function connectDevelopment() {
 interface SourceUser {
     id: string
     display_name: string
+    has_custom_name?: boolean
     avatar_url: string | null
+    avatar_path?: string | null
     created_at: string
     oidc_issuer: string
     oidc_subject: string
@@ -50,7 +52,9 @@ async function prepareDatabase(env: NodeJS.ProcessEnv) {
         const table = await source.query("SELECT to_regclass('public.users') AS users")
         if (!table.rows[0].users) return
         const { rows } = await source.query<SourceUser>(
-            `SELECT id,display_name,avatar_url,created_at::text,oidc_issuer,oidc_subject
+            `SELECT id,display_name,avatar_url,created_at::text,oidc_issuer,oidc_subject,
+                    regexp_replace(to_jsonb(users)->>'avatar_path', '^fan/', '') AS avatar_path,
+                    coalesce((to_jsonb(users)->>'has_custom_name')::boolean,false) AS has_custom_name
              FROM public.users WHERE oidc_issuer=$1 AND ($2::uuid IS NULL OR id=$2) LIMIT 2`,
             [issuer, env.DEV_USER_ID || null],
         )
@@ -82,6 +86,8 @@ export async function resetFixtures(sql: Sql, profile?: SourceUser, issuer = pro
                         coalesce((to_jsonb(s)->>'created_at')::timestamptz,now()) AS session_created_at,
                         coalesce((to_jsonb(s)->>'last_seen_at')::timestamptz,now()) AS last_seen_at,
                         u.id,u.display_name,u.avatar_url,
+                        regexp_replace(to_jsonb(u)->>'avatar_path', '^fan/', '') AS avatar_path,
+                        coalesce((to_jsonb(u)->>'has_custom_name')::boolean,false) AS has_custom_name,
                         u.created_at,u.oidc_issuer,u.oidc_subject
                  FROM fixture.browser_sessions s JOIN fixture.users u ON u.id=s.user_id
                  WHERE s.expires_at>now() AND u.oidc_issuer=$1`,
@@ -97,12 +103,14 @@ export async function resetFixtures(sql: Sql, profile?: SourceUser, issuer = pro
     await applySchema(sql)
     if (profile) {
         await sql.query(
-            `INSERT INTO users(id,display_name,avatar_url,created_at,oidc_issuer,oidc_subject)
-             VALUES ($1,$2,$3,$4,$5,$6)`,
+            `INSERT INTO users(id,display_name,avatar_url,avatar_path,has_custom_name,created_at,oidc_issuer,oidc_subject)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
             [
                 profile.id,
                 profile.display_name,
                 profile.avatar_url,
+                profile.avatar_path ?? null,
+                profile.has_custom_name ?? false,
                 profile.created_at,
                 profile.oidc_issuer,
                 profile.oidc_subject,
@@ -111,8 +119,8 @@ export async function resetFixtures(sql: Sql, profile?: SourceUser, issuer = pro
     }
     if (restoreSessions) {
         await sql.exec(`
-            INSERT INTO users(id,display_name,avatar_url,created_at,oidc_issuer,oidc_subject)
-            SELECT DISTINCT id,display_name,avatar_url,created_at,oidc_issuer,oidc_subject
+            INSERT INTO users(id,display_name,avatar_url,avatar_path,has_custom_name,created_at,oidc_issuer,oidc_subject)
+            SELECT DISTINCT id,display_name,avatar_url,avatar_path,has_custom_name,created_at,oidc_issuer,oidc_subject
             FROM saved_sessions ON CONFLICT DO NOTHING;
             INSERT INTO browser_sessions(session_hash,user_id,expires_at,created_at,last_seen_at)
             SELECT s.session_hash,u.id,s.expires_at,s.session_created_at,s.last_seen_at FROM saved_sessions s

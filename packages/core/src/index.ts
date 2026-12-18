@@ -23,6 +23,7 @@ export {
     getPlanRole,
     getPlansForSection,
     groupPlans,
+    isPlanInProgress,
     planPermissions,
     resolveMemberName,
     upcoming,
@@ -82,3 +83,11 @@ export type {
 
 export { PRIVACY_SECTIONS, PRIVACY_SUMMARY, PRIVACY_VERSION } from './privacy.ts'
 export { travelMap, travelCamera } from './travel-routes.ts'
+export {
+    avatarCrop,
+    avatarFrame,
+    prepareAvatar,
+    type CropAvatar,
+    type AvatarImage,
+    type AvatarCrop,
+} from './avatar.ts'

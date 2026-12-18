@@ -59,6 +59,15 @@ test('both plan tabs keep the upcoming banner without duplicating it in either l
     assert.deepEqual(getPlanList(groups, 'home'), { next, plans: [draft] })
     assert.deepEqual(getPlanList(groups, 'history'), { next, plans: [completed, cancelled] })
     assert.deepEqual(getPlanList(groups, 'pending'), { next: undefined, plans: [invitation] })
+    const active = { ...next, id: 'active', mealAt: new Date(Date.now() - 3600000).toISOString() }
+    const during = groupPlans({
+        created: [next],
+        joined: [active],
+        past: [completed],
+        pending: [invitation],
+    })
+    assert.deepEqual(getPlanList(during, 'home'), { next: active, plans: [next] })
+    assert.deepEqual(getPlanList(during, 'history'), { next: active, plans: [completed] })
 })
 
 test('both app links and pasted Web invitations preserve the two-part token', () => {

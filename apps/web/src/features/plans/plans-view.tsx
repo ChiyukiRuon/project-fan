@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Button } from '@heroui/react'
+import type { UploadPlanPhoto } from '@fan/hooks'
 import type { Client } from '@fan/client'
 import { History, Inbox, Plus, Utensils } from 'lucide-react'
 import {
@@ -24,9 +25,18 @@ const EMPTY_ICONS = {
 interface WebPlanListProps extends PlanListProps {
     api: Pick<Client, 'mapImage' | 'weather' | 'travelTimes'>
     userId?: string
+    uploadPlanPhoto: UploadPlanPhoto
 }
 
-export function PlansView({ api, userId, groups, section, onOpen, onCreateNew }: WebPlanListProps) {
+export function PlansView({
+    api,
+    uploadPlanPhoto,
+    userId,
+    groups,
+    section,
+    onOpen,
+    onCreateNew,
+}: WebPlanListProps) {
     const loadMap = useMemo(() => createCardMapLoader(api), [api])
     const nextPlan = section === 'home' ? upcoming(groups) : undefined
     const plans = getPlansForSection(groups, section)
@@ -39,6 +49,7 @@ export function PlansView({ api, userId, groups, section, onOpen, onCreateNew }:
             {section === 'home' && (
                 <UpcomingBanner
                     next={nextPlan}
+                    uploadPlanPhoto={uploadPlanPhoto}
                     userId={userId}
                     api={api}
                     loadMap={loadMap}

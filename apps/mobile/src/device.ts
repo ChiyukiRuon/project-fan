@@ -7,7 +7,7 @@ import {
 } from 'react-native'
 import type { Client } from '@fan/client'
 import type { Coordinates } from '@fan/contracts'
-import type { PlanCalendarEvent } from '@fan/core'
+import type { AvatarImage, PlanCalendarEvent } from '@fan/core'
 import type { harmonyDestination } from './map-links'
 import type { AndroidUpdate } from './updates'
 
@@ -21,6 +21,10 @@ interface Device extends TurboModule {
     installUpdate?(asset: AndroidUpdate): Promise<'permission' | 'installer' | 'ready'>
     cancelUpdate?(): void
     position(): Promise<Coordinates | null>
+    pickAvatar(): Promise<AvatarImage | null>
+    pickPlanPhoto(): Promise<{ uri: string; preview: string; thumbnail: string } | null>
+    releasePlanPhoto(preview: string): Promise<void>
+    cropAvatar(uri: string, x: number, y: number, size: number, side: number): Promise<string>
     copyText(value: string, sensitive: boolean): Promise<void>
     openCalendarEvent(event: PlanCalendarEvent): Promise<void>
     openMap?(destination: ReturnType<typeof harmonyDestination>): Promise<void>

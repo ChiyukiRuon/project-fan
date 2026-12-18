@@ -4,7 +4,8 @@ import { optionalAvatar } from '../../shared/optional-avatar.ts'
 
 export async function travelTimes(sql: Sql, id: string) {
     const { rows } = await sql.query(
-        `SELECT t.user_id AS "userId", u.display_name AS "displayName", u.avatar_url AS "avatarUrl", t.mode,
+        `SELECT t.user_id AS "userId", u.display_name AS "displayName", u.avatar_url AS "avatarUrl",
+                u.avatar_path AS "avatarPath", t.mode,
                 t.duration_seconds AS "durationSeconds", t.updated_at AS "updatedAt"
          FROM plan_travel_times t JOIN users u ON u.id=t.user_id
          WHERE t.plan_id=$1 ORDER BY t.updated_at DESC, t.user_id`,

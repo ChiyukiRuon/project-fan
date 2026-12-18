@@ -5,6 +5,7 @@ import * as repository from './repository.ts'
 export {
     listFriends,
     removeFriend,
+    updateProfile,
     setPreferredRouteMode,
     syncIdentity,
     notificationSettings,

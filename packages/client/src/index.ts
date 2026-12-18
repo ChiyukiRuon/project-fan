@@ -12,8 +12,10 @@ import type {
     McpSettings,
     MyPlans,
     MyProfile,
+    ProfileUpdate,
     PlanAction,
     PlanDetail,
+    PlanPhoto,
     PlanSummary,
     Profile,
     Place,
@@ -35,7 +37,7 @@ type Transport = (
     init: {
         method: 'GET' | 'POST' | 'PUT' | 'DELETE'
         headers: Record<string, string>
-        body?: string
+        body?: string | FormData
         credentials?: RequestCredentials
     },
 ) => Promise<Response>
@@ -78,6 +80,11 @@ function sessionToken(
     }
 }
 
+function resolveProfile(profile: MyProfile): MyProfile {
+    if (!profile.avatarPath || !profile.imageBaseUrl) return profile
+    return { ...profile, avatarUrl: profile.imageBaseUrl + profile.avatarPath }
+}
+
 export function createClient(
     base: string,
     session: string | { userId: string } | MobileSession,
@@ -91,14 +98,15 @@ export function createClient(
         method: 'GET' | 'POST' | 'PUT' | 'DELETE' = body ? 'POST' : 'GET',
     ): Promise<T> {
         const token = await getToken()
+        const multipart = typeof FormData !== 'undefined' && body instanceof FormData
         const response = await transport(base + '/v1/' + path, {
             credentials: 'omit',
             method,
             headers: {
                 ...(token && { authorization: 'Bearer ' + token }),
-                ...(body ? { 'Content-Type': 'application/json' } : {}),
+                ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}),
             },
-            body: JSON.stringify(body),
+            body: multipart ? body : JSON.stringify(body),
         })
         if (response.status === 204) return undefined as T
         const data = await response.json().catch(() => null)
@@ -117,13 +125,17 @@ export function createClient(
             request<void>('me/devices/' + device + '/activities/' + plan, input, 'PUT'),
         untrackPlan: (device: string, plan: string) =>
             request<void>('me/devices/' + device + '/activities/' + plan, undefined, 'DELETE'),
-        me: () => request<MyProfile>('me'),
+        me: () => request<MyProfile>('me').then(resolveProfile),
+        updateProfile: (input: ProfileUpdate) =>
+            request<MyProfile>('me/profile', input, 'PUT').then(resolveProfile),
         setPreferredRouteMode: (mode: RouteMode) =>
             request<void>('me/preferred-route-mode', { mode }),
         mcpSettings: () => request<McpSettings>('me/mcp'),
         setMcpEnabled: (enabled: boolean) => request<McpSettings>('me/mcp', { enabled }),
         plans: () => request<MyPlans>('me/plans?participants=1'),
         detail: (id: string) => request<PlanDetail>('plans/' + id),
+        uploadPlanPhoto: (id: string, photo: FormData) =>
+            request<PlanPhoto>('plans/' + id + '/photos', photo),
         travelTimes: (id: string, optionId: string) =>
             request<TravelTime[]>(travelPath(id, optionId)),
         shareTravelTime: (id: string, optionId: string, input: TravelRequest) =>

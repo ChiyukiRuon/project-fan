@@ -61,6 +61,32 @@ class FanDevice(context: ReactApplicationContext) : ReactContextBaseJavaModule(c
   }
 
   @ReactMethod
+  fun pickAvatar(promise: Promise) = pickImage(false, promise)
+
+  @ReactMethod
+  fun pickPlanPhoto(promise: Promise) = pickImage(true, promise)
+
+  @ReactMethod
+  fun releasePlanPhoto(preview: String, promise: Promise) {
+    AvatarImages.releasePlanPhoto(preview)
+    promise.resolve(null)
+  }
+
+  private fun pickImage(original: Boolean, promise: Promise) {
+    reactApplicationContext.runOnUiQueueThread {
+      try {
+        (reactApplicationContext.currentActivity as MainActivity).pickImage(original, promise)
+      } catch (error: Exception) {
+        promise.reject("picker_unavailable", error)
+      }
+    }
+  }
+
+  @ReactMethod
+  fun cropAvatar(uri: String, x: Int, y: Int, size: Int, side: Int, promise: Promise) =
+      AvatarImages.crop(uri, x, y, size, side, promise)
+
+  @ReactMethod
   fun copyText(value: String, sensitive: Boolean, promise: Promise) {
     try {
       val clip = ClipData.newPlainText("饭计划", value)

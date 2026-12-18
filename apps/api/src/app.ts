@@ -13,6 +13,7 @@ import { pushKeys } from './modules/push/keys.ts'
 import { registerTravelRoutes } from './modules/travel-times/routes.ts'
 import { registerUserRoutes } from './modules/users/routes.ts'
 import { registerErrorHandler } from './shared/error-handler.ts'
+import { configureCos } from './shared/images.ts'
 
 export function buildApp(
     db: Database,
@@ -20,6 +21,7 @@ export function buildApp(
     environment = createEnvironment(),
     providers: readonly LoginProvider[] = [],
     keys = pushKeys(process.env.PUSH_SECRET),
+    images = configureCos(process.env),
 ) {
     const origin = z.url({ protocol: /^https?$/ }).parse(publicUrl)
     const app = Fastify()
@@ -27,9 +29,9 @@ export function buildApp(
     const session = registerAuthRoutes(app, db, origin, providers)
     registerMcpRoutes(app, db, origin, environment)
     registerEnvironmentRoutes(app, session, environment)
-    registerUserRoutes(app, session)
+    registerUserRoutes(app, session, images?.avatar)
     registerPushRoutes(app, db, session, keys)
-    registerPlanRoutes(app, session)
+    registerPlanRoutes(app, session, images?.photos)
     registerInvitationRoutes(app, db, session, origin)
     registerTravelRoutes(app, session, environment)
     app.get('/health', async () => ({ ok: true }))

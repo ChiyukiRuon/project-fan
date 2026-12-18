@@ -7,6 +7,7 @@ import { i18n } from '@kit.LocalizationKit'
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit'
 import { ComponentBuilderContext, RNOHPackage, UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony'
 import { buildFanMap, mapKey } from './FanMap'
+import { AvatarImage, pickAvatar, cropAvatar, PlanPhotoFile, pickPlanPhoto, releasePlanPhoto } from './AvatarImages'
 import { FanPush } from './FanPush'
 import { FanMap } from './generated/components/FanMap'
 
@@ -75,6 +76,22 @@ class FanDevice extends UITurboModule {
         if (grants.authResults[0] !== 0) throw new Error('location_denied')
         const point = await geoLocationManager.getCurrentLocation()
         return { latitude: point.latitude, longitude: point.longitude }
+    }
+
+    pickAvatar(): Promise<AvatarImage | null> {
+        return pickAvatar()
+    }
+
+    pickPlanPhoto(): Promise<PlanPhotoFile | null> {
+        return pickPlanPhoto(this.ctx.uiAbilityContext.cacheDir)
+    }
+
+    releasePlanPhoto(preview: string): Promise<void> {
+        return releasePlanPhoto(preview)
+    }
+
+    cropAvatar(uri: string, x: number, y: number, size: number, side: number): Promise<string> {
+        return cropAvatar(uri, x, y, size, side)
     }
 
     async copyText(value: string, sensitive: boolean): Promise<void> {

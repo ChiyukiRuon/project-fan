@@ -32,6 +32,7 @@ function WorkspaceScreen() {
         run,
         refresh,
         showPlan,
+        uploadPlanPhoto,
         removeFriend,
     } = useWorkspaceContext()
 
@@ -83,6 +84,7 @@ function WorkspaceScreen() {
                 ) : (
                     <PlansView
                         api={api}
+                        uploadPlanPhoto={uploadPlanPhoto}
                         userId={profile?.id}
                         groups={groups}
                         section={page}

@@ -33,9 +33,23 @@ export function useWorkspace({
             ),
         [apiBaseUrl, token, browserUserId, mobileSession],
     )
-    const { plans, groups, friends, addPlanFriend, refresh, profile, routePreference } =
-        useDashboard(api, onSessionExpired)
-    const { detail, load, act: submitAction, clear } = usePlanDetail(api, refresh)
+    const {
+        plans,
+        groups,
+        friends,
+        addPlanFriend,
+        refresh,
+        profile,
+        saveProfile,
+        routePreference,
+    } = useDashboard(api, onSessionExpired)
+    const {
+        detail,
+        load,
+        act: submitAction,
+        clear,
+        uploadPlanPhoto,
+    } = usePlanDetail(api, refresh, onSessionExpired)
 
     const [page, setPage] = useState<NavTabId>('home')
     const [dialog, setDialog] = useState<DialogId>(invitationToken ? 'invite' : '')
@@ -178,12 +192,14 @@ export function useWorkspace({
         authenticated,
         api,
         profile,
+        saveProfile,
         routePreference,
         plans,
         groups,
         friends,
         refresh,
         detail,
+        uploadPlanPhoto,
         preview,
         page,
         navigate,

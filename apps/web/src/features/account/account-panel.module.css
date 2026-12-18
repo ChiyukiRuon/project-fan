@@ -37,13 +37,20 @@
     color: var(--danger);
 }
 
+.editButton {
+    flex: none;
+    color: var(--muted-strong);
+}
+
 .profileInfo {
     min-width: 0;
     flex: 1;
 }
 
 .displayName {
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     margin: 0;
     font-size: 18px;
     line-height: 20px;
@@ -75,6 +82,8 @@
     display: block;
     width: fit-content;
     max-width: calc(100% + 4px);
+    overflow: hidden;
+    white-space: nowrap;
     margin-inline-start: -4px;
     padding: 1px 4px;
     border-radius: 5px;

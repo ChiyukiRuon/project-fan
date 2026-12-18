@@ -32,8 +32,13 @@ export function planPermissions(plan: PlanDetail, userId: string) {
 export type Permissions = ReturnType<typeof planPermissions>
 export type PlanGroups = ReturnType<typeof groupPlans>
 
-export function upcoming(plans: PlanGroups, now = Date.now()) {
-    return plans.all.find((p) => p.status === 'confirmed' && p.mealAt && Date.parse(p.mealAt) > now)
+export function isPlanInProgress(plan: Pick<PlanSummary, 'status' | 'mealAt'>, now = Date.now()) {
+    return plan.status === 'confirmed' && !!plan.mealAt && new Date(plan.mealAt).getTime() <= now
+}
+
+export function upcoming(plans: PlanGroups) {
+    // 按用餐时间排序，开席后保留横幅，直到发起人结束饭局。
+    return plans.all.find((plan) => plan.status === 'confirmed' && plan.mealAt)
 }
 
 export function getPlansForSection(groups: PlanGroups, section: PlanSection): PlanSummary[] {

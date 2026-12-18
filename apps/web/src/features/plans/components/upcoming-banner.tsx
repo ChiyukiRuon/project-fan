@@ -6,9 +6,11 @@ import {
     formatPlanTime,
     formatTravelDuration,
     getTravelTarget,
+    isPlanInProgress,
 } from '@fan/core'
 import type { UpcomingBannerProps } from '@fan/core'
-import { useMyTravelTime, usePlanWeather } from '@fan/hooks'
+import { useMyTravelTime, usePlanWeather, type UploadPlanPhoto } from '@fan/hooks'
+import { PhotoUpload } from './plan-photos'
 import { PlanWeather } from './plan-weather'
 import { PlanCardMap, type CardMapLoader } from './plan-card-map'
 import { travelModes } from './travel-modes'
@@ -18,6 +20,7 @@ interface WebUpcomingBannerProps extends UpcomingBannerProps {
     loadMap: CardMapLoader
     api: Pick<Client, 'weather' | 'travelTimes'>
     userId?: string
+    uploadPlanPhoto: UploadPlanPhoto
 }
 
 interface DepartureProps {
@@ -47,9 +50,18 @@ function Departure({ api, planId, optionId, userId, arrivalAt }: DepartureProps)
     )
 }
 
-export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcomingBannerProps) {
-    const target = next && getTravelTarget(next)
-    const center = target?.place.coordinates
+export function UpcomingBanner({
+    next,
+    uploadPlanPhoto,
+    userId,
+    onPress,
+    loadMap,
+    api,
+}: WebUpcomingBannerProps) {
+    const active = next && isPlanInProgress(next)
+    const target = next && !active ? getTravelTarget(next) : null
+    const place = target?.place ?? next?.mealPlace
+    const center = place?.coordinates
     const weather = usePlanWeather(next, api)
     return (
         <Card className={styles.hero}>
@@ -64,7 +76,7 @@ export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcom
                 )}
                 <span className={styles.eyebrow}>
                     <CalendarDays size={15} aria-hidden="true" />
-                    {next ? '下一场饭局' : '约个饭吧'}
+                    {active ? '正在进行' : next ? '下一场饭局' : '约个饭吧'}
                 </span>
 
                 <strong className={styles.title}>{next?.title ?? '和朋友一起吃顿好的'}</strong>
@@ -78,12 +90,12 @@ export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcom
                                 {formatPlanTime(target?.at ?? next.mealAt)}
                             </span>
                         </span>
-                        {target && (
+                        {place && (
                             <span className={styles.metaItem}>
                                 <MapPin size={15} aria-hidden="true" />
                                 <span>
-                                    {target.meeting ? '集合地点 · ' : ''}
-                                    {target.place.placeName}
+                                    {target?.meeting ? '集合地点 · ' : ''}
+                                    {place.placeName}
                                 </span>
                             </span>
                         )}
@@ -111,6 +123,11 @@ export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcom
                     </Chip>
                 )}
             </Button>
+            {active && (
+                <div className={styles.upload}>
+                    <PhotoUpload key={next.id} id={next.id} upload={uploadPlanPhoto} />
+                </div>
+            )}
             {weather && next?.mealAt && (
                 <div className={styles.weather}>
                     <PlanWeather weather={weather} mealAt={next.mealAt} />

@@ -3,9 +3,10 @@ import { Button, Card, Typography } from '@heroui/react'
 import { Check, X } from 'lucide-react'
 import type { Client } from '@fan/client'
 import type { MyProfile, PlanAction, PlanDetail as PlanDetailModel, Profile } from '@fan/contracts'
-import { planPermissions, resolveMemberName } from '@fan/core'
-import { usePlanWeather } from '@fan/hooks'
+import { isPlanInProgress, planPermissions, resolveMemberName } from '@fan/core'
+import { usePlanWeather, type UploadPlanPhoto } from '@fan/hooks'
 import { ModalBody, ModalFooter } from '../../../ui'
+import { PlanPhotos } from '../components/plan-photos'
 import { PlanScheduleSummary } from '../components/plan-schedule-summary'
 import { PlanWeather } from '../components/plan-weather'
 import { StatusBadge } from '../components/status-badge'
@@ -22,6 +23,7 @@ export interface PlanDetailViewProps {
     me: MyProfile
     friends: readonly Profile[]
     api: Client
+    uploadPlanPhoto: UploadPlanPhoto
     onAct: (action: PlanAction) => Promise<boolean> | void
     onAddFriend: (userId: string) => Promise<void>
 }
@@ -32,8 +34,10 @@ export function PlanDetailView({
     friends,
     api,
     onAct,
+    uploadPlanPhoto,
     onAddFriend,
 }: PlanDetailViewProps) {
+    const active = isPlanInProgress(plan)
     const can = planPermissions(plan, me.id)
     const weather = usePlanWeather(plan, api)
     const [editOpen, setEditOpen] = useState(false)
@@ -49,7 +53,7 @@ export function PlanDetailView({
                             <Typography.Heading level={3} className={styles.title}>
                                 {plan.title}
                             </Typography.Heading>
-                            <StatusBadge status={plan.status} />
+                            <StatusBadge status={plan.status} active={active} />
                         </div>
                         <span className={styles.host}>{resolveName(plan.ownerId)} 发起</span>
                     </div>
@@ -60,6 +64,14 @@ export function PlanDetailView({
                         <div className={styles.weather}>
                             <PlanWeather weather={weather} mealAt={plan.mealAt} />
                         </div>
+                    )}
+
+                    {plan.response === 'accepted' && (active || !!plan.photos?.length) && (
+                        <PlanPhotos
+                            plan={plan}
+                            upload={active ? uploadPlanPhoto : undefined}
+                            resolveName={resolveName}
+                        />
                     )}
 
                     <PlanMembers

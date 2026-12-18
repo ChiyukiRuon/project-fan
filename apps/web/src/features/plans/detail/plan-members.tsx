@@ -8,6 +8,7 @@ import {
     getAcceptedMemberCount,
     getErrorText,
     getTravelTarget,
+    isPlanInProgress,
     MEMBER_RESPONSE_LABELS,
 } from '@fan/core'
 import { memberResponseTones } from '@fan/design-tokens'
@@ -109,7 +110,7 @@ function MembersCard({
             render={(props) => <section {...props} />}
             variant="secondary"
             className={styles.card}
-            aria-label="参加成员与行程时间"
+            aria-label={canTravel ? '参加成员与行程时间' : '参加成员'}
         >
             <div className={styles.header}>
                 <Users size={17} className={styles.titleIcon} aria-hidden="true" />
@@ -303,7 +304,7 @@ export function PlanMembers(props: WebPlanMembersProps) {
     if (!plan.members) return null
 
     const target = getTravelTarget(plan)
-    if (target?.id && plan.response === 'accepted' && !plan.outcome) {
+    if (target?.id && plan.response === 'accepted' && !plan.outcome && !isPlanInProgress(plan)) {
         return <PlanMembersWithTravel key={target.id} {...props} optionId={target.id} />
     }
 

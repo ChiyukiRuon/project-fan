@@ -33,7 +33,7 @@ API 默认监听 `0.0.0.0:3000`，可访问 http://127.0.0.1:3000/health 检查�
 
 本地使用[和风天气](docs/api.md#环境服务)或[移动端推送](docs/push.md)时，将私钥和服务账号文件统一放在仓库根目录的 `credentials/` 下（按需创建，Git 已忽略）。已有凭证从根目录移入后，按 [.env.example](.env.example) 更新 `.env` 中对应的文件路径，并重启相关的 API 或推送 worker。
 
-地图和天气凭证均可选。参见[环境服务配置与接口](docs/api.md#环境服务)和[适配器扩展说明](docs/architecture.md#环境服务扩展)。
+图片上传请参见[头像配置](docs/api.md#头像上传与访问)和[饭局照片配置与迁移](docs/api.md#饭局照片)。地图和天气凭证均可选。参见[环境服务配置与接口](docs/api.md#环境服务)和[适配器扩展说明](docs/architecture.md#环境服务扩展)。
 
 ## 验证
 

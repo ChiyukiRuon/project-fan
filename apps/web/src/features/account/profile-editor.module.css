@@ -1,0 +1,54 @@
+.form,
+.photo,
+.controls {
+    display: flex;
+}
+
+.form {
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+}
+
+.photo {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.photo .preview {
+    width: 84px;
+    height: 84px;
+    font-size: 32px;
+}
+
+.frame {
+    position: relative;
+    overflow: hidden;
+    border-radius: 50%;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+
+.frame:active {
+    cursor: grabbing;
+}
+
+.controls {
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.error {
+    margin-top: 6px;
+    color: var(--danger);
+    font-size: 13px;
+}
+
+.spinner {
+    position: absolute;
+}

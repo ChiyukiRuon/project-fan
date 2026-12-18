@@ -1,7 +1,10 @@
 CREATE TABLE users (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     display_name text NOT NULL CHECK (length(trim(display_name)) BETWEEN 1 AND 64),
+    has_custom_name boolean NOT NULL DEFAULT false,
     avatar_url text,
+    avatar_path text CONSTRAINT users_avatar_path_check CHECK (avatar_path IS NULL OR
+        (avatar_url IS NULL AND avatar_path ~ '^avatars/[0-9a-f-]{36}[.]jpg$')),
     notify_enabled boolean NOT NULL DEFAULT true,
     notify_invitations boolean NOT NULL DEFAULT true,
     notify_changes boolean NOT NULL DEFAULT true,
@@ -124,6 +127,17 @@ CREATE TABLE plan_invite_tags (
     UNIQUE (plan_id,tag),
     FOREIGN KEY (plan_id,user_id) REFERENCES plan_members(plan_id,user_id) ON DELETE CASCADE
 );
+
+CREATE TABLE plan_photos (
+    has_previews boolean NOT NULL DEFAULT false,
+    extension text NOT NULL DEFAULT 'jpg' CHECK (extension IN ('jpg','png','webp','gif','heic','heif','avif')),
+    id uuid PRIMARY KEY,
+    plan_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    FOREIGN KEY (plan_id,user_id) REFERENCES plan_members(plan_id,user_id) ON DELETE CASCADE
+);
+CREATE INDEX plan_photos_recent ON plan_photos(plan_id,created_at DESC,id);
 
 CREATE TABLE plan_travel_times (
     plan_id uuid NOT NULL,

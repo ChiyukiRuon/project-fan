@@ -1,6 +1,13 @@
-import type { CreatePlan, Place, PlanDetail, PlanSummary, PlanAction } from '@fan/contracts'
+import type {
+    PlanPhoto,
+    CreatePlan,
+    Place,
+    PlanDetail,
+    PlanSummary,
+    PlanAction,
+} from '@fan/contracts'
 import type { Sql } from '../../db.ts'
-import { optionalAvatar } from '../../shared/optional-avatar.ts'
+import { avatarUrl, optionalAvatar } from '../../shared/optional-avatar.ts'
 
 const columns = `id,title,status,version,meal_at AS "mealAt",meeting_at AS "meetingAt",
     meeting_place AS "meetingPlace",time_zone AS "timeZone",selected_option_id AS "selectedOptionId",outcome,
@@ -98,7 +105,7 @@ export async function insertInvitees(sql: Sql, id: string, inviter: string, invi
 
 const participantsColumn = `,
     CASE WHEN m.response='accepted' THEN (
-        SELECT json_agg(json_build_array(u.display_name,u.avatar_url) ORDER BY a.responded_at, u.id)
+        SELECT json_agg(json_build_array(u.display_name,u.avatar_path,u.avatar_url) ORDER BY a.responded_at, u.id)
         FROM plan_members a JOIN users u ON u.id=a.user_id
         WHERE a.plan_id=p.id AND a.response='accepted'
     ) END AS participants`
@@ -119,10 +126,10 @@ export async function listPlans(sql: Sql, user: string, includeParticipants: boo
     )
     return rows.map((row) => {
         if (Array.isArray(row.participants)) {
-            const people = row.participants as [string, string | null][]
+            const people = row.participants as [string, string | null, string | null][]
             row.participants = people.map(([name]) => name)
-            if (people.some(([, avatar]) => avatar))
-                row.participantAvatarUrls = people.map(([, avatar]) => avatar)
+            const avatars = people.map(([, path, url]) => avatarUrl(path, url) ?? null)
+            if (avatars.some(Boolean)) row.participantAvatarUrls = avatars
         }
         return row as unknown as ListedPlan
     })
@@ -145,12 +152,40 @@ export async function membersFor(sql: Sql, id: string) {
     const { rows } = await sql.query(
         `SELECT m.user_id AS "userId",m.response,m.inviter_id AS "inviterId",
                 m.invite_method AS "inviteMethod",u.display_name AS "displayName",
+                CASE WHEN m.response='accepted' THEN u.avatar_path END AS "avatarPath",
                 CASE WHEN m.response='accepted' THEN u.avatar_url END AS "avatarUrl"
          FROM plan_members m JOIN users u ON u.id=m.user_id
          WHERE m.plan_id=$1`,
         [id],
     )
     return rows.map(optionalAvatar)
+}
+
+type PhotoRecord = Pick<PlanPhoto, 'id' | 'userId' | 'createdAt'>
+type PhotoRow = PhotoRecord & { extension: string; hasPreviews: boolean }
+
+export async function photosFor(sql: Sql, id: string) {
+    const { rows } = await sql.query(
+        `SELECT id,extension,has_previews AS "hasPreviews",user_id AS "userId",created_at AS "createdAt"
+         FROM plan_photos WHERE plan_id=$1 ORDER BY created_at DESC,id`,
+        [id],
+    )
+    return rows as unknown as PhotoRow[]
+}
+
+export async function insertPhoto(
+    sql: Sql,
+    id: string,
+    user: string,
+    photoId: string,
+    extension: string,
+) {
+    const { rows } = await sql.query(
+        `INSERT INTO plan_photos(id,plan_id,user_id,extension,has_previews) VALUES ($1,$2,$3,$4,true)
+         RETURNING id,user_id AS "userId",created_at AS "createdAt"`,
+        [photoId, id, user, extension],
+    )
+    return rows[0] as unknown as PhotoRecord
 }
 
 export async function historyFor(sql: Sql, id: string) {

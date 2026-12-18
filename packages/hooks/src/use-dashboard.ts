@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Client } from '@fan/client'
 import type { MyPlans, MyProfile, Profile, RouteMode } from '@fan/contracts'
-import { getErrorText, groupPlans } from '@fan/core'
+import { getErrorText, groupPlans, upcoming } from '@fan/core'
+import { pollPlan, usePlanProgress } from './use-plan-progress.ts'
 
 interface Dashboard {
     profile: MyProfile
@@ -13,23 +14,81 @@ export function useDashboard(api: Client, onSessionExpired?: () => void) {
     const [data, setData] = useState<Dashboard>()
     const [pendingMode, setPendingMode] = useState<RouteMode>()
     const [preferenceError, setPreferenceError] = useState('')
+    const profileVersion = useRef(0)
     const preferenceVersion = useRef(0)
     const plans = data?.plans
     const groups = useMemo(() => plans && groupPlans(plans), [plans])
+    const active = usePlanProgress(groups && upcoming(groups))
+
+    // 开席后不再同步行程，改为检查发起人是否已结束或改期。
+    useEffect(() => {
+        if (!active) return
+        return pollPlan(
+            api.plans,
+            (latest) => {
+                setData((current) =>
+                    current && current.plans === plans ? { ...current, plans: latest } : current,
+                )
+            },
+            onSessionExpired,
+        )
+    }, [active, api, plans, onSessionExpired])
+
     const refresh = useCallback(async () => {
-        const version = preferenceVersion.current
+        const modeBeforeRefresh = preferenceVersion.current
+        const profileBeforeRefresh = profileVersion.current
         const [profile, plans, friends] = await Promise.all([api.me(), api.plans(), api.friends()])
-        // A refresh started before a successful save may still contain the old mode.
-        const keepMode = version !== preferenceVersion.current
+        // 刷新期间可能分别保存了个人资料和交通偏好，保留各自最新的值。
+        const keepProfile = profileBeforeRefresh !== profileVersion.current
+        const keepMode = modeBeforeRefresh !== preferenceVersion.current
         setData((current) => ({
-            profile:
-                keepMode && current
-                    ? { ...profile, preferredRouteMode: current.profile.preferredRouteMode }
-                    : profile,
-            plans,
+            profile: {
+                ...(keepProfile && current ? current.profile : profile),
+                preferredRouteMode:
+                    keepMode && current
+                        ? current.profile.preferredRouteMode
+                        : profile.preferredRouteMode,
+            },
+            plans: keepProfile && current ? current.plans : plans,
             friends,
         }))
     }, [api])
+
+    async function saveProfile(displayName: string, avatar?: string) {
+        if (!data) return
+        try {
+            const saved = await api.updateProfile({
+                ...(displayName !== data.profile.displayName && { displayName }),
+                ...(avatar && { avatar }),
+            })
+            profileVersion.current++
+            setData(
+                (current) =>
+                    current && {
+                        ...current,
+                        profile: {
+                            ...saved,
+                            preferredRouteMode: current.profile.preferredRouteMode,
+                        },
+                    },
+            )
+            // 饭局摘要没有成员 ID，不能用昵称匹配并替换同名用户。
+            void api
+                .plans()
+                .then((plans) => {
+                    setData((current) =>
+                        current && current.plans === data.plans ? { ...current, plans } : current,
+                    )
+                })
+                .catch((error) => {
+                    if (error instanceof Error && error.message === 'unauthorized')
+                        onSessionExpired?.()
+                })
+        } catch (error) {
+            if (error instanceof Error && error.message === 'unauthorized') onSessionExpired?.()
+            throw error
+        }
+    }
 
     async function addPlanFriend(userId: string) {
         try {
@@ -75,6 +134,7 @@ export function useDashboard(api: Client, onSessionExpired?: () => void) {
             pendingMode && data
                 ? { ...data.profile, preferredRouteMode: pendingMode }
                 : data?.profile,
+        saveProfile,
         routePreference: {
             save: saveRouteMode,
             saving: Boolean(pendingMode),

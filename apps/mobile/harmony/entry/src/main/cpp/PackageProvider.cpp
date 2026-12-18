@@ -19,6 +19,10 @@ class FanDevice : public ArkTSTurboModule {
             ARK_ASYNC_METHOD_METADATA(deleteSecret, 1),
             ARK_ASYNC_METHOD_METADATA(position, 0),
             ARK_ASYNC_METHOD_METADATA(copyText, 2),
+            ARK_ASYNC_METHOD_METADATA(pickAvatar, 0),
+            ARK_ASYNC_METHOD_METADATA(pickPlanPhoto, 0),
+            ARK_ASYNC_METHOD_METADATA(releasePlanPhoto, 1),
+            ARK_ASYNC_METHOD_METADATA(cropAvatar, 5),
             ARK_ASYNC_METHOD_METADATA(openCalendarEvent, 1),
             ARK_ASYNC_METHOD_METADATA(pickTime, 2),
         };

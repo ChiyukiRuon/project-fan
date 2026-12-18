@@ -61,7 +61,7 @@ test('mobile Rauthy uses one-time PKCE and revocable sessions without cookies', 
             url,
             method: init.method,
             headers: init.headers,
-            payload: init.body,
+            payload: typeof init.body === 'string' ? init.body : undefined,
         })
         return new Response(reply.body, { status: reply.statusCode })
     })

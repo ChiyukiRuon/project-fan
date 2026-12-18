@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
-import { Button, Spinner, Switch } from 'heroui-native'
-import { Bike, BusFront, Car, Footprints } from 'lucide-react-native'
+import { Button, PressableFeedback, Spinner, Switch } from 'heroui-native'
+import { Bike, BusFront, Car, Footprints, Pencil } from 'lucide-react-native'
 import { mcpPath, routeModes, type McpSettings, type RouteMode } from '@fan/contracts'
 import { getErrorText } from '@fan/core'
 import { colors, radius } from '@fan/design-tokens'
@@ -10,7 +10,8 @@ import { PushControl, type PushState } from './push'
 import { NotificationPanel } from './notification-settings'
 import { AboutLink } from './about'
 import { apiBaseUrl } from './session'
-import { Action, CopyAction, Panel, Portrait, styles, useDelayedFlag } from './ui'
+import { ProfileEditor } from './profile-editor'
+import { Action, CopyAction, Panel, Portrait, styles, useCopyText, useDelayedFlag } from './ui'
 
 export const modes = {
     walking: { label: '步行', Icon: Footprints },
@@ -224,19 +225,49 @@ export function Account({
     logout: () => Promise<void>
 }) {
     const { profile, routePreference } = w
+    const [editing, setEditing] = useState(false)
+    const { message, copy } = useCopyText(profile?.id ?? '')
     if (!profile) return null
     return (
         <>
             <Panel>
                 <View style={styles.row}>
-                    <Portrait person={profile} />
-                    <Text style={[styles.heading, styles.grow]}>{profile.displayName}</Text>
-                    <CopyAction label="复制好友 ID" value={profile.id} />
+                    <Portrait person={profile} size={44} />
+                    <View style={[styles.grow, { justifyContent: 'center', gap: 2 }]}>
+                        <Text numberOfLines={1} style={[styles.heading, { lineHeight: 22 }]}>
+                            {profile.displayName}
+                        </Text>
+                        <PressableFeedback
+                            animation={false}
+                            accessibilityRole="button"
+                            accessibilityLabel={message || '复制用户 ID ' + profile.id}
+                            hitSlop={{ top: 4, bottom: 10 }}
+                            onPress={copy}
+                        >
+                            <Text numberOfLines={1} ellipsizeMode="middle" style={styles.caption}>
+                                {message || profile.id}
+                            </Text>
+                        </PressableFeedback>
+                    </View>
+                    <Button
+                        isIconOnly
+                        variant="ghost"
+                        size="sm"
+                        hitSlop={4}
+                        accessibilityLabel="编辑个人信息"
+                        onPress={() => setEditing(true)}
+                    >
+                        <Pencil size={18} color={colors.mutedStrong} />
+                    </Button>
                 </View>
-                <Text selectable style={styles.muted}>
-                    {profile.id}
-                </Text>
             </Panel>
+            {editing && (
+                <ProfileEditor
+                    profile={profile}
+                    saveProfile={w.saveProfile}
+                    close={() => setEditing(false)}
+                />
+            )}
             <Panel title="偏好交通方式">
                 <TravelModes
                     value={profile.preferredRouteMode}

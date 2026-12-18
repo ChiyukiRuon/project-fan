@@ -2,6 +2,8 @@ package top.chiyukiruon.fan
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.browser.auth.AuthTabIntent
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -10,6 +12,24 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
+  private var imageRequest: Promise? = null
+  private var originalPhoto = false
+  private val photoPicker = registerForActivityResult(PickVisualMedia()) { uri ->
+    val request = imageRequest
+    imageRequest = null
+    if (request != null) {
+      if (uri == null) request.resolve(null)
+      else AvatarImages.read(contentResolver, cacheDir, uri, originalPhoto, request)
+    }
+  }
+
+  fun pickImage(original: Boolean, promise: Promise) {
+    check(imageRequest == null)
+    photoPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+    originalPhoto = original
+    imageRequest = promise
+  }
+
   private var authorization: Promise? = null
   private var cancelled = false
   private val launcher = AuthTabIntent.registerActivityResultLauncher(this) { result ->

@@ -38,6 +38,8 @@ export const createPlan = z
     })
     .refine((input) => !input.mealPlace || !input.options?.length) satisfies z.ZodType<CreatePlan>
 
+export const planPhoto = z.instanceof(FormData)
+
 const version = z.int().positive()
 export const actionSchema = z.discriminatedUnion('kind', [
     z

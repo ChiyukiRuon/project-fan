@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto'
+import { isPlanInProgress } from '@fan/core'
 import type { CreatePlan, MyPlans, PlanStatus } from '@fan/contracts'
+import { readPlanPhoto, type PhotoStorage } from '../../shared/images.ts'
 import type { Sql } from '../../db.ts'
 import { Failure } from '../../shared/failure.ts'
 import * as repository from './repository.ts'
@@ -66,13 +69,56 @@ export async function list(sql: Sql, user: string, includeParticipants: boolean)
     return result
 }
 
-export async function detail(sql: Sql, user: string, id: string) {
+type WithMember = <T>(work: (sql: Sql, user: string) => Promise<T>) => Promise<T>
+
+export async function uploadPhoto(
+    withMember: WithMember,
+    id: string,
+    data: FormData,
+    storage?: PhotoStorage,
+) {
+    async function check(sql: Sql, user: string) {
+        const plan = await requireActiveMember(sql, user, id)
+        if (!isPlanInProgress(plan)) throw new Failure(409, 'plan_not_started')
+    }
+    await withMember(check)
+    if (!storage) throw new Failure(503, 'photo_unavailable')
+    const files = await readPlanPhoto(data)
+    const { extension } = files
+    const photoId = randomUUID()
+    const urls = storage.urls(photoId, extension, true)
+    try {
+        await storage.save(photoId, files)
+    } catch {
+        throw new Failure(502, 'photo_upload_failed')
+    }
+    // 不在事务中等待 COS。写入前重新核对会话、成员和饭局时间。
+    try {
+        const photo = await withMember(async (sql, user) => {
+            await check(sql, user)
+            return repository.insertPhoto(sql, id, user, photoId, extension)
+        })
+        return { ...photo, ...urls }
+    } catch (error) {
+        await storage.remove(photoId, extension)
+        throw error
+    }
+}
+
+export async function detail(sql: Sql, user: string, id: string, storage?: PhotoStorage) {
     const plan = await planFor(sql, user, id)
     const options = await repository.optionsFor(sql, plan.id, user)
     if (plan.response === 'invited') return { ...plan, options }
     const members = await repository.membersFor(sql, plan.id)
     const history = await repository.historyFor(sql, plan.id)
-    return { ...plan, options, members, history }
+    const detail = { ...plan, options, members, history }
+    if (!storage) return detail
+    const rows = await repository.photosFor(sql, id)
+    const photos = rows.map(({ extension, hasPreviews, ...photo }) => ({
+        ...photo,
+        ...storage.urls(photo.id, extension, hasPreviews),
+    }))
+    return { ...detail, photos }
 }
 
 // The invitation lookup holds the plan lock for this transaction.

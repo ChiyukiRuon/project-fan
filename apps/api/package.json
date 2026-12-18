@@ -14,10 +14,12 @@
         "@fan/core": "workspace:*",
         "@modelcontextprotocol/server": "^2.5.0",
         "cookie": "^2.0.2",
+        "cos-nodejs-sdk-v5": "^3.0.0",
         "fastify": "^5",
         "openid-client": "^6.9.1",
         "pg": "^8",
         "qrcode": "^1.5.4",
+        "sharp": "^0.35.6",
         "zod": "^4"
     },
     "devDependencies": {

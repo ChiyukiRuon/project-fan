@@ -189,6 +189,10 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
             .statusCode,
         200,
     )
+    const rename = (payload: Record<string, string>) =>
+        app.inject({ method: 'PUT', url: '/v1/me/profile', headers: again.headers, payload })
+    assert.equal((await rename({ displayName: '昵称', userId: profile.id })).statusCode, 400)
+    assert.equal((await rename({ displayName: '自定义昵称' })).statusCode, 200)
     provider.profile.sub = 'different'
     provider.profile.userInfoUnavailable = false
     provider.profile.tokenPicture = 'https://cdn.example.org/avatar.png?v=2'
@@ -202,6 +206,7 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
         payload: { userId: profile.id },
     })
     assert.equal(added.json().avatarUrl, profile.avatarUrl)
+    assert.equal(added.json().displayName, '自定义昵称')
     await app.inject({ url: '/v1/friends/' + profile.id, method: 'DELETE', headers: other.headers })
     const planUrl = '/v1/plans/' + plan.json().id
     const invite = await app.inject({ url: planUrl + '/invite-link', headers: again.headers })
@@ -227,7 +232,9 @@ test('Rauthy code flow, browser binding, identity and session lifecycle', async 
     ])
     provider.profile.sub = 'fan-user'
     provider.profile.tokenPicture = 'https://cdn.example.org/updated.png'
-    assert.equal((await signIn()).profile.avatarUrl, provider.profile.tokenPicture)
+    const updated = await signIn()
+    assert.equal(updated.profile.avatarUrl, provider.profile.tokenPicture)
+    assert.equal(updated.profile.displayName, '自定义昵称')
     provider.profile.tokenPicture = ''
     provider.profile.userInfoPicture = ''
     assert.equal((await signIn()).profile.avatarUrl, undefined)

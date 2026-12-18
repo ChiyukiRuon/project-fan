@@ -197,8 +197,10 @@ export function Field({
 export function Portrait({
     person,
     compact = false,
+    size = compact ? 28 : 36,
 }: {
     person: Pick<Profile, 'avatarUrl' | 'displayName'>
+    size?: number
     compact?: boolean
 }) {
     const tint = getAvatarTint(person.displayName)
@@ -208,8 +210,9 @@ export function Portrait({
             size="sm"
             style={{
                 backgroundColor: tint.background,
-                width: compact ? 28 : 36,
-                height: compact ? 28 : 36,
+                width: size,
+                height: size,
+                borderRadius: size / 2,
             }}
         >
             {person.avatarUrl && <Avatar.Image source={{ uri: person.avatarUrl }} />}
@@ -217,7 +220,9 @@ export function Portrait({
                 <Text
                     style={{
                         color: tint.color,
-                        fontSize: compact ? fontSize.caption : fontSize.body,
+                        fontSize: compact
+                            ? fontSize.caption
+                            : Math.max(fontSize.body, Math.round(size * 0.38)),
                     }}
                 >
                     {getAvatarInitial(person.displayName)}
@@ -435,6 +440,24 @@ export function Sheet({
     )
 }
 
+export function useCopyText(value: string, sensitive = false) {
+    const [message, setMessage] = useState('')
+    useEffect(() => {
+        if (!message) return
+        const timer = setTimeout(() => setMessage(''), 1800)
+        return () => clearTimeout(timer)
+    }, [message])
+    async function copy() {
+        try {
+            await device.copyText(value, sensitive)
+            setMessage('已复制')
+        } catch {
+            setMessage('复制失败')
+        }
+    }
+    return { message, copy }
+}
+
 export function CopyAction({
     value,
     label,
@@ -444,27 +467,10 @@ export function CopyAction({
     label: string
     sensitive?: boolean
 }) {
-    const [message, setMessage] = useState('')
-    useEffect(() => {
-        if (!message) return
-        const timer = setTimeout(() => setMessage(''), 1800)
-        return () => clearTimeout(timer)
-    }, [message])
+    const { message, copy } = useCopyText(value, sensitive)
     return (
         <View style={{ minWidth: 96 }}>
-            <Action
-                small
-                variant="secondary"
-                label={message || label}
-                onPress={async () => {
-                    try {
-                        await device.copyText(value, sensitive)
-                        setMessage('已复制')
-                    } catch {
-                        setMessage('复制失败')
-                    }
-                }}
-            />
+            <Action small variant="secondary" label={message || label} onPress={copy} />
         </View>
     )
 }

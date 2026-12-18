@@ -8,6 +8,7 @@ import {
     formatPlanTime,
     formatPlanEventAction,
     planCalendarEvent,
+    isPlanInProgress,
     resolveMemberName,
     planPermissions,
     type PlanHistoryProps,
@@ -20,6 +21,7 @@ import { device } from './device'
 import { PlaceField } from './places'
 import { ScheduleForm } from './schedule'
 import { Invite } from './invitations'
+import { PlanPhotos } from './plan-photos'
 import { Members } from './members'
 import { Arrangements, TitleRow, Weather } from './plan-cards'
 
@@ -212,6 +214,7 @@ function PlanHistory({ plan, resolveName }: PlanHistoryProps) {
 export function Details(props: DetailProps & { push: PushState }) {
     const { workspace: w, plan, userId } = props
     const permissions = planPermissions(plan, userId)
+    const active = isPlanInProgress(plan)
     const calendarEvent = planCalendarEvent(plan)
     const [calendarFailed, setCalendarFailed] = useState(false)
     const [inviting, setInviting] = useState(false)
@@ -247,6 +250,13 @@ export function Details(props: DetailProps & { push: PushState }) {
                     <PushControl push={props.push} planId={plan.id} />
                 )}
             <Weather detail plan={plan} api={w.api} />
+            {plan.response === 'accepted' && (active || !!plan.photos?.length) && (
+                <PlanPhotos
+                    plan={plan}
+                    upload={active ? w.uploadPlanPhoto : undefined}
+                    resolveName={resolve}
+                />
+            )}
             <Members
                 workspace={w}
                 plan={plan}

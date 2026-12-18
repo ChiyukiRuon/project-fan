@@ -1,7 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createClient } from '@fan/client'
-import { clockTime, groupPlans, instantAt, planPermissions, upcoming, zoneOffset } from '@fan/core'
+import {
+    clockTime,
+    isPlanInProgress,
+    groupPlans,
+    instantAt,
+    planPermissions,
+    upcoming,
+    zoneOffset,
+} from '@fan/core'
 import { PGlite } from '@electric-sql/pglite'
 import { buildApp } from '../src/app.ts'
 import { initializeDatabase } from '../src/db.ts'
@@ -37,8 +45,14 @@ test('shared client handles pending membership, concurrent updates and history',
     assert.equal((await app.inject({ url: '/v1/auth/token', method: 'POST' })).statusCode, 404)
     const host = await account('Host')
     const guest = await account('Guest')
+    for (const invalid of ['  ', '甲\n乙', '🤗'.repeat(65), '甲\0乙']) {
+        await assert.rejects(guest.updateProfile({ displayName: invalid }), /invalid_request/)
+    }
+    await guest.updateProfile({ displayName: '  小满🍚  ' })
     const { id: userId, displayName } = await guest.me()
-    await host.add(userId)
+    assert.equal(displayName, '小满🍚')
+    assert.equal((await host.me()).displayName, 'Host')
+    assert.equal((await host.add(userId)).displayName, displayName)
     const plan = await host.create({ title: 'Dinner', inviteeIds: [userId] })
     const pending = await guest.detail(plan.id)
     assert.equal(planPermissions(pending, userId).respond, true)
@@ -63,7 +77,11 @@ test('shared client handles pending membership, concurrent updates and history',
     const groups = groupPlans(await host.plans())
     assert.ok(groups.owned.has(plan.id))
     assert.equal(upcoming(groups)?.id, confirmed.id)
-    assert.equal(upcoming(groups, Infinity), undefined)
+    const start = Date.parse(confirmed.mealAt!)
+    assert.equal(isPlanInProgress(confirmed, start - 1), false)
+    assert.equal(isPlanInProgress(confirmed, start), true)
+    assert.equal(isPlanInProgress(confirmed, start + 86400000), true)
+    assert.equal(isPlanInProgress({ ...confirmed, status: 'completed' }, start), false)
     assert.ok(groups.history.some((p) => p.id === plan.id))
     assert.ok(!groups.all.some((p) => p.id === plan.id))
     const separate = await db.transaction((sql) => issueToken(sql, userId))

@@ -1,8 +1,9 @@
 import type { NotificationKey, NotificationSettings, RouteMode } from '@fan/contracts'
 import type { Sql } from '../../db.ts'
-import { optionalAvatar } from '../../shared/optional-avatar.ts'
+import { imageBaseUrl, optionalAvatar } from '../../shared/optional-avatar.ts'
 
-const profileColumns = 'u.id, u.display_name AS "displayName", u.avatar_url AS "avatarUrl"'
+const profileColumns =
+    'u.id, u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.avatar_path AS "avatarPath"'
 
 export async function findProfile(sql: Sql, user: string, scope: 'self' | 'friend') {
     const preference = scope === 'self' ? ', u.preferred_route_mode AS "preferredRouteMode"' : ''
@@ -10,7 +11,30 @@ export async function findProfile(sql: Sql, user: string, scope: 'self' | 'frien
         `SELECT ${profileColumns}${preference} FROM users u WHERE u.id=$1`,
         [user],
     )
-    return rows[0] && optionalAvatar(rows[0])
+    const row = rows[0]
+    if (!row) return
+    if (scope === 'friend') return optionalAvatar(row)
+    const base = imageBaseUrl()
+    if (base) row.imageBaseUrl = base
+    if (!row.avatarUrl) delete row.avatarUrl
+    if (!row.avatarPath) delete row.avatarPath
+    return row
+}
+
+export async function updateProfile(
+    sql: Sql,
+    user: string,
+    displayName?: string,
+    avatarPath?: string,
+) {
+    await sql.query(
+        `UPDATE users SET display_name=coalesce($2,display_name),
+            has_custom_name=has_custom_name OR $2 IS NOT NULL,
+            avatar_path=coalesce($3,avatar_path),
+            avatar_url=CASE WHEN $3 IS NOT NULL THEN NULL ELSE avatar_url END
+         WHERE id=$1`,
+        [user, displayName ?? null, avatarPath ?? null],
+    )
 }
 
 export async function setPreferredRouteMode(sql: Sql, user: string, mode: RouteMode) {
@@ -74,8 +98,10 @@ export async function syncIdentity(sql: Sql, { issuer, subject, name, avatarUrl 
     // Keep the last URL on UserInfo failure (undefined), clear it when picture is absent (null).
     const user = await sql.query(
         `INSERT INTO users(oidc_issuer,oidc_subject,display_name,avatar_url) VALUES ($1,$2,$3,$4)
-         ON CONFLICT (oidc_issuer,oidc_subject) DO UPDATE SET display_name=excluded.display_name,
-            avatar_url=CASE WHEN $5 THEN excluded.avatar_url ELSE users.avatar_url END
+         ON CONFLICT (oidc_issuer,oidc_subject) DO UPDATE SET
+            display_name=CASE WHEN users.has_custom_name THEN users.display_name ELSE excluded.display_name END,
+            avatar_url=CASE WHEN users.avatar_path IS NOT NULL THEN NULL
+                            WHEN $5 THEN excluded.avatar_url ELSE users.avatar_url END
          RETURNING id`,
         [issuer, subject, name, avatarUrl ?? null, avatarUrl !== undefined],
     )

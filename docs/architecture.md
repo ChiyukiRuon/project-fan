@@ -16,8 +16,8 @@
 | --- | --- |
 | `auth/` | 第三方登录适配、浏览器会话、Bearer 令牌签发与校验、退出 |
 | `mcp/` | Streamable HTTP 接入、MCP Token 鉴权与饭局工具注册 |
-| `users/` | 用户资料、头像链接同步、单向好友 |
-| `plans/` | 计划创建与查询、好友邀请、成员响应、投票、状态变更、事件和提醒 |
+| `users/` | 用户资料、COS 头像上传、单向好友 |
+| `plans/` | 计划创建与查询、好友邀请、成员响应、投票、饭局照片、状态变更、事件和提醒 |
 | `invitations/` | 分享链接与二维码、匿名预览、加入和重置入口 |
 | `push/` | 设备绑定、活动订阅、投递任务和渠道适配 |
 | `travel-times/` | 出行时间的查询、发布和撤回 |
@@ -80,6 +80,7 @@ erDiagram
     plans ||--|{ plan_members : includes
     users ||--o{ plan_members : joins
     plan_members ||--o{ plan_invite_tags : shares
+    plan_members ||--o{ plan_photos : uploads
     plan_members ||--o| plan_travel_times : shares
     plans ||--o{ plan_options : offers
     plan_members ||--o{ plan_options : proposes
@@ -98,7 +99,7 @@ erDiagram
 
 | 数据 | 约束与查询策略 |
 | --- | --- |
-| users | 本地 UUID 标识用户。Rauthy 按签发方和主体标识（iss、sub）唯一绑定，同名用户互相独立。登录时同步显示名，从 ID Token 或校验过主体的 UserInfo 读取 picture，头像仅在 avatar_url 存储链接 |
+| users | 本地 UUID 标识用户。Rauthy 按签发方和主体标识（iss、sub）唯一绑定，同名用户互相独立。登录时仅在 `has_custom_name` 为假时同步显示名，未上传头像时从 ID Token 或校验过主体的 UserInfo 同步默认头像链接。上传后清空 avatar_url，在 `avatar_path` 保存相对路径 `avatars/<uuid>.jpg`。写入 COS 时加上 `fan/`，访问时由 `IMAGE_BASE_URL` 提供域名和目录前缀 |
 | browser_sessions | Web 和移动端共用。保存凭证摘要、用户 ID、到期时间、创建时间 created_at 和最近活跃时间 last_seen_at。两项时间在创建时相同，成功换取令牌时更新 last_seen_at 并续期 30 天。普通 Bearer 请求和换取失败不更新时间。退出或重新登录时删除旧会话，级联撤销关联令牌 |
 | access_tokens | 保存随机 Bearer 令牌的 SHA-256 摘要、用户 ID、到期时间及可选的浏览器会话关联。独立令牌不依赖浏览器 |
 | mcp_tokens | 仅为开启 MCP 的用户保存用户 ID 和唯一随机值，不保存完整 Token |
@@ -107,6 +108,7 @@ erDiagram
 | plans.invite_id、plan_invite_tags | 每个计划有唯一的随机入口 ID。已加入成员首次获取分享入口时生成 link 和 qr 两条记录。每人每渠道只有一个标记，(plan_id,tag) 在两个渠道间共同唯一。预览和加入时按入口及标记识别邀请人和渠道。重置只更换入口 ID |
 | plans、plan_members | 以 owner_id 判定管理权限。只有无邀请人的成员生成 owner_plan_id，其唯一约束保证每个计划至多一人无邀请人。延迟外键在提交时确保此人就是发起人。仅 friend 可处于待响应或已拒绝状态，因此发起人必须已接受。其他成员的 inviter_id 指向本计划成员，link 和 qr 只在接受时写入。重复加入不改变首次记录 |
 | plan_options、votes | 同一计划内按供应商和外部地点 ID 去重，缺少外部 ID 的手填地点除外。复合外键保证选项、投票者、最终选择都属于同一计划。服务在事务内锁定计划，仅允许已接受成员在协商中投票或撤票 |
+| plan_photos | 保存照片 UUID、扩展名、预览文件是否存在、饭局、上传成员和时间。设备生成缩略图和预览，与原文件一次上传到私有 COS 目录，已加入成员查询详情时获得缩略图、预览和原件的短期签名链接。照片独立于饭局版本和行程，完成和归档时保留 |
 | plan_travel_times | 每位已加入成员每场饭局最多一条记录。调用路线服务前后都检查成员资格、计划状态和选定的用餐地点 ID。行程单独更新，不写入计划历史。更换用餐地点或结束饭局时在同一事务内清空。只改集合地点或重新指定相同选项时保留 |
 | plan_events | 计划 ID 和版本构成主键。kind 只接受 created、joined 和计划动作类型。新增动作时同步更新 schema.sql 的 CHECK 约束。事件记录操作者和动作，兼作待发布事件表 |
 | notifications | 收件人、计划、事件版本、类型共同去重。部分索引定位到期且未发送、未撤销的任务 |

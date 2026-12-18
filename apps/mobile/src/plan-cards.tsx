@@ -40,6 +40,7 @@ import {
     formatWeatherSummary,
     getPlanPlaceText,
     getPlanRole,
+    isPlanInProgress,
     upcoming,
     weatherAdvice,
     type PlanGroups,
@@ -48,6 +49,7 @@ import {
 import { colors, motion, radius, spacing, statusTones } from '@fan/design-tokens'
 import { useMyTravelTime, usePlanWeather, type WorkspaceState } from '@fan/hooks'
 import { Panel, Portrait, styles, useDelayedFlag } from './ui'
+import { PhotoUpload } from './plan-photos'
 import { modes } from './account'
 import { useMapImage } from './places'
 import { mobileTravel, type MobileTravel } from './travel'
@@ -100,14 +102,14 @@ function CardMap({ api, center, hero = false }: { api: Api; center: Coordinates;
     )
 }
 
-export function TitleRow({ plan }: { plan: Pick<PlanSummary, 'title' | 'status'> }) {
+export function TitleRow({ plan }: { plan: Pick<PlanSummary, 'title' | 'status' | 'mealAt'> }) {
     const tone = statusTones[plan.status]
     return (
         <View style={[styles.row, { alignItems: 'flex-start' }]}>
             <Text style={[styles.heading, styles.grow]}>{plan.title}</Text>
             <Chip size="sm" style={{ backgroundColor: tone.bg }}>
                 <Chip.Label style={{ color: tone.fg }}>
-                    {PLAN_STATUS_LABELS[plan.status]}
+                    {isPlanInProgress(plan) ? '正在进行' : PLAN_STATUS_LABELS[plan.status]}
                 </Chip.Label>
             </Chip>
         </View>
@@ -344,8 +346,9 @@ function Meta({
 }
 
 function Banner({ workspace: w, next }: { workspace: WorkspaceState; next?: PlanSummary }) {
-    const target = next && w.profile ? mobileTravel(w.api, next, w.profile) : null
-    const center = target?.place.coordinates
+    const active = next && isPlanInProgress(next)
+    const target = next && !active && w.profile ? mobileTravel(w.api, next, w.profile) : null
+    const center = (target?.place ?? next?.mealPlace)?.coordinates
     return (
         <Card
             style={[
@@ -368,7 +371,7 @@ function Banner({ workspace: w, next }: { workspace: WorkspaceState; next?: Plan
                 <View style={styles.row}>
                     <CalendarDays color={colors.heroEyebrow} size={15} />
                     <Text style={[styles.accent, styles.grow]}>
-                        {next ? '下一场饭局' : '约个饭吧'}
+                        {active ? '正在进行' : next ? '下一场饭局' : '约个饭吧'}
                     </Text>
                     {!next && (
                         <Chip style={{ backgroundColor: colors.surface }}>
@@ -393,6 +396,7 @@ function Banner({ workspace: w, next }: { workspace: WorkspaceState; next?: Plan
                     <Text style={styles.muted}>发起一场新饭局，定好时间或让朋友投票选餐厅</Text>
                 )}
             </PressableFeedback>
+            {active && <PhotoUpload key={next.id} id={next.id} upload={w.uploadPlanPhoto} />}
             {next && target && <Departure workspace={w} plan={next} target={target} />}
         </Card>
     )
@@ -554,7 +558,7 @@ function PlanList({
             ListEmptyComponent={
                 next && section === 'home' ? (
                     <Text style={[styles.muted, { textAlign: 'center', paddingVertical: 16 }]}>
-                        没有其他未开始的饭局
+                        没有其他未结束的饭局
                     </Text>
                 ) : (
                     <Panel title={EMPTY_PLAN_TITLES[section]}>

@@ -100,12 +100,60 @@ Invoke-RestMethod -Uri $url -Headers $headers
 | 方法与路径 | 说明 |
 | --- | --- |
 | GET /health | 进程存活检查，免认证 |
-| GET /v1/me | 返回当前账号的 id、displayName、可选的头像链接 avatarUrl 和偏好交通方式 preferredRouteMode（默认 driving）。可用 id 添加好友 |
+| GET /v1/me | 返回 id、displayName、preferredRouteMode（默认 driving）和头像信息。已上传的头像使用 imageBaseUrl 和 avatarPath，未上传时可返回登录服务的 avatarUrl。可用 id 添加好友 |
+| PUT /v1/me/profile | 提交 displayName、avatar 中的一项或两项。去除首尾空白后昵称应为 1 至 64 个字符，不能包含控制符或换行。成功返回更新后的本人资料，再次登录时保留自定义昵称和头像 |
 | POST /v1/me/preferred-route-mode | 提交 `{"mode":"transit"}` 更新自己的偏好，成功返回 204。支持 walking、bicycling、transit、driving。偏好仅本人可见，修改后不会重新计算或更改已共享的行程 |
 | POST /v1/plans | 仅 title 必填，返回 201 和计划摘要。每个方案可附加 address、reference 和 coordinates，坐标包含 longitude 和 latitude |
 | GET /v1/me/plans | 按当前登录账号返回 created、pending、joined、past 四组计划摘要，无需参数 |
-| GET /v1/plans/:id | 返回摘要、ownerId、本人 response、options。已接受成员另有 members 和 history |
+| GET /v1/plans/:id | 返回摘要、ownerId、本人 response、options。已接受成员另有 members 和 history，配置 COS 后还会返回 photos |
+| POST /v1/plans/:id/photos | 已加入的成员在饭局进行中上传一张照片，成功返回 201 和照片信息 |
 | POST /v1/plans/:id/actions | 发送下表中的动作，成功返回更新后的摘要 |
+
+## 头像上传与访问
+
+Web 和移动端先在本机裁剪，再将正方形 JPEG 以 `data:image/jpeg;base64,...` 传入 `avatar`，边长最多 1024 像素。客户端按 JPEG 实际字节数检查，超过 1 MiB 时从同一裁剪区域逐步缩小并重新编码，直到满足上限。反向代理需为含 Base64 的请求体预留 1.5 MiB。API 鉴权、解码并重新编码图片，通过[腾讯云 COS Node.js SDK](https://cloud.tencent.com/document/product/436/31953)上传到 `fan/avatars/<uuid>.jpg`。上传成功后再次验证会话，在同一事务内更新头像路径和昵称。客户端不能指定对象键或上传外部 URL。
+
+开发时在根目录 `.env` 设置以下变量并重启 API。生产环境由服务进程注入同名变量。访问域名需要能直接读取头像，推荐使用[自定义域名或 CDN](https://cloud.tencent.com/document/product/436/102489)。例如，存储桶设为私有，CDN 配置授权回源，允许客户端访问头像目录。API 不修改对象 ACL。
+
+```dotenv
+IMAGE_BASE_URL=https://images.example.com/fan/
+COS_BUCKET=fan-1250000000
+COS_REGION=ap-shanghai
+COS_SECRET_ID=
+COS_SECRET_KEY=
+# 仅使用临时密钥时填写
+COS_SESSION_TOKEN=
+```
+
+- `IMAGE_BASE_URL` 指向应用图片根目录，使用 HTTPS（本地回环允许 HTTP）。API 保留配置的路径前缀并补齐末尾的 `/`。数据库和接口中的 `avatarPath` 均为 `avatars/<uuid>.jpg`。按上例，客户端拼接 `imageBaseUrl` 与 `avatarPath` 后访问 `https://images.example.com/fan/avatars/<uuid>.jpg`。更换域名只需修改配置并重启 API。
+- COS 凭证仅保存在服务端，授权范围可限定为该桶 `fan/avatars/*` 的 `cos:PutObject`。只配置访问地址可读取已有头像。未启用上传时仍可修改昵称，提交头像会返回 503 `avatar_unavailable`。格式错误返回 400 `invalid_avatar`，上传失败返回 502 `avatar_upload_failed`。
+- 每次上传使用新键。旧头像和上传成功后数据库未写入的对象不会自动删除。清理前按 `fan/` 加上 `users.avatar_path` 核对仍在使用的键，测试环境和生产环境使用不同的桶。
+
+### 个人资料迁移
+
+新库已包含所需字段。已完成 001 至 004 的旧库先备份，依次执行 [005-display-name.sql](../apps/api/migrations/005-display-name.sql) 和 [006-avatar-path.sql](../apps/api/migrations/006-avatar-path.sql)。已执行 005 的库跳过该脚本。已执行旧版 006 的库需暂停旧 API 并重新执行新版 006，更新头像目录的校验规则。当前没有旧文件，无需迁移 COS 对象。确认 `IMAGE_BASE_URL` 指向应用目录后启动新版 API，最后发布客户端。原有昵称和登录服务的头像链接会保留。回滚 API 前先暂停登录，避免旧版登录逻辑覆盖自定义资料。
+
+## 饭局照片
+
+当状态为 `confirmed` 且已到用餐时间 `mealAt` 时，饭局正在进行。集合时间不触发切换。发起人标记完成或取消后，停止接收照片。上传不会改变饭局版本或写入动态。
+
+设备从系统选图器提供的文件生成两张 JPEG，按照片方向显示，保持宽高比。通过一次 `POST /v1/plans/:id/photos` 提交 `multipart/form-data`，必须包含以下三个文件字段。
+
+| 字段 | 内容 | 限制 | 私有 COS 路径 |
+| --- | --- | --- | --- |
+| `photo` | 系统提供的原件 | JPEG、PNG、WebP、GIF、HEIC、HEIF 或 AVIF，最大 32 MiB | `fan/photos/<uuid>.<扩展名>` |
+| `preview` | JPEG 预览 | 最长边 1536 像素，最大 4 MiB | `fan/photos/<uuid>/preview.jpg` |
+| `thumbnail` | JPEG 缩略图 | 最长边 256 像素，最大 256 KiB | `fan/photos/<uuid>/thumbnail.jpg` |
+
+API 读取原件的图片头并校验两张 JPEG，原样保存三个文件。原件可能包含拍摄位置等元数据。三个文件全部保存成功后再写入照片记录。部分上传失败或写入记录失败时，API 会尝试删除本次上传的对象。上传前和保存记录前均检查会话、参与状态和用餐时间。尚未开始或已经结束时返回 409，图片无效时返回 400，未配置存储时返回 503，写入 COS 失败时返回 502。
+
+`GET /v1/plans/:id` 在 `photos` 中按上传时间倒序返回照片。每项包含 `id`、`userId`、`createdAt` 和三个有效期为 15 分钟的签名链接。`thumbnailUrl` 用于相册缩略图，`url` 用于大图预览，`originalUrl` 指向原文件。已加入的成员在饭局结束后仍可查看。待响应的邀请、邀请预览、列表摘要和 MCP 不返回照片链接。链接在有效期内可直接访问，请勿公开分享。
+
+### 部署与迁移
+
+1. 新库直接使用当前表结构。已有库完成 001 至 006 后，先备份，依次执行 [007-plan-photos.sql](../apps/api/migrations/007-plan-photos.sql)、[008-original-photos.sql](../apps/api/migrations/008-original-photos.sql) 和 [009-photo-previews.sql](../apps/api/migrations/009-photo-previews.sql)，跳过已执行的脚本。历史记录的 `has_previews` 默认为 `false`，三个链接均指向原文件。设备无法显示的旧格式（如部分浏览器中的 HEIC）可在本地生成两张 JPEG，按上表路径补传并验证可读后，再将对应记录的 `has_previews` 设为 `true`。
+2. 复用[头像的 COS 配置](#头像上传与访问)。将 `fan/photos/*` 设为私有，确保桶策略和 CDN 不允许匿名读取该目录。给 API 凭证授予该目录的对象写入、私有 ACL 设置、读取及删除权限。删除用于清理上传期间饭局结束等情况下未关联的对象。无需开通图片处理。反向代理需允许此接口接收 37 MiB 的请求体。
+3. 协调升级 API、Web 和移动端，旧版只传原件的客户端需要同步更新。用两个已加入的账号验证 JPEG、HEIC 原图上传、预览和结束后查看，并确认去掉签名后不能访问图片。回退时先回退客户端和 API，保留照片表及 COS 对象。
 
 ## 我的计划
 

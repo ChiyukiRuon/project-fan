@@ -195,17 +195,48 @@ export interface MyPlans {
     past: PlanSummary[]
 }
 
+export function isValidDisplayName(name: string) {
+    return (
+        name.length > 0 &&
+        Array.from(name).length <= 64 &&
+        !/[\u0000-\u001f\u007f-\u009f\ud800-\udfff\u2028\u2029]/u.test(name)
+    )
+}
+
 export interface Profile {
     id: string
     displayName: string
     avatarUrl?: string
 }
 
+export const avatarMaxBytes = 1024 * 1024
+export const avatarMaxSide = 1024
+export const planPhotoMaxBytes = 32 * 1024 * 1024
+export const planPhotoPreviewSide = 1536
+export const planPhotoThumbnailSide = 256
+
+export interface ProfileUpdate {
+    displayName?: string
+    avatar?: string
+}
+
 export interface MyProfile extends Profile {
+    imageBaseUrl?: string
+    avatarPath?: string
     preferredRouteMode: RouteMode
 }
 
+export interface PlanPhoto {
+    thumbnailUrl: string
+    originalUrl: string
+    id: string
+    userId: string
+    createdAt: string
+    url: string
+}
+
 export interface PlanDetail extends PlanSummary {
+    photos?: PlanPhoto[]
     ownerId: string
     response: 'accepted' | 'invited'
     options: {

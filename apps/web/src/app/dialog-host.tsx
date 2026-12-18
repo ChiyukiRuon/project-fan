@@ -18,6 +18,7 @@ export function DialogHost() {
         run,
         profile,
         routePreference,
+        saveProfile,
         authenticated,
         logout,
         loginError,
@@ -32,6 +33,7 @@ export function DialogHost() {
         joinInvitation,
         addFriend,
         addPlanFriend,
+        uploadPlanPhoto,
     } = useWorkspaceContext()
 
     // Keep the current dialog content mounted while HeroUI plays its exit animation.
@@ -67,6 +69,7 @@ export function DialogHost() {
                         onSessionExpired={onSessionExpired}
                         profile={profile}
                         routePreference={routePreference}
+                        saveProfile={saveProfile}
                         onLogout={() => void run(logout)}
                     />
                 )}
@@ -97,6 +100,7 @@ export function DialogHost() {
                         api={api}
                         me={profile}
                         friends={friends}
+                        uploadPlanPhoto={uploadPlanPhoto}
                         onAddFriend={addPlanFriend}
                         onAct={submitPlanAction}
                     />

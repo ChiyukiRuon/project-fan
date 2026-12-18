@@ -44,6 +44,12 @@
     cursor: pointer;
 }
 
+.upload {
+    position: relative;
+    align-self: flex-start;
+    margin-top: 12px;
+}
+
 .weather {
     margin-top: 10px;
     color: var(--hero-muted);

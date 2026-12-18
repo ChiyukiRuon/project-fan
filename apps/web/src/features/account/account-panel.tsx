@@ -1,24 +1,27 @@
 import { useState } from 'react'
 import { Button, Card, Link, Spinner, Typography } from '@heroui/react'
-import { LogOut } from 'lucide-react'
+import { LogOut, Pencil } from 'lucide-react'
 import type { AccountViewProps } from '@fan/core'
 import type { WorkspaceState } from '@fan/hooks'
 import { Avatar, ModalBody, ModalFooter, useDelayedFlag } from '../../ui'
 import { TravelModePicker } from '../plans/components/travel-mode-picker'
 import { McpSettingsCard, type McpSettingsProps } from './mcp-settings-card'
+import { ProfileEditor } from './profile-editor'
 import styles from './account-panel.module.css'
 
 type AccountPanelProps = AccountViewProps &
     McpSettingsProps &
-    Pick<WorkspaceState, 'routePreference'>
+    Pick<WorkspaceState, 'routePreference' | 'saveProfile'>
 
 export function AccountPanel({
     profile,
     routePreference,
+    saveProfile,
     onLogout,
     api,
     onSessionExpired,
 }: AccountPanelProps) {
+    const [editing, setEditing] = useState(false)
     const [copiedId, setCopiedId] = useState(false)
     const showSaving = useDelayedFlag(routePreference.saving)
 
@@ -80,6 +83,15 @@ export function AccountPanel({
                                 </span>
                             </Button>
                         </div>
+                        <Button
+                            isIconOnly
+                            variant="ghost"
+                            aria-label="编辑个人信息"
+                            className={styles.editButton}
+                            onPress={() => setEditing(true)}
+                        >
+                            <Pencil size={18} />
+                        </Button>
                     </Card>
                 )}
                 {profile && (
@@ -112,6 +124,13 @@ export function AccountPanel({
                     退出饭计划
                 </Button>
             </ModalFooter>
+            {editing && profile && (
+                <ProfileEditor
+                    profile={profile}
+                    saveProfile={saveProfile}
+                    close={() => setEditing(false)}
+                />
+            )}
         </>
     )
 }

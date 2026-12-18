@@ -19,12 +19,12 @@ export const NAV_TABS = NAV_ITEMS.filter((item) => item.id !== 'new')
 export type MobileTab = (typeof NAV_TABS)[number]['id']
 
 export const PLAN_TABS = [
-    { id: 'home', title: '未开始' },
+    { id: 'home', title: '未结束' },
     { id: 'history', title: '已结束' },
 ] as const
 
 export const EMPTY_PLAN_TITLES = {
-    home: '暂无未开始的饭局',
+    home: '暂无未结束的饭局',
     history: '暂无已结束的饭局',
     pending: EMPTY_SECTION_COPY.pending.title,
 } as const

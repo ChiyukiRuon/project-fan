@@ -1,0 +1,90 @@
+.card {
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+
+.header,
+.upload,
+.title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.header,
+.upload {
+    flex-wrap: wrap;
+}
+
+.header {
+    justify-content: space-between;
+}
+
+.title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.title svg {
+    color: var(--accent-text);
+}
+
+.icon {
+    display: inline-grid;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+}
+
+.label {
+    min-width: 6em;
+}
+
+.error,
+.caption {
+    font-size: 13px;
+}
+
+.error {
+    color: var(--danger);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    gap: 8px;
+}
+
+.thumbnail {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 1;
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    background: var(--surface-muted);
+}
+
+.thumbnail img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.preview {
+    display: block;
+    width: 100%;
+    height: 64dvh;
+    object-fit: contain;
+}
+
+.caption {
+    margin: 10px 0 0;
+    color: var(--muted);
+    text-align: center;
+}

@@ -1,7 +1,7 @@
 import { AvatarGroup, Button, Card } from '@heroui/react'
 import type { ComponentPropsWithRef } from 'react'
 import { ChevronRight, Clock3, MapPin } from 'lucide-react'
-import { formatPlanTime, getPlanPlaceText, type PlanCardProps } from '@fan/core'
+import { isPlanInProgress, formatPlanTime, getPlanPlaceText, type PlanCardProps } from '@fan/core'
 import { Avatar } from '../../../ui'
 import { PlanCardMap, type CardMapLoader } from './plan-card-map'
 import { StatusBadge } from './status-badge'
@@ -30,7 +30,7 @@ export function PlanCard({ plan, role, onOpen, loadMap }: WebPlanCardProps) {
                 )}
                 <Card.Header<'span'> render={renderSpan} className={styles.head}>
                     <strong className={styles.title}>{plan.title}</strong>
-                    <StatusBadge status={plan.status} />
+                    <StatusBadge status={plan.status} active={isPlanInProgress(plan)} />
                 </Card.Header>
 
                 <Card.Content<'span'> render={renderSpan} className={styles.meta}>

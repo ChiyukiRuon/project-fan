@@ -7,6 +7,7 @@ import {
     formatPlanTime,
     formatTravelDuration,
     getErrorText,
+    isPlanInProgress,
     MEMBER_RESPONSE_LABELS,
 } from '@fan/core'
 import { colors, memberResponseTones } from '@fan/design-tokens'
@@ -164,7 +165,7 @@ export function Members(props: Props) {
     const { plan } = props
     if (!plan.members) return null
     const target =
-        plan.response === 'accepted' && !plan.outcome
+        plan.response === 'accepted' && !plan.outcome && !isPlanInProgress(plan)
             ? mobileTravel(props.workspace.api, plan, props.workspace.profile!)
             : null
     return target ? (
