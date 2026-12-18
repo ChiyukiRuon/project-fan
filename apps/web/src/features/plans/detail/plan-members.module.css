@@ -37,10 +37,6 @@
     white-space: nowrap;
 }
 
-.errorWrap {
-    margin-top: 10px;
-}
-
 .list {
     display: flex;
     flex-direction: column;

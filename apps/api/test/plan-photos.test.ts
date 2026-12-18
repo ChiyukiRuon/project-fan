@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import COS from 'cos-nodejs-sdk-v5'
 import sharp from 'sharp'
-import { groupPlans, upcoming } from '@fan/core'
+import { groupPlans, planPermissions, upcoming } from '@fan/core'
 import { buildApp } from '../src/app.ts'
 import { initializeDatabase } from '../src/db.ts'
 import { sampleUser } from '../src/fixtures.ts'
@@ -12,7 +12,7 @@ import { issueToken } from '../src/modules/auth/tokens.ts'
 import { configureCos } from '../src/shared/images.ts'
 import { testClient } from './test-client.ts'
 
-test('only accepted members can share photos during the meal and view them afterwards', async (t) => {
+test('members can upload during and after meals and keep read access after archive or cancellation', async (t) => {
     const db = new PGlite()
     const images = configureCos({
         IMAGE_BASE_URL: 'https://img.example.org/fan/',
@@ -71,9 +71,8 @@ test('only accepted members can share photos during the meal and view them after
     await db.exec(
         await readFile(new URL('../migrations/009-photo-previews.sql', import.meta.url), 'utf8'),
     )
-    const legacy = (await host.detail(later.id)).photos![0]!
-    assert.equal(legacy.url, legacy.originalUrl)
-    assert.equal(legacy.thumbnailUrl, legacy.originalUrl)
+    // 未生成预览的记录不能把原图当作长期有效的预览。
+    assert.deepEqual((await host.detail(later.id)).photos, [])
     await db.query('DELETE FROM plan_photos WHERE plan_id=$1', [later.id])
     const current = await guest.act(plan, { kind: 'respond', response: 'accepted' })
     async function photo(width: number) {
@@ -101,6 +100,10 @@ test('only accepted members can share photos during the meal and view them after
         return form
     }
     const data = upload(original)
+    assert.equal(
+        planPermissions(await host.detail(plan.id), (await host.me()).id).uploadPhoto,
+        false,
+    )
     await assert.rejects(host.uploadPlanPhoto(plan.id, data), /plan_not_started/)
     await db.query("UPDATE plans SET meal_at=now()-interval '1 hour' WHERE id=$1", [plan.id])
     assert.equal(upcoming(groupPlans(await host.plans()))?.id, plan.id)
@@ -133,7 +136,7 @@ test('only accepted members can share photos during the meal and view them after
     }
     assert.equal(saved.length, 0)
     onSave = async (key) => {
-        if (key.endsWith('/preview.jpg')) throw new Error('private')
+        if (key.startsWith('fan/photos/previews/')) throw new Error('private')
     }
     await assert.rejects(host.uploadPlanPhoto(plan.id, data), /photo_upload_failed/)
     assert.deepEqual((await host.detail(plan.id)).photos, [])
@@ -146,13 +149,23 @@ test('only accepted members can share photos during the meal and view them after
     const first = await guest.uploadPlanPhoto(plan.id, data)
     assert.equal(first.userId, guestId)
     assert.equal(saved[0]?.ACL, 'private')
-    assert.equal(saved[0]?.Key, 'fan/photos/' + first.id + '.jpg')
+    assert.equal(saved[0]?.Key, 'fan/photos/originals/' + first.id + '.jpg')
     assert.equal(saved[0]?.ContentType, 'image/jpeg')
     assert.deepEqual(saved[0]?.Body, original)
+    assert.equal(saved[0]?.CacheControl, 'private, no-store')
+    assert.ok(first.originalUrl && first.downloadUrl)
     const url = new URL(first.originalUrl)
+    const download = new URL(first.downloadUrl)
+    assert.equal(download.pathname, url.pathname)
+    assert.equal(
+        download.searchParams.get('response-content-disposition'),
+        'attachment; filename="fan-' + first.id + '.jpg"',
+    )
+    assert.equal(download.searchParams.get('q-url-param-list'), 'response-content-disposition')
+    assert.notEqual(download.searchParams.get('q-signature'), url.searchParams.get('q-signature'))
     assert.equal(saved.length, 3)
-    assert.equal(saved[1]?.Key, 'fan/photos/' + first.id + '/preview.jpg')
-    assert.equal(saved[2]?.Key, 'fan/photos/' + first.id + '/thumbnail.jpg')
+    assert.equal(saved[1]?.Key, 'fan/photos/previews/' + first.id + '.jpg')
+    assert.equal(saved[2]?.Key, 'fan/photos/thumbnails/' + first.id + '.jpg')
     assert.deepEqual(saved[1]?.Body, preview)
     assert.deepEqual(saved[2]?.Body, thumbnail)
     for (const [index, link] of [first.originalUrl, first.url, first.thumbnailUrl].entries()) {
@@ -172,11 +185,12 @@ test('only accepted members can share photos during the meal and view them after
     assert.ok(url.searchParams.get('q-signature'))
     const png = await sharp(original).png().toBuffer()
     const second = await host.uploadPlanPhoto(plan.id, upload(png))
-    assert.equal(saved[3]?.Key, 'fan/photos/' + second.id + '.png')
+    assert.ok(second.originalUrl)
+    assert.equal(saved[3]?.Key, 'fan/photos/originals/' + second.id + '.png')
     assert.equal(saved[3]?.ContentType, 'image/png')
     assert.deepEqual(saved[3]?.Body, png)
     assert.equal(
-        (await guest.detail(plan.id)).photos?.[0]?.originalUrl.split('?')[0],
+        (await guest.detail(plan.id)).photos?.[0]?.originalUrl?.split('?')[0],
         second.originalUrl.split('?')[0],
     )
     const latest = (await guest.detail(plan.id)).photos![0]!
@@ -194,25 +208,120 @@ test('only accepted members can share photos during the meal and view them after
         onSave = async () => {}
         await host.act(current, { kind: 'transition', status: 'completed' })
     }
-    await assert.rejects(guest.uploadPlanPhoto(plan.id, data), /plan_ended/)
+    const duringCompletion = await guest.uploadPlanPhoto(plan.id, data)
+    assert.equal(removed.length, 0)
+    assert.equal(upcoming(groupPlans(await host.plans()))?.id, later.id)
+    const ended = await host.detail(plan.id)
+    assert.equal(planPermissions(ended, ended.ownerId).uploadPhoto, true)
+    assert.equal(planPermissions(await guest.detail(plan.id), guestId).uploadPhoto, true)
+    assert.deepEqual(
+        ended.photos?.map((p) => p.id),
+        [duringCompletion.id, ...ids],
+    )
+    await assert.rejects(pending.uploadPlanPhoto(plan.id, data), /plan_not_found/)
+    const afterCompletion = await host.uploadPlanPhoto(plan.id, data)
+    const guestPhoto = await guest.uploadPlanPhoto(plan.id, data)
+    assert.ok(guestPhoto.originalUrl)
+    const expected = [guestPhoto.id, afterCompletion.id, duringCompletion.id, ...ids]
+    const beforeArchive = saved.length
+    onSave = async () => {
+        onSave = async () => {}
+        await host.act(ended, { kind: 'transition', status: 'archived' })
+    }
+    await assert.rejects(guest.uploadPlanPhoto(plan.id, data), /plan_archived/)
     assert.deepEqual(
         removed.sort(),
         saved
-            .slice(6)
+            .slice(beforeArchive)
             .map(({ Key }) => Key)
             .sort(),
     )
     assert.equal(removed.length, 3)
-    await assert.rejects(host.uploadPlanPhoto(plan.id, data), /plan_ended/)
-    assert.equal(upcoming(groupPlans(await host.plans()))?.id, later.id)
-    const ended = await host.detail(plan.id)
+    await assert.rejects(host.uploadPlanPhoto(plan.id, data), /plan_archived/)
+    const archived = await guest.detail(plan.id)
+    assert.equal(planPermissions(archived, guestId).uploadPhoto, false)
     assert.deepEqual(
-        ended.photos?.map((p) => p.id),
-        ids,
+        archived.photos?.map((p) => p.id),
+        expected,
     )
-    await host.act(ended, { kind: 'transition', status: 'archived' })
-    assert.deepEqual(
-        (await guest.detail(plan.id)).photos?.map((p) => p.id),
-        ids,
+    assert.equal(
+        new URL(archived.photos![0]!.downloadUrl!).pathname,
+        new URL(guestPhoto.originalUrl).pathname,
+    )
+
+    // 已归档的饭局也按各自的上传时间到期，与饭局时间无关。
+    await db.query("UPDATE plan_photos SET created_at=now()-interval '72 hours' WHERE id=$1", [
+        second.id,
+    ])
+    await db.query(
+        "UPDATE plan_photos SET created_at=now()-interval '71 hours 58 minutes' WHERE id=$1",
+        [first.id],
+    )
+    const photos = (await guest.detail(plan.id)).photos!
+    const near = photos.find((p) => p.id === first.id)!
+    assert.ok(near.originalUrl && near.downloadUrl)
+    const deadline = Date.parse(near.createdAt) + 72 * 3600_000
+    for (const link of [near.originalUrl, near.downloadUrl]) {
+        const [start, end] = new URL(link).searchParams.get('q-sign-time')!.split(';').map(Number)
+        assert.ok(end! * 1000 <= deadline && end! * 1000 >= deadline - 3000)
+        assert.ok(end! - start! <= 120)
+    }
+    const expired = photos.find((p) => p.id === second.id)!
+    assert.equal(expired.originalUrl, undefined)
+    assert.equal(expired.downloadUrl, undefined)
+    assert.ok(!JSON.stringify(expired).includes('/originals/'))
+    assert.equal(new URL(expired.thumbnailUrl).pathname, '/' + saved[5]?.Key)
+    assert.equal(new URL(expired.url).pathname, '/' + saved[4]?.Key)
+    const previewDownload = new URL(expired.previewDownloadUrl)
+    assert.equal(previewDownload.pathname, new URL(expired.url).pathname)
+    assert.equal(
+        previewDownload.searchParams.get('response-content-disposition'),
+        'attachment; filename="fan-' + second.id + '.jpg"',
+    )
+    assert.ok(previewDownload.searchParams.get('q-signature'))
+    assert.ok(photos.find((p) => p.id === guestPhoto.id)?.originalUrl)
+
+    // 饭局结束前没人发过照片，也可以从历史详情上传第一张。
+    await db.query("UPDATE plans SET meal_at=now()-interval '1 hour' WHERE id=$1", [later.id])
+    await host.act(later, { kind: 'transition', status: 'completed' })
+    const empty = await host.detail(later.id)
+    assert.deepEqual(empty.photos, [])
+    assert.equal(planPermissions(empty, empty.ownerId).uploadPhoto, true)
+    const firstAfterEnd = await host.uploadPlanPhoto(later.id, data)
+    assert.equal((await host.detail(later.id)).photos?.[0]?.id, firstAfterEnd.id)
+
+    const other = await host.create({
+        title: '取消的饭局',
+        mealPlace,
+        mealAt: '2099-12-02T11:00:00Z',
+        inviteeIds: [guestId],
+    })
+    const joined = await guest.act(other, { kind: 'respond', response: 'accepted' })
+    await db.query("UPDATE plans SET meal_at=now()-interval '1 hour' WHERE id=$1", [other.id])
+    const shared = await guest.uploadPlanPhoto(other.id, data)
+    assert.ok(shared.originalUrl)
+    await host.act(joined, { kind: 'transition', status: 'cancelled' })
+    await assert.rejects(host.uploadPlanPhoto(other.id, data), /plan_cancelled/)
+    await assert.rejects(guest.uploadPlanPhoto(other.id, data), /plan_cancelled/)
+    const cancelled = await guest.detail(other.id)
+    assert.equal(planPermissions(cancelled, guestId).uploadPhoto, false)
+    assert.equal(
+        new URL(cancelled.photos![0]!.downloadUrl!).pathname,
+        new URL(shared.originalUrl).pathname,
+    )
+    const groups = groupPlans(await guest.plans())
+    assert.equal(
+        groups.history.some((p) => p.id === other.id),
+        true,
+    )
+    assert.equal(
+        groups.joined.some((p) => p.id === other.id),
+        false,
+    )
+    await host.act(cancelled, { kind: 'transition', status: 'archived' })
+    assert.equal((await guest.detail(other.id)).photos?.[0]?.id, shared.id)
+    assert.equal(
+        groupPlans(await guest.plans()).history.some((p) => p.id === other.id),
+        true,
     )
 })

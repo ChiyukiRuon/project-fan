@@ -24,6 +24,7 @@ export {
     getPlansForSection,
     groupPlans,
     isPlanInProgress,
+    canUploadPlanPhoto,
     planPermissions,
     resolveMemberName,
     upcoming,

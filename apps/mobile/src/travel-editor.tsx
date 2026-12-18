@@ -11,7 +11,7 @@ import type { MobileTravel } from './travel'
 import { locate } from './device'
 import { PlaceField } from './places'
 import { TravelMap } from './native-map'
-import { Action, Sheet, styles, useDelayedFlag } from './ui'
+import { ErrorToast, Action, Sheet, styles, useDelayedFlag } from './ui'
 
 const routeInset = 26
 
@@ -226,9 +226,7 @@ export function TravelEditor({
             </Card>
             {error ? (
                 <View style={styles.row}>
-                    <Text accessibilityRole="alert" style={[styles.error, styles.grow]}>
-                        {error}
-                    </Text>
+                    <ErrorToast message={error} />
                     <Action small variant="secondary" label="重试" onPress={preview.retry} />
                 </View>
             ) : (

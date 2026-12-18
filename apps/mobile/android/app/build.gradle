@@ -53,7 +53,7 @@ android {
         applicationId "top.chiyukiruon.fan"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        buildConfigField "int", "FAN_LOCAL_API_PORT", "0"
+        buildConfigField "String", "FAN_LOCAL_API_HOST", '""'
         manifestPlaceholders.amapKey = providers.exec {
             commandLine 'node', file('../../scripts/map-key.mjs'), 'android'
         }.standardOutput.asText.get()
@@ -72,7 +72,12 @@ android {
             if (localApiPort < 0 || localApiPort > 65535) {
                 throw new GradleException("fanLocalApiPort 必须在 0 到 65535 之间")
             }
-            buildConfigField "int", "FAN_LOCAL_API_PORT", localApiPort.toString()
+            def localApiHost = providers.gradleProperty("fanLocalApiHost").orElse("").get()
+            if (localApiPort) {
+                if (localApiHost) throw new GradleException("局域网和 USB 联调地址只能设置一个")
+                localApiHost = "127.0.0.1:${localApiPort}"
+            }
+            buildConfigField "String", "FAN_LOCAL_API_HOST", groovy.json.JsonOutput.toJson(localApiHost)
         }
         release {
             minifyEnabled enableProguardInReleaseBuilds

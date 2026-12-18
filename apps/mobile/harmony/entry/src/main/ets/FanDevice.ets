@@ -7,7 +7,7 @@ import { i18n } from '@kit.LocalizationKit'
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit'
 import { ComponentBuilderContext, RNOHPackage, UITurboModule, UITurboModuleContext } from '@rnoh/react-native-openharmony'
 import { buildFanMap, mapKey } from './FanMap'
-import { AvatarImage, pickAvatar, cropAvatar, PlanPhotoFile, pickPlanPhoto, releasePlanPhoto } from './AvatarImages'
+import { AvatarImage, pickAvatar, cropAvatar, PlanPhotoFile, pickPlanPhotos, preparePlanPhoto, releasePlanPhoto, savePlanPhoto } from './AvatarImages'
 import { FanPush } from './FanPush'
 import { FanMap } from './generated/components/FanMap'
 
@@ -82,12 +82,20 @@ class FanDevice extends UITurboModule {
         return pickAvatar()
     }
 
-    pickPlanPhoto(): Promise<PlanPhotoFile | null> {
-        return pickPlanPhoto(this.ctx.uiAbilityContext.cacheDir)
+    pickPlanPhotos(): Promise<string[]> {
+        return pickPlanPhotos()
     }
 
-    releasePlanPhoto(preview: string): Promise<void> {
-        return releasePlanPhoto(preview)
+    preparePlanPhoto(id: string): Promise<PlanPhotoFile> {
+        return preparePlanPhoto(this.ctx.uiAbilityContext.cacheDir, id)
+    }
+
+    savePlanPhoto(url: string): Promise<boolean> {
+        return savePlanPhoto(this.ctx.uiAbilityContext, url)
+    }
+
+    releasePlanPhoto(id: string): Promise<void> {
+        return releasePlanPhoto(id)
     }
 
     cropAvatar(uri: string, x: number, y: number, size: number, side: number): Promise<string> {

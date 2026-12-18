@@ -17,13 +17,15 @@ interface Device extends TurboModule {
     hasMap?: boolean
     hasMapKey?(): boolean
     offsetMinutes?(zone: string, timestamp: number): number
-    localApiPort?: number
+    localApiHost?: string
     installUpdate?(asset: AndroidUpdate): Promise<'permission' | 'installer' | 'ready'>
     cancelUpdate?(): void
     position(): Promise<Coordinates | null>
     pickAvatar(): Promise<AvatarImage | null>
-    pickPlanPhoto(): Promise<{ uri: string; preview: string; thumbnail: string } | null>
-    releasePlanPhoto(preview: string): Promise<void>
+    pickPlanPhotos(): Promise<string[]>
+    preparePlanPhoto(id: string): Promise<{ uri: string; preview: string; thumbnail: string }>
+    savePlanPhoto(url: string): Promise<boolean>
+    releasePlanPhoto(id: string): Promise<void>
     cropAvatar(uri: string, x: number, y: number, size: number, side: number): Promise<string>
     copyText(value: string, sensitive: boolean): Promise<void>
     openCalendarEvent(event: PlanCalendarEvent): Promise<void>

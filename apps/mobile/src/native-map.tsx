@@ -16,7 +16,7 @@ import type { Coordinates } from '@fan/contracts'
 import { MAP_OVERVIEW, MAP_ZOOM, travelCamera, type travelMap } from '@fan/core'
 import type { usePlacePicker } from '@fan/hooks'
 import { hasMap } from './device'
-import { Action, styles, useDelayedFlag } from './ui'
+import { ErrorToast, Action, styles, useDelayedFlag } from './ui'
 
 type Pin = Coordinates & { index: number; active: boolean }
 type MapEvent =
@@ -171,13 +171,14 @@ export function TravelMap({
                 />
             )}
             <View style={{ position: 'absolute', top: top + 12, right: 16 }}>
+                {status === 'error' && <ErrorToast message="动态地图加载失败，请重试" />}
                 {!NativeMap ? (
                     <Text style={styles.muted}>此设备暂不支持动态地图</Text>
                 ) : status === 'error' ? (
                     <Action
                         small
                         variant="secondary"
-                        label="动态地图加载失败，重试"
+                        label="重新加载地图"
                         onPress={() => {
                             retry((n) => n + 1)
                             setStatus('loading')

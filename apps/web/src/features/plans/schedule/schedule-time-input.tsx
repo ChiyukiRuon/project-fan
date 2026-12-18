@@ -1,6 +1,6 @@
 import { Button, Calendar, DateField, DatePicker, Label, TimeField } from '@heroui/react'
 import { parseDateTime, type CalendarDateTime } from '@internationalized/date'
-import { ErrorBanner } from '../../../ui'
+import { ErrorToast } from '../../../ui'
 
 export interface ScheduleTimeInputProps {
     label: string
@@ -43,7 +43,7 @@ export function ScheduleTimeInput({
                             </DatePicker.Trigger>
                         </DateField.Suffix>
                     </DateField.Group>
-                    {invalidOrder && <ErrorBanner message="集合时间不能晚于用餐时间" />}
+                    {invalidOrder && <ErrorToast message="集合时间不能晚于用餐时间" />}
                     <DatePicker.Popover className="flex flex-col gap-3">
                         <Calendar aria-label={label}>
                             <Calendar.Header>

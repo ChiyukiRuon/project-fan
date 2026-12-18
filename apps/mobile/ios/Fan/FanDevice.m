@@ -2,6 +2,7 @@
 #import <EventKit/EventKit.h>
 #import <EventKitUI/EventKitUI.h>
 #import <PhotosUI/PhotosUI.h>
+#import <Photos/Photos.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <React/RCTBridgeModule.h>
@@ -12,7 +13,8 @@
 @property(nonatomic, copy) RCTPromiseResolveBlock imageResolve;
 @property(nonatomic, copy) RCTPromiseRejectBlock imageReject;
 @property(nonatomic) BOOL pickingOriginal;
-@property(nonatomic, strong) NSMutableSet<NSString *> *photoFiles;
+@property(nonatomic, strong) NSMutableDictionary<NSString *, NSItemProvider *> *selections;
+@property(nonatomic, strong) NSMutableDictionary<NSString *, NSURL *> *photoFiles;
 @property(nonatomic, strong) CLLocationManager *location;
 @property(nonatomic, copy) RCTPromiseResolveBlock pending;
 @end
@@ -24,12 +26,13 @@ RCT_EXPORT_MODULE()
 
 - (NSDictionary *)constantsToExport
 {
-#if TARGET_OS_SIMULATOR
-  return @{@"hasMap": @NO};
-#else
+  NSString *host = [NSBundle.mainBundle objectForInfoDictionaryKey:@"FanLocalAPIHost"];
+  BOOL hasMap = NO;
+#if !TARGET_OS_SIMULATOR
   NSString *path = [NSBundle.mainBundle pathForResource:@"FanMapKey" ofType:@"txt"];
-  return @{@"hasMap": @([NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil].length > 0)};
+  hasMap = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil].length > 0;
 #endif
+  return @{@"hasMap": @(hasMap), @"localApiHost": host ?: @""};
 }
 
 - (dispatch_queue_t)methodQueue
@@ -65,16 +68,57 @@ RCT_EXPORT_METHOD(pickAvatar:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseR
   [self pickImage:NO resolve:resolve reject:reject];
 }
 
-RCT_EXPORT_METHOD(pickPlanPhoto:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXPORT_METHOD(pickPlanPhotos:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 {
   [self pickImage:YES resolve:resolve reject:reject];
 }
 
-RCT_EXPORT_METHOD(releasePlanPhoto:(NSString *)uri resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXPORT_METHOD(savePlanPhoto:(NSString *)url resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 {
-  if ([self.photoFiles containsObject:uri]) {
-    [self.photoFiles removeObject:uri];
-    [NSFileManager.defaultManager removeItemAtURL:[NSURL URLWithString:uri].URLByDeletingLastPathComponent error:nil];
+  NSURL *source = [NSURL URLWithString:url];
+  if (![source.scheme isEqualToString:@"https"] || !source.pathExtension.length) {
+    reject(@"image_failed", @"原图地址无效", nil);
+    return;
+  }
+  [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly handler:^(PHAuthorizationStatus status) {
+    if (status != PHAuthorizationStatusAuthorized && status != PHAuthorizationStatusLimited) {
+      reject(@"photo_denied", @"请允许饭计划添加照片到相册", nil);
+      return;
+    }
+    NSURLSessionDownloadTask *task = [NSURLSession.sharedSession downloadTaskWithURL:source
+        completionHandler:^(NSURL *file, NSURLResponse *response, NSError *error) {
+      if (!file || [(NSHTTPURLResponse *)response statusCode] != 200 || ![response.MIMEType hasPrefix:@"image/"]) {
+        reject(@"image_failed", @"无法下载原图", error);
+        return;
+      }
+      // 下载回调结束后临时文件会被系统移除，保留到相册写入完成。
+      NSURL *copy = [[[NSURL fileURLWithPath:NSTemporaryDirectory()]
+          URLByAppendingPathComponent:NSUUID.UUID.UUIDString] URLByAppendingPathExtension:source.pathExtension];
+      NSError *moveError = nil;
+      if (![NSFileManager.defaultManager moveItemAtURL:file toURL:copy error:&moveError]) {
+        reject(@"image_failed", @"无法读取原图", moveError);
+        return;
+      }
+      [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{
+        PHAssetCreationRequest *request = [PHAssetCreationRequest creationRequestForAsset];
+        [request addResourceWithType:PHAssetResourceTypePhoto fileURL:copy options:nil];
+      } completionHandler:^(BOOL success, NSError *saveError) {
+        [NSFileManager.defaultManager removeItemAtURL:copy error:nil];
+        if (success) resolve(@YES);
+        else reject(@"image_failed", @"无法保存到相册", saveError);
+      }];
+    }];
+    [task resume];
+  }];
+}
+
+RCT_EXPORT_METHOD(releasePlanPhoto:(NSString *)token resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+{
+  [self.selections removeObjectForKey:token];
+  NSURL *dir = self.photoFiles[token];
+  if (dir) {
+    [self.photoFiles removeObjectForKey:token];
+    [NSFileManager.defaultManager removeItemAtURL:dir error:nil];
   }
   resolve(nil);
 }
@@ -90,7 +134,8 @@ RCT_EXPORT_METHOD(releasePlanPhoto:(NSString *)uri resolve:(RCTPromiseResolveBlo
   self.pickingOriginal = original;
   if (original) config.preferredAssetRepresentationMode = PHPickerConfigurationAssetRepresentationModeCurrent;
   config.filter = PHPickerFilter.imagesFilter;
-  config.selectionLimit = 1;
+  config.selectionLimit = original ? 0 : 1;
+  if (original) config.selection = PHPickerConfigurationSelectionOrdered;
   PHPickerViewController *picker = [[PHPickerViewController alloc] initWithConfiguration:config];
   picker.delegate = self;
   self.imageResolve = resolve;
@@ -106,18 +151,42 @@ RCT_EXPORT_METHOD(releasePlanPhoto:(NSString *)uri resolve:(RCTPromiseResolveBlo
   self.imageResolve = nil;
   self.imageReject = nil;
   [picker dismissViewControllerAnimated:YES completion:nil];
-  NSItemProvider *provider = results.firstObject.itemProvider;
-  if (!provider) {
+  if (original) {
+    if (!self.selections) self.selections = [NSMutableDictionary dictionary];
+    NSMutableArray *tokens = [NSMutableArray array];
+    for (PHPickerResult *result in results) {
+      NSString *token = NSUUID.UUID.UUIDString;
+      self.selections[token] = result.itemProvider;
+      [tokens addObject:token];
+    }
+    resolve(tokens);
+  } else if (results.count) {
+    [self readImage:results.firstObject.itemProvider token:nil resolve:resolve reject:reject];
+  } else {
     resolve(nil);
+  }
+}
+
+RCT_EXPORT_METHOD(preparePlanPhoto:(NSString *)token resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+{
+  NSItemProvider *provider = self.selections[token];
+  [self.selections removeObjectForKey:token];
+  if (!provider) {
+    reject(@"image_failed", @"无法读取照片", nil);
     return;
   }
+  [self readImage:provider token:token resolve:resolve reject:reject];
+}
+
+- (void)readImage:(NSItemProvider *)provider token:(NSString *)token resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
   [provider loadFileRepresentationForTypeIdentifier:UTTypeImage.identifier
       completionHandler:^(NSURL *url, NSError *error) {
     CGImageSourceRef source = url ? CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL) : NULL;
     UIImage *image = scaledImage(source, 1536);
-    UIImage *small = original ? scaledImage(source, 256) : nil;
+    UIImage *small = token ? scaledImage(source, 256) : nil;
     if (source) CFRelease(source);
-    if (original) {
+    if (token) {
       // 选图器只保证回调期间可读，上传后一起清理原件副本和两张预览。
       NSFileManager *manager = NSFileManager.defaultManager;
       NSURL *dir = [[NSURL fileURLWithPath:NSTemporaryDirectory()] URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
@@ -135,8 +204,8 @@ RCT_EXPORT_METHOD(releasePlanPhoto:(NSString *)uri resolve:(RCTPromiseResolveBlo
         return;
       }
       dispatch_async(dispatch_get_main_queue(), ^{
-        if (!self.photoFiles) self.photoFiles = [NSMutableSet set];
-        [self.photoFiles addObject:preview.absoluteString];
+        if (!self.photoFiles) self.photoFiles = [NSMutableDictionary dictionary];
+        self.photoFiles[token] = dir;
         resolve(@{@"uri": copy.absoluteString, @"preview": preview.absoluteString, @"thumbnail": thumbnail.absoluteString});
       });
       return;

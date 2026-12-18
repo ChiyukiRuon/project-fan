@@ -21,7 +21,17 @@ import type { CreatePlan } from '@fan/contracts'
 import { colors, fontSize, layout, radius, spacing } from '@fan/design-tokens'
 import { useWorkspace, type WorkspaceState } from '@fan/hooks'
 import { apiBaseUrl, useMobileSession } from './session'
-import { Action, Field, Panel, Portrait, Sheet, styles, useDelayedFlag, Waiting } from './ui'
+import {
+    ErrorToast,
+    Action,
+    Field,
+    Panel,
+    Portrait,
+    Sheet,
+    styles,
+    useDelayedFlag,
+    Waiting,
+} from './ui'
 import { Details } from './plans'
 import { Arrangements, Plans, TitleRow } from './plan-cards'
 import { ScheduleForm } from './schedule'
@@ -303,7 +313,7 @@ function Login({
                                   : '和好友约时间、选餐厅，一起吃顿饭。'}
                         </Text>
                     </View>
-                    {!!error && <Text style={styles.error}>{error}</Text>}
+                    {!!error && <ErrorToast message={error} />}
                     <Action
                         disabled={!accepted}
                         label={auth.needsConsent ? '继续使用当前账号' : '使用 Rauthy 登录'}
@@ -386,9 +396,7 @@ function Dashboard({
                     </Button>
                 )}
             </View>
-            {!w.dialog && !!w.error && (
-                <Text style={[styles.error, { paddingHorizontal: 16 }]}>{w.error}</Text>
-            )}
+            {!w.dialog && !!w.error && <ErrorToast message={w.error} />}
             {!profile || !groups ? (
                 <View style={styles.center}>
                     {w.busy ? (
@@ -455,7 +463,7 @@ function Workspace({ auth }: { auth: Session }) {
                         onChange={setInput}
                     />
                     {!!input && !invitationToken(input) && (
-                        <Text style={styles.error}>请粘贴完整的饭局邀请链接</Text>
+                        <ErrorToast message="请粘贴完整的饭局邀请链接" />
                     )}
                     <Action
                         label="预览饭局"

@@ -23,7 +23,15 @@ import Animated, {
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Button, ListGroup, PressableFeedback, Separator, Surface } from 'heroui-native'
+import {
+    Button,
+    ListGroup,
+    PressableFeedback,
+    Separator,
+    Surface,
+    ToastProvider,
+    useToast,
+} from 'heroui-native'
 import {
     ArrowLeft,
     ExternalLink,
@@ -83,7 +91,7 @@ function ExternalLinkButton({
     url: string
     version?: boolean
 }) {
-    const [failed, setFailed] = useState(false)
+    const { toast } = useToast()
     return (
         <>
             <PressableFeedback
@@ -91,8 +99,13 @@ function ExternalLinkButton({
                 accessibilityHint={version ? '打开饭计划 GitHub 仓库' : undefined}
                 style={[styles.row, { minHeight: 44, justifyContent: 'center', gap: spacing.xs }]}
                 onPress={() => {
-                    setFailed(false)
-                    void Linking.openURL(url).catch(() => setFailed(true))
+                    void Linking.openURL(url).catch(() =>
+                        toast.show({
+                            variant: 'danger',
+                            label: '无法打开链接，请稍后重试',
+                            placement: 'top',
+                        }),
+                    )
                 }}
             >
                 <Text style={[version ? styles.muted : styles.accent, { flexShrink: 1 }]}>
@@ -100,11 +113,6 @@ function ExternalLinkButton({
                 </Text>
                 <ExternalLink size={14} color={version ? colors.muted : colors.accentText} />
             </PressableFeedback>
-            {failed && (
-                <Text selectable style={styles.error}>
-                    无法打开链接，请复制到浏览器访问 {url}
-                </Text>
-            )}
         </>
     )
 }
@@ -162,6 +170,7 @@ function Licenses() {
 function AndroidInstall({ apk, url }: { apk: AndroidUpdate; url: string }) {
     const [progress, setProgress] = useState<number>()
     const [ready, setReady] = useState(false)
+    const { toast } = useToast()
     const [message, setMessage] = useState('')
     const pending = useRef(false)
     const visible = useDelayedFlag(progress !== undefined)
@@ -183,15 +192,18 @@ function AndroidInstall({ apk, url }: { apk: AndroidUpdate; url: string }) {
             setMessage(result === 'permission' ? '允许此来源安装应用后，请点「继续安装」' : '')
         } catch (error) {
             const code = error instanceof Error && 'code' in error ? error.code : ''
-            setMessage(
-                code === 'cancelled'
-                    ? '已取消下载'
-                    : code === 'invalid_apk'
-                      ? '安装包校验失败，已停止安装'
-                      : code === 'installer_unavailable'
-                        ? '无法打开系统安装程序'
-                        : '下载失败，请重试',
-            )
+            toast.show({
+                placement: 'top',
+                variant: code === 'cancelled' ? 'default' : 'danger',
+                label:
+                    code === 'cancelled'
+                        ? '已取消下载'
+                        : code === 'invalid_apk'
+                          ? '安装包校验失败，已停止安装'
+                          : code === 'installer_unavailable'
+                            ? '无法打开系统安装程序'
+                            : '下载失败，请重试',
+            })
         } finally {
             listener.remove()
             pending.current = false
@@ -228,6 +240,7 @@ function AndroidInstall({ apk, url }: { apk: AndroidUpdate; url: string }) {
 
 function CheckUpdate() {
     const request = useRef<AbortController | null>(null)
+    const { toast } = useToast()
     const [result, setResult] = useState<UpdateResult>()
     useEffect(() => () => request.current?.abort(), [])
 
@@ -244,8 +257,9 @@ function CheckUpdate() {
                 ),
             )
         } catch {
+            toast.show({ placement: 'top', variant: 'danger', label: '无法检查更新，请稍后重试' })
             setResult({
-                message: '无法检查更新，请稍后重试或前往 GitHub 查看',
+                message: '前往 GitHub 查看',
                 url: github + '/releases',
             })
         } finally {
@@ -439,28 +453,38 @@ function AboutPage({ close }: { close: () => void }) {
     return (
         <Modal transparent animationType="none" onRequestClose={back} statusBarTranslucent>
             <GestureHandlerRootView style={styles.grow}>
-                <GestureDetector gesture={swipe}>
-                    <View style={styles.grow}>
-                        <AboutScreen title="关于" active={!section} back={back} position={position}>
-                            <AboutHome open={open} />
-                        </AboutScreen>
-                        {section && (
-                            <AboutScreen title={section} active back={back} position={position}>
-                                {section === '隐私政策' && <PrivacyPolicy />}
-                                {section === '开源组件许可' && <Licenses />}
-                                {section === '第三方 SDK' &&
-                                    services.map(({ name, detail, url }) => (
-                                        <Panel key={name} title={name}>
-                                            <Text selectable style={styles.body}>
-                                                {detail}
-                                            </Text>
-                                            <ExternalLinkButton label="查看隐私说明" url={url} />
-                                        </Panel>
-                                    ))}
+                <ToastProvider disableFullWindowOverlay>
+                    <GestureDetector gesture={swipe}>
+                        <View style={styles.grow}>
+                            <AboutScreen
+                                title="关于"
+                                active={!section}
+                                back={back}
+                                position={position}
+                            >
+                                <AboutHome open={open} />
                             </AboutScreen>
-                        )}
-                    </View>
-                </GestureDetector>
+                            {section && (
+                                <AboutScreen title={section} active back={back} position={position}>
+                                    {section === '隐私政策' && <PrivacyPolicy />}
+                                    {section === '开源组件许可' && <Licenses />}
+                                    {section === '第三方 SDK' &&
+                                        services.map(({ name, detail, url }) => (
+                                            <Panel key={name} title={name}>
+                                                <Text selectable style={styles.body}>
+                                                    {detail}
+                                                </Text>
+                                                <ExternalLinkButton
+                                                    label="查看隐私说明"
+                                                    url={url}
+                                                />
+                                            </Panel>
+                                        ))}
+                                </AboutScreen>
+                            )}
+                        </View>
+                    </GestureDetector>
+                </ToastProvider>
             </GestureHandlerRootView>
         </Modal>
     )

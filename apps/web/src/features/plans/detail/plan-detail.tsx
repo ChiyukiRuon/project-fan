@@ -66,10 +66,10 @@ export function PlanDetailView({
                         </div>
                     )}
 
-                    {plan.response === 'accepted' && (active || !!plan.photos?.length) && (
+                    {plan.response === 'accepted' && (can.uploadPhoto || !!plan.photos?.length) && (
                         <PlanPhotos
                             plan={plan}
-                            upload={active ? uploadPlanPhoto : undefined}
+                            upload={can.uploadPhoto ? uploadPlanPhoto : undefined}
                             resolveName={resolveName}
                         />
                     )}

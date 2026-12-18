@@ -8,7 +8,7 @@ import { PlaceField } from './places'
 import type { Place, PlanDetail } from '@fan/contracts'
 import { clockTime, offsets } from '@fan/core'
 import { useSchedule, type WorkspaceState } from '@fan/hooks'
-import { Action, Field, Panel, Sheet, styles } from './ui'
+import { ErrorToast, Action, Field, Panel, Sheet, styles } from './ui'
 
 function TimeField({
     label,
@@ -226,7 +226,7 @@ export function ScheduleForm({
             {!plan && w.friends.length > 0 && (
                 <FriendPicker friends={w.friends} selected={inviteeIds} confirm={setInviteeIds} />
             )}
-            {schedule.invalidOrder && <Text style={styles.error}>集合时间不能晚于用餐时间</Text>}
+            {schedule.invalidOrder && <ErrorToast message="集合时间不能晚于用餐时间" />}
             <Action label={plan ? '保存安排' : '发起饭局'} disabled={invalid} onPress={save} />
             {close && <Action variant="ghost" label="放弃编辑" onPress={close} />}
         </Panel>

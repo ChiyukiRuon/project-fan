@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Fieldset } from '@heroui/react'
 import { DIALOG_TITLES } from '@fan/core'
-import { ErrorBanner, ModalSheet } from '../ui'
+import { ErrorToast, ModalSheet } from '../ui'
 import { AccountPanel } from '../features/account'
 import { AddFriendForm } from '../features/friends'
 import { InvitationPreview } from '../features/invitations'
@@ -57,11 +57,7 @@ export function DialogHost() {
             busy={busy}
             onClose={closeDialog}
         >
-            {message && (
-                <div className={styles.feedback}>
-                    <ErrorBanner message={message} />
-                </div>
-            )}
+            {message && <ErrorToast message={message} />}
             <Fieldset className={styles.fieldset} disabled={busy}>
                 {dialog === 'account' && (
                     <AccountPanel

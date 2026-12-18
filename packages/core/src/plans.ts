@@ -18,6 +18,7 @@ export function planPermissions(plan: PlanDetail, userId: string) {
     const member = plan.response === 'accepted' && !plan.outcome
     const owner = plan.ownerId === userId
     return {
+        uploadPhoto: canUploadPlanPhoto(plan),
         respond: plan.response === 'invited' && !plan.outcome,
         invite: member,
         discuss: member && plan.status === 'draft' && !plan.mealPlace,
@@ -34,6 +35,10 @@ export type PlanGroups = ReturnType<typeof groupPlans>
 
 export function isPlanInProgress(plan: Pick<PlanSummary, 'status' | 'mealAt'>, now = Date.now()) {
     return plan.status === 'confirmed' && !!plan.mealAt && new Date(plan.mealAt).getTime() <= now
+}
+
+export function canUploadPlanPhoto(plan: Pick<PlanDetail, 'response' | 'status' | 'mealAt'>) {
+    return plan.response === 'accepted' && (plan.status === 'completed' || isPlanInProgress(plan))
 }
 
 export function upcoming(plans: PlanGroups) {

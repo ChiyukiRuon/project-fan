@@ -2,6 +2,7 @@ import {
     avatarMaxBytes,
     avatarMaxSide,
     planPhotoMaxBytes,
+    planPhotoOriginalLifetimeMs,
     planPhotoPreviewSide,
     planPhotoThumbnailSide,
 } from '@fan/contracts'
@@ -10,16 +11,16 @@ import sharp from 'sharp'
 import { Failure } from './failure.ts'
 import { imageBaseUrl } from './optional-avatar.ts'
 
+const signatureSeconds = 900
 const previewMaxBytes = 4 * 1024 * 1024
 const thumbnailMaxBytes = 256 * 1024
 export const photoBodyLimit = planPhotoMaxBytes + previewMaxBytes + thumbnailMaxBytes + 64 * 1024
 
 function photoKeys(id: string, extension: string) {
-    const base = 'fan/photos/' + id
     return {
-        original: base + '.' + extension,
-        preview: base + '/preview.jpg',
-        thumbnail: base + '/thumbnail.jpg',
+        original: 'fan/photos/originals/' + id + '.' + extension,
+        preview: 'fan/photos/previews/' + id + '.jpg',
+        thumbnail: 'fan/photos/thumbnails/' + id + '.jpg',
     }
 }
 
@@ -55,12 +56,27 @@ export function configureCos(env: NodeJS.ProcessEnv) {
             ContentDisposition: privatePhoto
                 ? 'inline; filename="photo.' + contentType.slice(6) + '"'
                 : 'inline',
-            CacheControl: privatePhoto ? 'private, max-age=900' : 'max-age=86400',
+            CacheControl: !privatePhoto
+                ? 'max-age=86400'
+                : Key.startsWith('fan/photos/originals/')
+                  ? 'private, no-store'
+                  : 'private, max-age=900',
             ...(privatePhoto && { ACL: 'private' as const }),
         })
     }
-    const signedImage = (Key: string) =>
-        cos.getObjectUrl({ Bucket, Region, Key, Sign: true, Expires: 900 })
+    const signedImage = (Key: string, downloadName?: string, expires = signatureSeconds) =>
+        cos.getObjectUrl({
+            Bucket,
+            Region,
+            Key,
+            Sign: true,
+            Expires: expires,
+            ...(downloadName && {
+                Query: {
+                    'response-content-disposition': 'attachment; filename="' + downloadName + '"',
+                },
+            }),
+        })
     const remove = async (id: string, keys: string[]) => {
         const results = await Promise.allSettled(
             keys.map(async (Key) => cos.deleteObject({ Bucket, Region, Key })),
@@ -85,13 +101,22 @@ export function configureCos(env: NodeJS.ProcessEnv) {
                     throw failure.reason
                 }
             },
-            urls(id: string, extension: string, hasPreviews: boolean) {
+            urls(id: string, extension: string, createdAt: string) {
                 const keys = photoKeys(id, extension)
-                const originalUrl = signedImage(keys.original)
+                const preview = {
+                    thumbnailUrl: signedImage(keys.thumbnail),
+                    url: signedImage(keys.preview),
+                    previewDownloadUrl: signedImage(keys.preview, 'fan-' + id + '.jpg'),
+                }
+                // COS 按天异步清理。原图的两种签名都不能超过上传后的 72 小时。
+                const deadline = new Date(createdAt).getTime() + planPhotoOriginalLifetimeMs
+                const seconds = Math.floor((deadline - Date.now()) / 1000)
+                if (!(seconds > 0)) return preview
+                const expires = Math.min(signatureSeconds, seconds)
                 return {
-                    thumbnailUrl: hasPreviews ? signedImage(keys.thumbnail) : originalUrl,
-                    url: hasPreviews ? signedImage(keys.preview) : originalUrl,
-                    originalUrl,
+                    ...preview,
+                    originalUrl: signedImage(keys.original, undefined, expires),
+                    downloadUrl: signedImage(keys.original, 'fan-' + id + '.' + extension, expires),
                 }
             },
             remove: (id: string, extension: string) =>

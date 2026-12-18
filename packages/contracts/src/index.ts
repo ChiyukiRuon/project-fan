@@ -211,6 +211,7 @@ export interface Profile {
 
 export const avatarMaxBytes = 1024 * 1024
 export const avatarMaxSide = 1024
+export const planPhotoOriginalLifetimeMs = 72 * 60 * 60 * 1000
 export const planPhotoMaxBytes = 32 * 1024 * 1024
 export const planPhotoPreviewSide = 1536
 export const planPhotoThumbnailSide = 256
@@ -228,7 +229,9 @@ export interface MyProfile extends Profile {
 
 export interface PlanPhoto {
     thumbnailUrl: string
-    originalUrl: string
+    previewDownloadUrl: string
+    originalUrl?: string
+    downloadUrl?: string
     id: string
     userId: string
     createdAt: string

@@ -3,7 +3,7 @@ import { Button, Spinner } from '@heroui/react'
 import { Scan } from 'lucide-react'
 import { travelCamera, type travelMap } from '@fan/core'
 import { colors } from '@fan/design-tokens'
-import { useDelayedFlag } from '../../../ui'
+import { ErrorToast, useDelayedFlag } from '../../../ui'
 import { loadMapSdk } from '../../places/amap-sdk'
 import styles from './plan-travel-times.module.css'
 
@@ -114,6 +114,7 @@ export function TravelMap({
             <div ref={host} className={styles.canvas} aria-label="交互式路线地图" />
             <div className={styles.mapControls}>
                 {waiting && <Spinner aria-label="地图加载中" size="sm" />}
+                {view === null && <ErrorToast message="动态地图加载失败，请重试" />}
                 {view === null && (
                     <Button
                         size="sm"
@@ -123,7 +124,7 @@ export function TravelMap({
                             retry((n) => n + 1)
                         }}
                     >
-                        动态地图加载失败，重试
+                        重新加载地图
                     </Button>
                 )}
                 {view && (

@@ -10,12 +10,6 @@
     min-width: 0;
 }
 
-.feedback {
-    padding-inline: var(--sheet-inset);
-    overflow-y: auto;
-    max-height: 25%;
-}
-
 .centered {
     display: grid;
     place-items: center;

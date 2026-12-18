@@ -5,7 +5,7 @@ import type { Client, PlaceClient } from '@fan/client'
 import type { Place, RouteMode, TravelRequest, TravelTime } from '@fan/contracts'
 import { formatDistance, formatRouteDuration, formatTravelDuration } from '@fan/core'
 import { usePlaceSuggestions, useTravelRoutes, useTravelTimes } from '@fan/hooks'
-import { Avatar, ErrorBanner, useDelayedFlag } from '../../../ui'
+import { Avatar, ErrorToast, useDelayedFlag } from '../../../ui'
 import { browserPosition, PlaceField } from '../../places'
 import { TravelMap } from './travel-map'
 import { TravelModePicker } from '../components/travel-mode-picker'
@@ -44,13 +44,12 @@ function TravelPlace({ api, label, value, onChange, children }: TravelPlaceProps
                             {place.address && <span>{place.address}</span>}
                         </Button>
                     ))}
-                    {(loading || status === 'error' || status === 'empty') && (
+                    {status === 'error' && <ErrorToast message="搜索暂不可用，请稍后重试" />}
+                    {(loading || status === 'empty') && (
                         <Typography.Paragraph className={styles.hint} role="status">
-                            {status === 'error'
-                                ? '搜索暂不可用，请稍后重试'
-                                : status === 'empty'
-                                  ? '未找到地点，请补充城市名或在地图上选点'
-                                  : '正在搜索地点…'}
+                            {status === 'empty'
+                                ? '未找到地点，请补充城市名或在地图上选点'
+                                : '正在搜索地点…'}
                         </Typography.Paragraph>
                     )}
                 </div>
@@ -309,8 +308,8 @@ function TravelEditorContent({
                         )}
                     </div>
                     {error ? (
-                        <div className={styles.feedback} role="alert">
-                            <span>{error}</span>
+                        <div className={styles.feedback}>
+                            <ErrorToast message={error} />
                             <Button size="sm" variant="secondary" onPress={travel.retry}>
                                 重试
                             </Button>
@@ -385,7 +384,7 @@ export function PlanTravelTimes({
                     {mine ? '更新行程' : '计算行程'}
                 </Button>
             </div>
-            <ErrorBanner message={syncError} />
+            <ErrorToast message={syncError} />
             {times.map((item) => {
                 const { label, Icon } = travelModes[item.mode]
                 const name = item.userId === userId ? '我' : item.displayName

@@ -4,7 +4,15 @@ import { ImagePlus, Minus, Plus, Undo2 } from 'lucide-react'
 import type { MyProfile } from '@fan/contracts'
 import { avatarFrame, type AvatarImage, type AvatarCrop } from '@fan/core'
 import { useProfileEditor, type WorkspaceState } from '@fan/hooks'
-import { Avatar, ModalBody, ModalFooter, ModalSheet, TextField, useDelayedFlag } from '../../ui'
+import {
+    Avatar,
+    ErrorToast,
+    ModalBody,
+    ModalFooter,
+    ModalSheet,
+    TextField,
+    useDelayedFlag,
+} from '../../ui'
 import { loadImage } from '../../ui/load-image'
 import styles from './profile-editor.module.css'
 
@@ -171,11 +179,7 @@ export function ProfileEditor({
                         maxLength={128}
                         autoComplete="nickname"
                     />
-                    {editor.error && (
-                        <p role="alert" className={styles.error}>
-                            {editor.error}
-                        </p>
-                    )}
+                    <ErrorToast message={editor.error} />
                 </ModalBody>
                 <ModalFooter>
                     <Button type="button" variant="ghost" onPress={close}>

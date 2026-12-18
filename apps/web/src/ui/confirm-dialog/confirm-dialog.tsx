@@ -1,7 +1,7 @@
 import { Button, Typography } from '@heroui/react'
 import { useState } from 'react'
 import type { ConfirmRequest } from '@fan/core'
-import { ErrorBanner } from '../error-banner/error-banner'
+import { ErrorToast } from '../error-toast'
 import { ModalBody, ModalFooter, ModalSheet } from '../modal-sheet/modal-sheet'
 import { useDelayedFlag } from '../use-delayed-flag'
 import styles from './confirm-dialog.module.css'
@@ -55,7 +55,7 @@ export function ConfirmDialog({
                 <Typography.Paragraph className={styles.description}>
                     {request.description}
                 </Typography.Paragraph>
-                {error && <ErrorBanner message={error} />}
+                {error && <ErrorToast message={error} />}
             </ModalBody>
             <ModalFooter>
                 <div className={styles.actions}>

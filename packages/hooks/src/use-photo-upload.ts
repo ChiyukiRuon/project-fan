@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { getErrorText } from '@fan/core'
+import { uploadPhotoBatch } from './photo-batch.ts'
 
 export type UploadPlanPhoto = (id: string, photo: FormData) => Promise<void>
 
-export function usePhotoUpload(id: string, upload: UploadPlanPhoto) {
+export function usePhotoUpload(
+    id: string,
+    upload: UploadPlanPhoto,
+    onError: (message: string) => void,
+) {
     const lock = useRef(false)
     const [saving, setSaving] = useState(false)
-    const [error, setError] = useState('')
     const [uploaded, setUploaded] = useState(false)
 
     useEffect(() => {
@@ -15,39 +18,31 @@ export function usePhotoUpload(id: string, upload: UploadPlanPhoto) {
         return () => clearTimeout(timer)
     }, [uploaded])
 
-    async function select(
-        pick: () => Promise<{ data: FormData; release?: () => Promise<void> } | null>,
+    async function select<T>(
+        pick: () => Promise<readonly T[]>,
+        prepare: (item: T) => Promise<FormData>,
+        release?: (item: T) => Promise<void>,
     ) {
         if (lock.current) return
         lock.current = true
         setSaving(true)
-        setError('')
         setUploaded(false)
         try {
-            let image
-            try {
-                image = await pick()
-            } catch (error) {
-                setError(
-                    error instanceof Error && error.message === 'photo_too_large'
-                        ? getErrorText(error)
-                        : '无法读取照片，请重新选择',
-                )
-                return
-            }
-            if (!image) return
-            try {
-                await upload(id, image.data)
-                setUploaded(true)
-            } finally {
-                await image.release?.().catch(() => undefined)
-            }
-        } catch (error) {
-            setError(getErrorText(error))
+            const items = await pick()
+            const result = await uploadPhotoBatch(
+                items,
+                prepare,
+                (data) => upload(id, data),
+                release,
+            )
+            if (result.message) onError(result.message)
+            else if (result.uploaded) setUploaded(true)
+        } catch {
+            onError('无法选择照片，请重试')
         } finally {
             lock.current = false
             setSaving(false)
         }
     }
-    return { select, saving, error, uploaded }
+    return { select, saving, uploaded }
 }

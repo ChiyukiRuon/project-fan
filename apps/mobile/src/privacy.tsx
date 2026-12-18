@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Linking, Text, View } from 'react-native'
-import { Checkbox, PressableFeedback } from 'heroui-native'
+import { Checkbox, PressableFeedback, useToast } from 'heroui-native'
 import { PRIVACY_SECTIONS, PRIVACY_SUMMARY, PRIVACY_VERSION } from '@fan/core'
 import { colors, radius } from '@fan/design-tokens'
 import { Action, Panel, Sheet, styles } from './ui'
 
 export function PrivacyPolicy() {
-    const [failed, setFailed] = useState(false)
+    const { toast } = useToast()
     return (
         <>
             <Text style={styles.muted}>更新日期 {PRIVACY_VERSION}</Text>
@@ -20,16 +20,17 @@ export function PrivacyPolicy() {
                         <PressableFeedback
                             accessibilityRole="link"
                             onPress={() =>
-                                void Linking.openURL(link.url).catch(() => setFailed(true))
+                                void Linking.openURL(link.url).catch(() =>
+                                    toast.show({
+                                        variant: 'danger',
+                                        label: '无法打开链接，请稍后重试',
+                                        placement: 'top',
+                                    }),
+                                )
                             }
                         >
                             <Text style={styles.accent}>《{link.label}》</Text>
                         </PressableFeedback>
-                    )}
-                    {link && failed && (
-                        <Text selectable style={styles.error}>
-                            无法打开链接，请复制到浏览器访问 {link.url}
-                        </Text>
                     )}
                 </Panel>
             ))}

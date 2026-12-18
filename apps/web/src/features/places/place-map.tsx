@@ -7,6 +7,7 @@ import type { Coordinates, Place } from '@fan/contracts'
 import { projectToStaticMap } from '@fan/core'
 import type { StaticMapPosition } from '@fan/core'
 import { useStaticMap } from '@fan/hooks'
+import { ErrorToast } from '../../ui'
 import { loadMapSdk, readPoint } from './amap-sdk'
 import styles from './place-map.module.css'
 
@@ -335,7 +336,14 @@ function StaticMap({
                 </>
             ) : (
                 <p className={styles.fallback}>
-                    {image === null ? '地图暂不可用' : <Spinner aria-label="地图加载中" />}
+                    {image === null ? (
+                        <>
+                            <ErrorToast message="地图暂不可用，请稍后重试" />
+                            请从列表中选择地点
+                        </>
+                    ) : (
+                        <Spinner aria-label="地图加载中" />
+                    )}
                 </p>
             )}
         </div>

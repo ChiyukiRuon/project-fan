@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { isPlanInProgress } from '@fan/core'
+import { canUploadPlanPhoto } from '@fan/core'
 import type { CreatePlan, MyPlans, PlanStatus } from '@fan/contracts'
 import { readPlanPhoto, type PhotoStorage } from '../../shared/images.ts'
 import type { Sql } from '../../db.ts'
@@ -63,7 +63,8 @@ export async function list(sql: Sql, user: string, includeParticipants: boolean)
             continue
         }
         if (owned) result.created.push(plan)
-        if (plan.outcome === 'completed') result.past.push(plan)
+        if (plan.outcome === 'completed' || (!owned && plan.outcome === 'cancelled'))
+            result.past.push(plan)
         else if (!owned) result.joined.push(plan)
     }
     return result
@@ -78,15 +79,17 @@ export async function uploadPhoto(
     storage?: PhotoStorage,
 ) {
     async function check(sql: Sql, user: string) {
-        const plan = await requireActiveMember(sql, user, id)
-        if (!isPlanInProgress(plan)) throw new Failure(409, 'plan_not_started')
+        const plan = await planFor(sql, user, id)
+        if (plan.response !== 'accepted') throw new Failure(403, 'accept_first')
+        if (plan.status === 'archived') throw new Failure(409, 'plan_archived')
+        if (plan.status === 'cancelled') throw new Failure(409, 'plan_cancelled')
+        if (!canUploadPlanPhoto(plan)) throw new Failure(409, 'plan_not_started')
     }
     await withMember(check)
     if (!storage) throw new Failure(503, 'photo_unavailable')
     const files = await readPlanPhoto(data)
     const { extension } = files
     const photoId = randomUUID()
-    const urls = storage.urls(photoId, extension, true)
     try {
         await storage.save(photoId, files)
     } catch {
@@ -94,11 +97,11 @@ export async function uploadPhoto(
     }
     // 不在事务中等待 COS。写入前重新核对会话、成员和饭局时间。
     try {
-        const photo = await withMember(async (sql, user) => {
+        return await withMember(async (sql, user) => {
             await check(sql, user)
-            return repository.insertPhoto(sql, id, user, photoId, extension)
+            const photo = await repository.insertPhoto(sql, id, user, photoId, extension)
+            return { ...photo, ...storage.urls(photo.id, extension, photo.createdAt) }
         })
-        return { ...photo, ...urls }
     } catch (error) {
         await storage.remove(photoId, extension)
         throw error
@@ -114,9 +117,9 @@ export async function detail(sql: Sql, user: string, id: string, storage?: Photo
     const detail = { ...plan, options, members, history }
     if (!storage) return detail
     const rows = await repository.photosFor(sql, id)
-    const photos = rows.map(({ extension, hasPreviews, ...photo }) => ({
+    const photos = rows.map(({ extension, ...photo }) => ({
         ...photo,
-        ...storage.urls(photo.id, extension, hasPreviews),
+        ...storage.urls(photo.id, extension, photo.createdAt),
     }))
     return { ...detail, photos }
 }

@@ -4,7 +4,17 @@ import { Checkbox, PressableFeedback, Spinner } from 'heroui-native'
 import type { InviteLink, PlanDetail, Profile } from '@fan/contracts'
 import { getErrorText, getInvitableFriends, planPermissions } from '@fan/core'
 import { useFriendPicker, type WorkspaceState } from '@fan/hooks'
-import { Action, CopyAction, Field, Panel, Portrait, Sheet, styles, useDelayedFlag } from './ui'
+import {
+    ErrorToast,
+    Action,
+    CopyAction,
+    Field,
+    Panel,
+    Portrait,
+    Sheet,
+    styles,
+    useDelayedFlag,
+} from './ui'
 
 function Selection({ picker }: { picker: ReturnType<typeof useFriendPicker> }) {
     const { ids, query, setQuery, results, toggleFriend } = picker
@@ -117,7 +127,7 @@ function ShareLink({
                 }}
             >
                 {loading && <Spinner />}
-                {!!error && <Text style={styles.error}>{error}</Text>}
+                {!!error && <ErrorToast message={error} />}
                 {!link && (reset || error) ? (
                     <>
                         {reset && <Text style={styles.muted}>所有旧链接和二维码已失效。</Text>}

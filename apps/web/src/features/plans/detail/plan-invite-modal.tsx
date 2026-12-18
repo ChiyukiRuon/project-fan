@@ -15,7 +15,7 @@ import { Check, Copy, Link2, QrCode, RotateCcw, Users } from 'lucide-react'
 import type { Client } from '@fan/client'
 import type { InviteLink, PlanDetail, Profile } from '@fan/contracts'
 import { filterFriends, getErrorText, getInvitableFriends } from '@fan/core'
-import { Avatar, ConfirmDialog, ErrorBanner, ModalBody, ModalFooter, ModalSheet } from '../../../ui'
+import { Avatar, ConfirmDialog, ErrorToast, ModalBody, ModalFooter, ModalSheet } from '../../../ui'
 import styles from './plan-modals.module.css'
 
 export interface PlanInviteModalProps {
@@ -218,7 +218,7 @@ function PlanInviteContent({
                         )}
                     </Tabs.Panel>
                     <Tabs.Panel id="share" className={styles.sharePanel}>
-                        <ErrorBanner message={shareError} />
+                        <ErrorToast message={shareError} />
 
                         {shareLoading ? (
                             <div className={styles.shareLoading}>

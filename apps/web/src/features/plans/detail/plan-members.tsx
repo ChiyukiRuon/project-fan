@@ -13,7 +13,7 @@ import {
 } from '@fan/core'
 import { memberResponseTones } from '@fan/design-tokens'
 import { useTravelTimes } from '@fan/hooks'
-import { Avatar, ConfirmDialog, ErrorBanner } from '../../../ui'
+import { Avatar, ConfirmDialog, ErrorToast } from '../../../ui'
 import { travelModes } from '../components/travel-modes'
 import { TravelEditor } from './plan-travel-times'
 import styles from './plan-members.module.css'
@@ -132,11 +132,7 @@ function MembersCard({
                 </Chip>
             </div>
 
-            {syncError && (
-                <div className={styles.errorWrap}>
-                    <ErrorBanner message={syncError} />
-                </div>
-            )}
+            <ErrorToast message={syncError} />
 
             <div className={styles.list}>
                 {sortedMembers.map((member) => {

@@ -13,7 +13,7 @@ import type { PlaceClient } from '@fan/client'
 import type { Coordinates, Place } from '@fan/contracts'
 import { distanceMeters, formatDistance, getErrorText } from '@fan/core'
 import { usePlacePicker } from '@fan/hooks'
-import { ModalBody, ModalFooter, ModalSheet, TextField } from '../../ui'
+import { ErrorToast, ModalBody, ModalFooter, ModalSheet, TextField } from '../../ui'
 import { CityPicker } from './city-picker'
 import { PlaceMap } from './place-map'
 import styles from './place-field.module.css'
@@ -121,7 +121,7 @@ export function PlaceField({ api, label, value, onChange, compact, children }: P
                 : city
                   ? city.name
                   : noRegion
-                    ? '无法定位，请选择城市'
+                    ? '请选择城市'
                     : areaLabel,
         area: areaLabel,
         point: '地图选点及周边地点',
@@ -133,13 +133,14 @@ export function PlaceField({ api, label, value, onChange, compact, children }: P
             : status === 'empty'
               ? '找不到相关地点'
               : status === 'error'
-                ? getErrorText(error)
+                ? null
                 : !places.length && !noRegion
                   ? '轻点地图可直接选点'
                   : null
 
     return (
         <div className={compact ? styles.travelPair : styles.pair}>
+            {status === 'error' && <ErrorToast message={getErrorText(error)} />}
             <TextField
                 label={label}
                 maxLength={160}
@@ -167,6 +168,7 @@ export function PlaceField({ api, label, value, onChange, compact, children }: P
             </Button>
             {children}
 
+            {open && noRegion && <ErrorToast message="无法定位，请选择城市" />}
             <ModalSheet title="地图选点" open={open} size="xl" onClose={closePicker}>
                 <ModalBody>
                     <Form
@@ -265,7 +267,7 @@ export function PlaceField({ api, label, value, onChange, compact, children }: P
                                     <EmptyState className={styles.status} role="status">
                                         {status === 'loading' && <Spinner aria-label="搜索中" />}
                                         {status === 'empty' && <p>找不到相关地点</p>}
-                                        {status === 'error' && <p>{getErrorText(error)}</p>}
+
                                         {status === 'idle' && !selected && !noRegion && (
                                             <>
                                                 <MapPin size={24} />

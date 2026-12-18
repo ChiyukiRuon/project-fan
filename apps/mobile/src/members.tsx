@@ -15,7 +15,7 @@ import { useTravelTimes, type WorkspaceState } from '@fan/hooks'
 import { modes } from './account'
 import { mobileTravel, type MobileTravel } from './travel'
 import { TravelEditor } from './travel-editor'
-import { Action, Panel, Portrait, Sheet, styles } from './ui'
+import { ErrorToast, Action, Panel, Portrait, Sheet, styles } from './ui'
 
 type Props = { workspace: WorkspaceState; plan: PlanDetail; onInvite?: () => void }
 type Travel = ReturnType<typeof useTravelTimes> & { target: MobileTravel }
@@ -58,7 +58,7 @@ function MemberList({ workspace: w, plan, travel, onInvite }: { travel?: Travel 
                     </Button>
                 )}
             </Card.Header>
-            {!!travel?.syncError && <Text style={styles.error}>{travel.syncError}</Text>}
+            {!!travel?.syncError && <ErrorToast message={travel.syncError} />}
             {list.map((member) => {
                 const mine = member.userId === me
                 const canEditTravel = mine && !!travel

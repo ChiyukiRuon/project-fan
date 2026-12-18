@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { canUploadPlanPhoto } from '@fan/core'
 import type { Client } from '@fan/client'
 import type { PlanAction, PlanDetail } from '@fan/contracts'
 import { pollPlan, usePlanProgress } from './use-plan-progress.ts'
@@ -12,9 +13,11 @@ export function usePlanDetail(
 ) {
     const [detail, setDetail] = useState<PlanDetail>()
     const renewAt = useRef(0)
-    const active = usePlanProgress(detail)
+    usePlanProgress(detail)
+    const canUpload = !!detail && canUploadPlanPhoto(detail)
     useEffect(() => {
-        if (!detail || detail.response !== 'accepted' || (!active && !detail.photos?.length)) return
+        if (!detail || detail.response !== 'accepted' || (!canUpload && !detail.photos?.length))
+            return
         return pollPlan(
             () => api.detail(detail.id),
             (latest) => {
@@ -29,9 +32,9 @@ export function usePlanDetail(
                 setDetail((current) => (current === detail ? latest : current))
             },
             onSessionExpired,
-            active ? 15000 : photoRenewalMs,
+            canUpload ? 15000 : photoRenewalMs,
         )
-    }, [active, api, detail, onSessionExpired])
+    }, [canUpload, api, detail, onSessionExpired])
 
     const uploadPlanPhoto = useCallback(
         async (id: string, data: FormData) => {

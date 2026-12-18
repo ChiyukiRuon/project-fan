@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, Card, Spinner, Typography } from '@heroui/react'
 import { LogIn } from 'lucide-react'
 import type { LoginProviderInfo } from '@fan/contracts'
-import { ErrorBanner, useDelayedFlag } from '../../ui'
+import { ErrorToast, useDelayedFlag } from '../../ui'
 import { PrivacyConsent } from './privacy-page'
 import styles from './login-page.module.css'
 
@@ -41,7 +41,7 @@ export function LoginPage({ busy, error, hasInvitation, onLogin, providers }: Lo
                     </Typography.Paragraph>
                 </header>
 
-                {error && <ErrorBanner message={error} />}
+                {error && <ErrorToast message={error} />}
                 {providers.map(({ id, name }) => (
                     <Button
                         key={id}

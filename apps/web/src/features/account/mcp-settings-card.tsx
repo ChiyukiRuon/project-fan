@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, Description, Label, Spinner, Switch } from '@heroui/react'
+import { Button, Card, Description, Label, Spinner, Switch, toast } from '@heroui/react'
 import { Check, Copy, Eye, EyeOff } from 'lucide-react'
 import type { Client } from '@fan/client'
 import { mcpPath, type McpSettings } from '@fan/contracts'
 import { getErrorText } from '@fan/core'
-import { ErrorBanner, useDelayedFlag } from '../../ui'
+import { ErrorToast, useDelayedFlag } from '../../ui'
 import styles from './mcp-settings-card.module.css'
 
 const settingsCache = new WeakMap<object, McpSettings>()
@@ -78,7 +78,7 @@ export function McpSettingsCard({ api, onSessionExpired }: McpSettingsProps) {
         <Card variant="secondary" className={styles.card}>
             {failed ? (
                 <div className={styles.row}>
-                    <span role="alert">无法加载 MCP 设置</span>
+                    <ErrorToast message="无法加载 MCP 设置" />
                     <Button size="sm" variant="secondary" onPress={() => setRetry(retry + 1)}>
                         重试
                     </Button>
@@ -119,7 +119,7 @@ export function McpSettingsCard({ api, onSessionExpired }: McpSettingsProps) {
                             </Description>
                         )}
                     </Switch>
-                    {toggleError && <ErrorBanner message={toggleError} />}
+                    {toggleError && <ErrorToast message={toggleError} />}
                     {settings?.enabled && (
                         <>
                             <McpField
@@ -145,7 +145,7 @@ function McpField({
     sensitive?: boolean
 }) {
     const [visible, setVisible] = useState(false)
-    const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+    const [copyState, setCopyState] = useState<'idle' | 'copied'>('idle')
     const copied = copyState === 'copied'
     useEffect(() => {
         setVisible(false)
@@ -163,7 +163,7 @@ function McpField({
             await navigator.clipboard.writeText(value)
             setCopyState('copied')
         } catch {
-            setCopyState('failed')
+            toast.danger('复制失败，请手动复制')
         }
     }
 
@@ -197,11 +197,6 @@ function McpField({
                     {copied ? <Check size={16} color="var(--accent)" /> : <Copy size={16} />}
                 </Button>
             </div>
-            {copyState === 'failed' && (
-                <span role="alert" className={styles.hint}>
-                    复制失败。
-                </span>
-            )}
         </div>
     )
 }

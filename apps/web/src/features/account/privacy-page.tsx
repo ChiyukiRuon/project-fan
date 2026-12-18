@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Button, Card, Checkbox, Label, Link, Typography } from '@heroui/react'
+import { Button, Card, Checkbox, Label, Link, toast, Typography } from '@heroui/react'
 import { PRIVACY_SECTIONS, PRIVACY_SUMMARY, PRIVACY_VERSION } from '@fan/core'
-import { ErrorBanner, ModalBody, ModalSheet } from '../../ui'
+import { ModalBody, ModalSheet } from '../../ui'
 import styles from './privacy-page.module.css'
 
 function PrivacyPolicy() {
@@ -33,18 +33,20 @@ export function PrivacyPage({
     onAccept?: () => void
     onLogout?: () => Promise<void>
 }) {
-    const [failed, setFailed] = useState(false)
     return (
         <main className={styles.page}>
             <Card className={styles.card}>
                 <Typography.Heading level={1}>饭计划隐私政策</Typography.Heading>
                 <PrivacyPolicy />
-                {failed && <ErrorBanner message="退出失败，请检查网络后重试" />}
                 {onAccept ? (
                     <div className={styles.actions}>
                         <Button
                             variant="ghost"
-                            onPress={() => void onLogout?.().catch(() => setFailed(true))}
+                            onPress={() =>
+                                void onLogout?.().catch(() =>
+                                    toast.danger('退出失败，请检查网络后重试'),
+                                )
+                            }
                         >
                             退出饭计划
                         </Button>

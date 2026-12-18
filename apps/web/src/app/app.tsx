@@ -2,7 +2,7 @@ import { Button, Spinner } from '@heroui/react'
 import { LogIn, RefreshCw } from 'lucide-react'
 import { NAV_TABS } from '@fan/core'
 import { AppShell, PageHeader } from '../layout'
-import { EmptyState, ErrorBanner } from '../ui'
+import { EmptyState, ErrorToast } from '../ui'
 import { LoginPage, PrivacyPage } from '../features/account'
 import { FriendsView } from '../features/friends'
 import { PlansView } from '../features/plans'
@@ -72,7 +72,7 @@ function WorkspaceScreen() {
                 />
             }
         >
-            {!dialog && error && <ErrorBanner message={error} />}
+            {!dialog && error && <ErrorToast message={error} />}
 
             {plans && groups ? (
                 page === 'friends' ? (
@@ -99,7 +99,7 @@ function WorkspaceScreen() {
             ) : (
                 <EmptyState
                     icon={<RefreshCw size={24} />}
-                    title="未能加载工作区"
+                    title="请重新加载工作区"
                     action={<Button onPress={() => void run(refresh)}>重新加载</Button>}
                 />
             )}
@@ -121,12 +121,14 @@ export function App() {
         )
     if (session.unavailable)
         return (
-            <EmptyState
-                icon={<LogIn size={24} />}
-                title="无法获取登录状态"
-                description="请检查网络和 API 服务后重试。"
-                action={<Button onPress={() => location.reload()}>重新加载</Button>}
-            />
+            <>
+                <ErrorToast message="无法获取登录状态，请检查网络后重试" />
+                <EmptyState
+                    icon={<LogIn size={24} />}
+                    title="请重新加载饭计划"
+                    action={<Button onPress={() => location.reload()}>重新加载</Button>}
+                />
+            </>
         )
     if (session.pending)
         return (

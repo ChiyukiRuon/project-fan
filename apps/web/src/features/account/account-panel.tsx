@@ -3,7 +3,7 @@ import { Button, Card, Link, Spinner, Typography } from '@heroui/react'
 import { LogOut, Pencil } from 'lucide-react'
 import type { AccountViewProps } from '@fan/core'
 import type { WorkspaceState } from '@fan/hooks'
-import { Avatar, ModalBody, ModalFooter, useDelayedFlag } from '../../ui'
+import { Avatar, ErrorToast, ModalBody, ModalFooter, useDelayedFlag } from '../../ui'
 import { TravelModePicker } from '../plans/components/travel-mode-picker'
 import { McpSettingsCard, type McpSettingsProps } from './mcp-settings-card'
 import { ProfileEditor } from './profile-editor'
@@ -106,11 +106,7 @@ export function AccountPanel({
                             disabled={showSaving}
                             onChange={routePreference.save}
                         />
-                        {routePreference.error && (
-                            <Typography.Paragraph role="alert" className={styles.preferenceError}>
-                                {routePreference.error}
-                            </Typography.Paragraph>
-                        )}
+                        <ErrorToast message={routePreference.error} />
                     </Card>
                 )}
                 {profile && <McpSettingsCard api={api} onSessionExpired={onSessionExpired} />}

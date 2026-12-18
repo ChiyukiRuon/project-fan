@@ -11,7 +11,16 @@ import { NotificationPanel } from './notification-settings'
 import { AboutLink } from './about'
 import { apiBaseUrl } from './session'
 import { ProfileEditor } from './profile-editor'
-import { Action, CopyAction, Panel, Portrait, styles, useCopyText, useDelayedFlag } from './ui'
+import {
+    ErrorToast,
+    Action,
+    CopyAction,
+    Panel,
+    Portrait,
+    styles,
+    useCopyText,
+    useDelayedFlag,
+} from './ui'
 
 export const modes = {
     walking: { label: '步行', Icon: Footprints },
@@ -179,7 +188,7 @@ function McpPanel({ api, expired }: { api: WorkspaceState['api']; expired: () =>
                     ) : null}
                 </View>
             </View>
-            {!!error && <Text style={styles.error}>{error}</Text>}
+            {!!error && <ErrorToast message={error} />}
             {settings?.enabled ? (
                 <>
                     <Text style={styles.muted}>关闭后 Token 立即失效。</Text>
@@ -274,9 +283,7 @@ export function Account({
                     change={routePreference.save}
                     saving={routePreference.saving}
                 />
-                {!!routePreference.error && (
-                    <Text style={styles.error}>{routePreference.error}</Text>
-                )}
+                {!!routePreference.error && <ErrorToast message={routePreference.error} />}
             </Panel>
             <PushControl push={push} />
             <NotificationPanel settings={push.settings} />

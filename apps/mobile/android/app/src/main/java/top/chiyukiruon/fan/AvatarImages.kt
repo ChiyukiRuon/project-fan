@@ -1,6 +1,9 @@
 package top.chiyukiruon.fan
 
 import android.content.ContentResolver
+import android.content.ContentValues
+import android.os.Build
+import android.provider.MediaStore
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -11,6 +14,8 @@ import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
@@ -24,7 +29,7 @@ internal object AvatarImages {
   }
 
   private fun process(promise: Promise, task: () -> Any) {
-    thread(name = "FanAvatar") {
+    thread(name = "FanImage") {
       try {
         promise.resolve(task())
       } catch (error: Exception) {
@@ -33,10 +38,20 @@ internal object AvatarImages {
     }
   }
 
+  private val selections = ConcurrentHashMap<String, Uri>()
   private val temporaryPhotos = ConcurrentHashMap<String, File>()
 
-  fun releasePlanPhoto(preview: String) {
-    temporaryPhotos.remove(preview)?.deleteRecursively()
+  fun selected(uris: List<Uri>) = Arguments.createArray().apply {
+    for (uri in uris) {
+      val id = java.util.UUID.randomUUID().toString()
+      selections[id] = uri
+      pushString(id)
+    }
+  }
+
+  fun releasePlanPhoto(id: String) {
+    selections.remove(id)
+    temporaryPhotos.remove(id)?.deleteRecursively()
   }
 
   private fun save(image: Bitmap, directory: File, name: String): String {
@@ -45,31 +60,29 @@ internal object AvatarImages {
     return Uri.fromFile(file).toString()
   }
 
-  fun read(resolver: ContentResolver, cacheDir: File, uri: Uri, original: Boolean, promise: Promise) = process(promise) {
-    val result = Arguments.createMap()
+  fun readAvatar(resolver: ContentResolver, uri: Uri, promise: Promise) = process(promise) {
     val image = thumbnail(resolver, uri)
-    if (original) {
-      val directory = File(cacheDir, "plan-" + java.util.UUID.randomUUID())
-      check(directory.mkdir())
-      try {
-        val preview = save(image, directory, "preview.jpg")
-        val longest = maxOf(256, image.width, image.height)
-        val small = Bitmap.createScaledBitmap(image, maxOf(1, image.width * 256 / longest),
-            maxOf(1, image.height * 256 / longest), true)
-        result.putString("uri", uri.toString())
-        result.putString("preview", preview)
-        result.putString("thumbnail", save(small, directory, "thumbnail.jpg"))
-        temporaryPhotos[preview] = directory
-      } catch (error: Exception) {
-        directory.deleteRecursively()
-        throw error
-      }
-    } else {
-      result.putString("uri", jpeg(image))
-      result.putInt("width", image.width)
-      result.putInt("height", image.height)
+    Arguments.createMap().apply {
+      putString("uri", jpeg(image))
+      putInt("width", image.width)
+      putInt("height", image.height)
     }
-    result
+  }
+
+  fun preparePlanPhoto(resolver: ContentResolver, cacheDir: File, id: String, promise: Promise) = process(promise) {
+    val uri = requireNotNull(selections.remove(id))
+    val image = thumbnail(resolver, uri)
+    val directory = File(cacheDir, "plan-$id")
+    check(directory.mkdir())
+    temporaryPhotos[id] = directory
+    val longest = maxOf(256, image.width, image.height)
+    val small = Bitmap.createScaledBitmap(image, maxOf(1, image.width * 256 / longest),
+        maxOf(1, image.height * 256 / longest), true)
+    Arguments.createMap().apply {
+      putString("uri", uri.toString())
+      putString("preview", save(image, directory, "preview.jpg"))
+      putString("thumbnail", save(small, directory, "thumbnail.jpg"))
+    }
   }
 
   private fun thumbnail(resolver: ContentResolver, uri: Uri): Bitmap {
@@ -101,6 +114,42 @@ internal object AvatarImages {
       if (orientation in listOf(2, 4, 5, 7)) postScale(-1f, 1f)
     }
     return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+  }
+
+  fun savePlanPhoto(resolver: ContentResolver, url: String, promise: Promise) = process(promise) {
+    check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+    val connection = URL(url).openConnection() as HttpsURLConnection
+    try {
+      connection.connectTimeout = 15000
+      connection.readTimeout = 30000
+      connection.instanceFollowRedirects = false
+      check(connection.responseCode == 200)
+      val mime = connection.contentType.substringBefore(';')
+      check(mime.startsWith("image/"))
+      val name = requireNotNull(Uri.parse(url).lastPathSegment)
+      val values = ContentValues().apply {
+        put(MediaStore.Images.Media.DISPLAY_NAME, "fan-$name")
+        put(MediaStore.Images.Media.MIME_TYPE, mime)
+        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Fan")
+        put(MediaStore.Images.Media.IS_PENDING, 1)
+      }
+      val uri = requireNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+      try {
+        val bytes = connection.inputStream.use { input ->
+          requireNotNull(resolver.openOutputStream(uri)).use { output -> input.copyTo(output) }
+        }
+        check(bytes > 0 && (connection.contentLengthLong < 0 || connection.contentLengthLong == bytes))
+        values.clear()
+        values.put(MediaStore.Images.Media.IS_PENDING, 0)
+        check(resolver.update(uri, values, null, null) == 1)
+        true
+      } catch (error: Exception) {
+        resolver.delete(uri, null, null)
+        throw error
+      }
+    } finally {
+      connection.disconnect()
+    }
   }
 
   fun crop(uri: String, x: Int, y: Int, size: Int, side: Int, promise: Promise) = process(promise) {

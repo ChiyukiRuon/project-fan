@@ -11,3 +11,4 @@ export { useWorkspace, type WorkspaceAdapter, type WorkspaceState } from './use-
 export { useTravelRoutes } from './use-travel-routes.ts'
 export { usePhotoUpload, type UploadPlanPhoto } from './use-photo-upload.ts'
 export { useProfileEditor } from './use-profile-editor.ts'
+export { usePhotoGallery } from './use-photo-gallery.ts'

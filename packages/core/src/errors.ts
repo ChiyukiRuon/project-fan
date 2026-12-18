@@ -7,6 +7,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
     photo_unavailable: '饭局照片上传服务暂不可用',
     photo_upload_failed: '照片上传失败，请稍后重试',
     plan_not_started: '饭局尚未开始',
+    plan_archived: '饭局已归档，可查看和保存已有照片',
+    plan_cancelled: '饭局已取消，可查看和保存已有照片',
     invalid_avatar: '头像格式无效，请重新选择图片',
     avatar_unavailable: '头像上传服务暂不可用',
     avatar_upload_failed: '头像上传失败，请稍后重试',

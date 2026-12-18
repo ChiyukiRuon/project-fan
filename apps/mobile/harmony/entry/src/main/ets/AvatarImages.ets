@@ -1,5 +1,7 @@
 import { util } from '@kit.ArkTS'
-import { fileIo } from '@kit.CoreFileKit'
+import { common } from '@kit.AbilityKit'
+import { fileIo, fileUri } from '@kit.CoreFileKit'
+import { http } from '@kit.NetworkKit'
 import { image } from '@kit.ImageKit'
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
 
@@ -59,13 +61,13 @@ async function saveJpeg(pixels: image.PixelMap, path: string): Promise<void> {
     }
 }
 
-async function selectPhoto(): Promise<string | null> {
+async function selectPhotos(limit: number): Promise<string[]> {
     const picker = new photoAccessHelper.PhotoViewPicker()
     const result = await picker.select({
         MIMEType: photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE,
-        maxSelectNumber: 1,
+        maxSelectNumber: limit,
     })
-    return result.photoUris.length ? result.photoUris[0] : null
+    return result.photoUris
 }
 
 export interface PlanPhotoFile {
@@ -74,16 +76,30 @@ export interface PlanPhotoFile {
     thumbnail: string
 }
 
-const temporaryPhotos = new Map<string, string>()
+const selections = new Map<string, string>()
 
-export async function releasePlanPhoto(preview: string): Promise<void> {
-    const dir = temporaryPhotos.get(preview)
-    if (dir && temporaryPhotos.delete(preview)) await fileIo.rmdir(dir)
+export async function pickPlanPhotos(): Promise<string[]> {
+    const ids: string[] = []
+    for (const uri of await selectPhotos(500)) {
+        const id = util.generateRandomUUID()
+        selections.set(id, uri)
+        ids.push(id)
+    }
+    return ids
 }
 
-export async function pickPlanPhoto(cacheDir: string): Promise<PlanPhotoFile | null> {
-    const uri = await selectPhoto()
-    if (!uri) return null
+const temporaryPhotos = new Map<string, string>()
+
+export async function releasePlanPhoto(id: string): Promise<void> {
+    selections.delete(id)
+    const dir = temporaryPhotos.get(id)
+    if (dir && temporaryPhotos.delete(id)) await fileIo.rmdir(dir)
+}
+
+export async function preparePlanPhoto(cacheDir: string, id: string): Promise<PlanPhotoFile> {
+    const uri = selections.get(id)
+    selections.delete(id)
+    if (!uri) throw new Error('image_failed')
     // RNOH 表单上传需要本地文件路径，三份文件在上传结束后一起清理。
     const dir = cacheDir + '/plan-' + util.generateRandomUUID()
     const files: PlanPhotoFile = {
@@ -109,7 +125,7 @@ export async function pickPlanPhoto(cacheDir: string): Promise<PlanPhotoFile | n
         } finally {
             await pixels.release()
         }
-        temporaryPhotos.set(files.preview, dir)
+        temporaryPhotos.set(id, dir)
         return files
     } catch (error) {
         await fileIo.rmdir(dir)
@@ -117,8 +133,55 @@ export async function pickPlanPhoto(cacheDir: string): Promise<PlanPhotoFile | n
     }
 }
 
+export async function savePlanPhoto(context: common.UIAbilityContext, url: string): Promise<boolean> {
+    const path = url.split('?')[0]
+    const extension = path.slice(path.lastIndexOf('.') + 1)
+    if (!url.startsWith('https://') || !['jpg', 'png', 'gif', 'webp', 'heic', 'heif', 'avif'].includes(extension)) {
+        throw new Error('invalid_photo')
+    }
+    const temp = context.cacheDir + '/fan-' + util.generateRandomUUID() + '.' + extension
+    const request = http.createHttp()
+    try {
+        const response = await request.request(url, {
+            expectDataType: http.HttpDataType.ARRAY_BUFFER,
+            maxLimit: 32 * 1024 * 1024,
+            usingCache: false,
+        })
+        if (response.responseCode !== 200 || !(response.result instanceof ArrayBuffer)) {
+            throw new Error('download_failed')
+        }
+        const file = await fileIo.open(temp, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE)
+        try {
+            const written = await fileIo.write(file.fd, response.result)
+            if (written !== response.result.byteLength) throw new Error('write_failed')
+            const helper = photoAccessHelper.getPhotoAccessHelper(context)
+            try {
+                const targets = await helper.showAssetsCreationDialog([fileUri.getUriFromPath(temp)], [{
+                    photoType: photoAccessHelper.PhotoType.IMAGE,
+                    fileNameExtension: extension,
+                }])
+                if (!targets.length) return false
+                const target = await fileIo.open(targets[0], fileIo.OpenMode.WRITE_ONLY)
+                try {
+                    await fileIo.copyFile(temp, target.fd)
+                } finally {
+                    await fileIo.close(target)
+                }
+                return true
+            } finally {
+                await helper.release()
+            }
+        } finally {
+            await fileIo.close(file)
+            await fileIo.unlink(temp)
+        }
+    } finally {
+        request.destroy()
+    }
+}
+
 export async function pickAvatar(): Promise<AvatarImage | null> {
-    const uri = await selectPhoto()
+    const uri = (await selectPhotos(1))[0]
     if (!uri) return null
     const pixels = await readThumbnail(uri)
     try {

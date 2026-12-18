@@ -3,7 +3,7 @@ import { AppState, Text, View } from 'react-native'
 import { Separator, Spinner, Switch } from 'heroui-native'
 import { notificationKeys, type NotificationKey, type NotificationSettings } from '@fan/contracts'
 import type { Client } from '@fan/client'
-import { Action, Panel, styles, useDelayedFlag } from './ui'
+import { ErrorToast, Action, Panel, styles, useDelayedFlag } from './ui'
 
 const labels: Record<NotificationKey, [string, string]> = {
     enabled: ['饭局通知', '同一账号的所有设备同步，集合动态单独设置。'],
@@ -137,13 +137,13 @@ export function NotificationPanel({
                                 change={(value) => void change(key, value)}
                             />
                         </View>
-                        {errors[key] && <Text style={styles.error}>保存失败，请重试。</Text>}
+                        {errors[key] && <ErrorToast message="保存失败，请重试" />}
                     </View>
                 )
             })}
             {loadFailed && (
                 <View style={styles.row}>
-                    <Text style={[styles.error, styles.grow]}>无法同步通知设置。</Text>
+                    <ErrorToast message="无法同步通知设置" />
                     <Action small label="重试" onPress={() => void refresh()} />
                 </View>
             )}

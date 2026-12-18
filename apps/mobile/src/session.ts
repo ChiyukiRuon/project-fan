@@ -12,10 +12,10 @@ import { authorizationState, callbackStatus } from './auth-callback'
 const browser: { open(url: string, scheme: string): Promise<string | null> } =
     NativeModules.FanAuthBrowser
 
-export const apiBaseUrl =
-    Platform.OS === 'android' && device.localApiPort
-        ? `http://127.0.0.1:${device.localApiPort}`
-        : 'https://fan-test.chiyukiruon.top'
+const localApiHost = !harmony && device.localApiHost
+export const apiBaseUrl = localApiHost
+    ? 'http://' + localApiHost
+    : 'https://fan-test.chiyukiruon.top'
 const credentials = {
     service: 'top.chiyukiruon.fan.session.' + apiBaseUrl,
     accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -111,6 +111,16 @@ export function useMobileSession() {
             const saved = await Keychain.getGenericPassword(credentials)
             if (!active) return
             if (saved) setStored(readStoredSession(saved.username, saved.password))
+            // 仅在本地联调包首次登录前检查连通性，避免把局域网故障误报为授权失败。
+            if (localApiHost && !saved) {
+                void fetch(apiBaseUrl + '/health', { credentials: 'omit' })
+                    .then((response) => {
+                        if (!response.ok) throw new Error('local_api_unavailable')
+                    })
+                    .catch(() => {
+                        if (active) setError('无法连接本地服务器，请检查网络和本地网络权限')
+                    })
+            }
             const initial = await Linking.getInitialURL()
             if (active && (!saved || invitationToken(initial ?? ''))) await restoreCallback(initial)
         }

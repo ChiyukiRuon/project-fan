@@ -119,7 +119,10 @@ export async function listPlans(sql: Sql, user: string, includeParticipants: boo
          FROM plan_members m JOIN plans p ON p.id=m.plan_id
          WHERE m.user_id=$1 AND (
             (m.response='invited' AND p.outcome IS NULL)
-            OR (m.response='accepted' AND (p.owner_id=$1 OR p.outcome IS DISTINCT FROM 'cancelled'))
+            OR (m.response='accepted' AND (
+                p.owner_id=$1 OR p.outcome IS DISTINCT FROM 'cancelled'
+                OR EXISTS (SELECT FROM plan_photos WHERE plan_id=p.id AND has_previews)
+            ))
          )
          ORDER BY p.updated_at DESC,p.id`,
         [user],
@@ -162,12 +165,12 @@ export async function membersFor(sql: Sql, id: string) {
 }
 
 type PhotoRecord = Pick<PlanPhoto, 'id' | 'userId' | 'createdAt'>
-type PhotoRow = PhotoRecord & { extension: string; hasPreviews: boolean }
+type PhotoRow = PhotoRecord & { extension: string }
 
 export async function photosFor(sql: Sql, id: string) {
     const { rows } = await sql.query(
-        `SELECT id,extension,has_previews AS "hasPreviews",user_id AS "userId",created_at AS "createdAt"
-         FROM plan_photos WHERE plan_id=$1 ORDER BY created_at DESC,id`,
+        `SELECT id,extension,user_id AS "userId",created_at AS "createdAt"
+         FROM plan_photos WHERE plan_id=$1 AND has_previews ORDER BY created_at DESC,id`,
         [id],
     )
     return rows as unknown as PhotoRow[]

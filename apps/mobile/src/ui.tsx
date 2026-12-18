@@ -28,6 +28,8 @@ import {
     Spinner,
     Surface,
     TextField,
+    ToastProvider,
+    useToast,
     type ButtonVariant,
 } from 'heroui-native'
 import { getAvatarInitial } from '@fan/core'
@@ -63,8 +65,18 @@ export const styles = StyleSheet.create({
     body: { fontSize: fontSize.body, lineHeight: 22, color: colors.foreground },
     muted: { fontSize: fontSize.sm, lineHeight: 20, color: colors.muted },
     accent: { fontSize: 14, fontWeight: '600', color: colors.accentText },
-    error: { color: colors.danger, fontSize: 14, lineHeight: 20 },
 })
+
+export function ErrorToast({ message }: { message?: string | null }) {
+    const { toast } = useToast()
+    const last = useRef<string | null | undefined>(undefined)
+    useEffect(() => {
+        if (message && last.current !== message)
+            toast.show({ variant: 'danger', label: message, placement: 'top' })
+        last.current = message
+    }, [message, toast])
+    return null
+}
 
 export function Action({
     label,
@@ -338,109 +350,114 @@ export function Sheet({
     return (
         <Modal transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
             <GestureHandlerRootView style={styles.grow}>
-                <View
-                    onLayout={(event) => keyboard.setWindowHeight(event.nativeEvent.layout.height)}
-                    style={{
-                        flex: 1,
-                        justifyContent: 'flex-end',
-                        alignItems: 'center',
-                        paddingTop: top,
-                        paddingBottom: keyboard.paddingBottom,
-                    }}
-                >
-                    {background ?? (
-                        <PressableFeedback
-                            animation={false}
-                            accessibilityLabel="关闭面板"
-                            onPress={close}
-                            style={[
-                                StyleSheet.absoluteFill,
-                                { backgroundColor: 'rgba(12,30,19,0.35)' },
-                            ]}
-                        />
-                    )}
-                    <AnimatedSurface
-                        onLayout={
-                            onPanelHeight
-                                ? (e) => onPanelHeight(e.nativeEvent.layout.height)
-                                : undefined
+                <ToastProvider disableFullWindowOverlay maxVisibleToasts={2}>
+                    <View
+                        onLayout={(event) =>
+                            keyboard.setWindowHeight(event.nativeEvent.layout.height)
                         }
                         style={{
-                            ...(!reduceMotion && sheetEntrance),
-                            width: '100%',
-                            maxWidth: 640,
-                            maxHeight:
-                                background && !keyboard.paddingBottom && keyboard.maxHeight
-                                    ? keyboard.maxHeight * 0.85
-                                    : keyboard.maxHeight || '100%',
-                            flexShrink: 1,
-                            height: fixedHeight,
-                            borderRadius: 0,
-                            borderTopLeftRadius: radius.sheet,
-                            borderTopRightRadius: radius.sheet,
-                            paddingHorizontal: horizontalInset,
-                            paddingTop: background ? 4 : spacing.md,
-                            paddingBottom: Math.max(insets.bottom, 16),
-                            backgroundColor: colors.background,
+                            flex: 1,
+                            justifyContent: 'flex-end',
+                            alignItems: 'center',
+                            paddingTop: top,
+                            paddingBottom: keyboard.paddingBottom,
                         }}
                     >
-                        <View style={[styles.row, { paddingBottom: background ? 0 : spacing.sm }]}>
-                            {background && <View style={{ width: 36 }}>{leading}</View>}
-                            <Text
-                                accessibilityRole="header"
+                        {background ?? (
+                            <PressableFeedback
+                                animation={false}
+                                accessibilityLabel="关闭面板"
+                                onPress={close}
                                 style={[
-                                    styles.heading,
-                                    styles.grow,
-                                    background ? { textAlign: 'center', fontSize: 16 } : undefined,
+                                    StyleSheet.absoluteFill,
+                                    { backgroundColor: 'rgba(12,30,19,0.35)' },
+                                ]}
+                            />
+                        )}
+                        <AnimatedSurface
+                            onLayout={
+                                onPanelHeight
+                                    ? (e) => onPanelHeight(e.nativeEvent.layout.height)
+                                    : undefined
+                            }
+                            style={{
+                                ...(!reduceMotion && sheetEntrance),
+                                width: '100%',
+                                maxWidth: 640,
+                                maxHeight:
+                                    background && !keyboard.paddingBottom && keyboard.maxHeight
+                                        ? keyboard.maxHeight * 0.85
+                                        : keyboard.maxHeight || '100%',
+                                flexShrink: 1,
+                                height: fixedHeight,
+                                borderRadius: 0,
+                                borderTopLeftRadius: radius.sheet,
+                                borderTopRightRadius: radius.sheet,
+                                paddingHorizontal: horizontalInset,
+                                paddingTop: background ? 4 : spacing.md,
+                                paddingBottom: Math.max(insets.bottom, 16),
+                                backgroundColor: colors.background,
+                            }}
+                        >
+                            <View
+                                style={[styles.row, { paddingBottom: background ? 0 : spacing.sm }]}
+                            >
+                                {background && <View style={{ width: 36 }}>{leading}</View>}
+                                <Text
+                                    accessibilityRole="header"
+                                    style={[
+                                        styles.heading,
+                                        styles.grow,
+                                        background
+                                            ? { textAlign: 'center', fontSize: 16 }
+                                            : undefined,
+                                    ]}
+                                >
+                                    {title}
+                                </Text>
+                                <Button
+                                    isIconOnly
+                                    variant="ghost"
+                                    accessibilityLabel="关闭"
+                                    size={background ? 'sm' : 'md'}
+                                    onPress={close}
+                                >
+                                    <X color={colors.mutedStrong} size={21} />
+                                </Button>
+                            </View>
+                            <ErrorToast message={error} />
+                            <ScrollView
+                                ref={keyboard.scroll}
+                                onLayout={keyboard.revealInput}
+                                keyboardShouldPersistTaps="handled"
+                                style={{
+                                    flexGrow: fixedHeight ? 1 : 0,
+                                    marginHorizontal: -scrollInset,
+                                }}
+                                contentContainerStyle={[
+                                    styles.stack,
+                                    {
+                                        paddingVertical: background ? 4 : spacing.small,
+                                        paddingHorizontal: scrollInset,
+                                    },
+                                    background ? { gap: 8 } : undefined,
                                 ]}
                             >
-                                {title}
-                            </Text>
-                            <Button
-                                isIconOnly
-                                variant="ghost"
-                                accessibilityLabel="关闭"
-                                size={background ? 'sm' : 'md'}
-                                onPress={close}
-                            >
-                                <X color={colors.mutedStrong} size={21} />
-                            </Button>
-                        </View>
-                        {!!error && (
-                            <Text accessibilityRole="alert" style={styles.error}>
-                                {error}
-                            </Text>
-                        )}
-                        <ScrollView
-                            ref={keyboard.scroll}
-                            onLayout={keyboard.revealInput}
-                            keyboardShouldPersistTaps="handled"
-                            style={{
-                                flexGrow: fixedHeight ? 1 : 0,
-                                marginHorizontal: -scrollInset,
-                            }}
-                            contentContainerStyle={[
-                                styles.stack,
-                                {
-                                    paddingVertical: background ? 4 : spacing.small,
-                                    paddingHorizontal: scrollInset,
-                                },
-                                background ? { gap: 8 } : undefined,
-                            ]}
-                        >
-                            <SheetInput.Provider value={keyboard.setInput}>
-                                {children}
-                            </SheetInput.Provider>
-                        </ScrollView>
-                        {footer && <View style={{ paddingTop: spacing.sm }}>{footer}</View>}
-                    </AnimatedSurface>
-                </View>
+                                <SheetInput.Provider value={keyboard.setInput}>
+                                    {children}
+                                </SheetInput.Provider>
+                            </ScrollView>
+                            {footer && <View style={{ paddingTop: spacing.sm }}>{footer}</View>}
+                        </AnimatedSurface>
+                    </View>
+                </ToastProvider>
             </GestureHandlerRootView>
         </Modal>
     )
 }
 
 export function useCopyText(value: string, sensitive = false) {
+    const { toast } = useToast()
     const [message, setMessage] = useState('')
     useEffect(() => {
         if (!message) return
@@ -452,7 +469,7 @@ export function useCopyText(value: string, sensitive = false) {
             await device.copyText(value, sensitive)
             setMessage('已复制')
         } catch {
-            setMessage('复制失败')
+            toast.show({ variant: 'danger', label: '复制失败，请重试', placement: 'top' })
         }
     }
     return { message, copy }

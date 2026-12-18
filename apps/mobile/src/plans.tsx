@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { Accordion, Card, Chip, Separator, Surface } from 'heroui-native'
+import { Accordion, Card, Chip, Separator, Surface, useToast } from 'heroui-native'
 import { CalendarPlus, History } from 'lucide-react-native'
 import type { Place, PlanAction, PlanDetail } from '@fan/contracts'
 import {
@@ -8,7 +8,6 @@ import {
     formatPlanTime,
     formatPlanEventAction,
     planCalendarEvent,
-    isPlanInProgress,
     resolveMemberName,
     planPermissions,
     type PlanHistoryProps,
@@ -214,9 +213,8 @@ function PlanHistory({ plan, resolveName }: PlanHistoryProps) {
 export function Details(props: DetailProps & { push: PushState }) {
     const { workspace: w, plan, userId } = props
     const permissions = planPermissions(plan, userId)
-    const active = isPlanInProgress(plan)
     const calendarEvent = planCalendarEvent(plan)
-    const [calendarFailed, setCalendarFailed] = useState(false)
+    const { toast } = useToast()
     const [inviting, setInviting] = useState(false)
     const resolve = (id: string) => resolveMemberName(id, w.profile!, w.friends, plan.members)
     const [edit, setEdit] = useState(false)
@@ -232,13 +230,16 @@ export function Details(props: DetailProps & { push: PushState }) {
                 <Action
                     variant="secondary"
                     icon={<CalendarPlus size={18} color={colors.accentText} />}
-                    label={calendarFailed ? '无法打开日历，点此重试' : '添加到日历'}
+                    label="添加到日历"
                     onPress={async () => {
                         try {
                             await device.openCalendarEvent(calendarEvent)
-                            setCalendarFailed(false)
                         } catch {
-                            setCalendarFailed(true)
+                            toast.show({
+                                variant: 'danger',
+                                label: '无法打开日历，请重试',
+                                placement: 'top',
+                            })
                         }
                     }}
                 />
@@ -250,10 +251,10 @@ export function Details(props: DetailProps & { push: PushState }) {
                     <PushControl push={props.push} planId={plan.id} />
                 )}
             <Weather detail plan={plan} api={w.api} />
-            {plan.response === 'accepted' && (active || !!plan.photos?.length) && (
+            {plan.response === 'accepted' && (permissions.uploadPhoto || !!plan.photos?.length) && (
                 <PlanPhotos
                     plan={plan}
-                    upload={active ? w.uploadPlanPhoto : undefined}
+                    upload={permissions.uploadPhoto ? w.uploadPlanPhoto : undefined}
                     resolveName={resolve}
                 />
             )}
@@ -317,8 +318,8 @@ export function Details(props: DetailProps & { push: PushState }) {
                                 {pending === 'cancelled'
                                     ? '所有邀请和待发提醒将失效。'
                                     : pending === 'completed'
-                                      ? '结束后将移入历史饭局。'
-                                      : ''}
+                                      ? '结束后将移入历史饭局，归档前仍可补传照片。'
+                                      : '归档后仅可查看和保存已有照片。'}
                             </Text>
                             <Action
                                 label="确认"

@@ -76,7 +76,7 @@ export function PlanActions({ can, onAct, onEdit, onInvite }: WebPlanActionsProp
                         setPending({
                             request: {
                                 title: '标记饭局已结束',
-                                description: '结束后，这场饭局会移入历史记录中。',
+                                description: '结束后，这场饭局会移入历史记录，归档前仍可补传照片。',
                                 confirmLabel: '确认结束',
                                 tone: 'primary',
                             },

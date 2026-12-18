@@ -16,7 +16,7 @@ import { harmony } from './device'
 import * as Keychain from './credentials'
 import type { PushRegistration } from '@fan/contracts'
 import type { WorkspaceState } from '@fan/hooks'
-import { Action, Panel, styles } from './ui'
+import { ErrorToast, Action, Panel, styles } from './ui'
 import { PushSwitch, useNotificationSettings } from './notification-settings'
 
 const apple = Platform.OS === 'ios'
@@ -255,7 +255,7 @@ export function PushControl({ push, planId = '' }: { push: PushState; planId?: s
                 {missingFirebase ? '此版本未配置 Firebase，暂时无法接收通知。' : hint}
                 {!missingFirebase && tracking && !push.binding ? '开启时会同时开启本机推送。' : ''}
             </Text>
-            {!!error && <Text style={styles.error}>{error}</Text>}
+            {!!error && <ErrorToast message={error} />}
             {error.includes('系统') && (
                 <Action
                     small

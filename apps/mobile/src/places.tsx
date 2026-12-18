@@ -14,7 +14,7 @@ import {
 } from '@fan/core'
 import { colors, radius } from '@fan/design-tokens'
 import { usePlacePicker, usePlaceSuggestions, type WorkspaceState } from '@fan/hooks'
-import { Action, Field, Sheet, styles, useDelayedFlag } from './ui'
+import { ErrorToast, Action, Field, Sheet, styles, useDelayedFlag } from './ui'
 import { locate } from './device'
 import { mapPoint } from './geo'
 import { MapPanel } from './native-map'
@@ -63,9 +63,10 @@ function Cities({ api, picker, close }: { api: Api; picker: Picker; close: () =>
             )}
             <View style={{ minHeight: 320, gap: 8 }}>
                 {loading && <Spinner />}
+                {failed && <ErrorToast message="获取城市失败，请重试" />}
                 {failed && (
                     <Action
-                        label="获取城市失败，重试"
+                        label="重新加载城市"
                         onPress={() => {
                             setFailed(false)
                             setRetry(retry + 1)
@@ -220,7 +221,10 @@ function PlaceMap({ api, picker }: { api: Api; picker: Picker }) {
                     )}
                     {loading && <Spinner />}
                     {image === null && (
-                        <Text style={styles.muted}>地图暂不可用，可切换到列表搜索</Text>
+                        <>
+                            <ErrorToast message="地图暂不可用，请稍后重试" />
+                            <Text style={styles.muted}>请切换到列表搜索</Text>
+                        </>
                     )}
                 </PressableFeedback>
                 {!!image &&
@@ -380,10 +384,11 @@ function PlacePicker({
                     disabled={!picker.keyword.trim() || picker.noRegion}
                 />
             </View>
+            {picker.noRegion && <ErrorToast message="无法定位，请选择城市" />}
             <View style={styles.row}>
                 <Text style={[styles.muted, styles.grow]}>
                     {city?.name ??
-                        (finding ? '正在定位城市…' : picker.noRegion ? '无法定位，请选择城市' : '')}
+                        (finding ? '正在定位城市…' : picker.noRegion ? '请选择城市' : '')}
                 </Text>
                 <Action
                     small
@@ -453,13 +458,8 @@ function PlacePicker({
                         )}
                     </ScrollView>
                 )}
-                <Text style={styles.muted}>
-                    {status === 'error'
-                        ? getErrorText(picker.error)
-                        : status === 'empty'
-                          ? '找不到相关地点'
-                          : ''}
-                </Text>
+                {status === 'error' && <ErrorToast message={getErrorText(picker.error)} />}
+                <Text style={styles.muted}>{status === 'empty' ? '找不到相关地点' : ''}</Text>
             </View>
             {cities && <Cities api={api} picker={picker} close={() => setCities(false)} />}
         </Sheet>
@@ -486,13 +486,10 @@ export function PlaceField({
     const loading = useDelayedFlag(status === 'loading')
     const suggestions = (
         <>
-            {status === 'error' || status === 'empty' ? (
-                <Text style={styles.muted}>
-                    {status === 'error'
-                        ? '搜索暂不可用，请稍后重试'
-                        : '未找到地点，请补充城市名或在地图上选点'}
-                </Text>
-            ) : null}
+            {status === 'error' && <ErrorToast message="搜索暂不可用，请稍后重试" />}
+            {status === 'empty' && (
+                <Text style={styles.muted}>未找到地点，请补充城市名或在地图上选点</Text>
+            )}
             {results.map((place, i) => (
                 <PressableFeedback
                     key={i}

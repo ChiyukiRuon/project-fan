@@ -106,7 +106,7 @@ Invoke-RestMethod -Uri $url -Headers $headers
 | POST /v1/plans | 仅 title 必填，返回 201 和计划摘要。每个方案可附加 address、reference 和 coordinates，坐标包含 longitude 和 latitude |
 | GET /v1/me/plans | 按当前登录账号返回 created、pending、joined、past 四组计划摘要，无需参数 |
 | GET /v1/plans/:id | 返回摘要、ownerId、本人 response、options。已接受成员另有 members 和 history，配置 COS 后还会返回 photos |
-| POST /v1/plans/:id/photos | 已加入的成员在饭局进行中上传一张照片，成功返回 201 和照片信息 |
+| POST /v1/plans/:id/photos | 已加入的成员在饭局进行中或已完成但未归档时上传一张照片，成功返回 201 和照片信息 |
 | POST /v1/plans/:id/actions | 发送下表中的动作，成功返回更新后的摘要 |
 
 ## 头像上传与访问
@@ -135,25 +135,26 @@ COS_SESSION_TOKEN=
 
 ## 饭局照片
 
-当状态为 `confirmed` 且已到用餐时间 `mealAt` 时，饭局正在进行。集合时间不触发切换。发起人标记完成或取消后，停止接收照片。上传不会改变饭局版本或写入动态。
+当状态为 `confirmed` 且已到用餐时间 `mealAt` 时，饭局正在进行。集合时间不触发切换。已加入的成员可以在饭局进行中上传照片，也可以在饭局已完成（`completed`）后补传。已取消或已归档的饭局只允许查看和保存已有照片。上传不会改变饭局版本或写入动态。
 
-设备从系统选图器提供的文件生成两张 JPEG，按照片方向显示，保持宽高比。通过一次 `POST /v1/plans/:id/photos` 提交 `multipart/form-data`，必须包含以下三个文件字段。
+多选时客户端逐张上传，每张照片使用独立请求。设备从系统选图器提供的文件生成两张 JPEG，按照片方向显示，保持宽高比。通过一次 `POST /v1/plans/:id/photos` 提交 `multipart/form-data`，必须包含以下三个文件字段。
 
 | 字段 | 内容 | 限制 | 私有 COS 路径 |
 | --- | --- | --- | --- |
-| `photo` | 系统提供的原件 | JPEG、PNG、WebP、GIF、HEIC、HEIF 或 AVIF，最大 32 MiB | `fan/photos/<uuid>.<扩展名>` |
-| `preview` | JPEG 预览 | 最长边 1536 像素，最大 4 MiB | `fan/photos/<uuid>/preview.jpg` |
-| `thumbnail` | JPEG 缩略图 | 最长边 256 像素，最大 256 KiB | `fan/photos/<uuid>/thumbnail.jpg` |
+| `photo` | 系统提供的原件 | JPEG、PNG、WebP、GIF、HEIC、HEIF 或 AVIF，最大 32 MiB | `fan/photos/originals/<uuid>.<扩展名>` |
+| `preview` | JPEG 预览 | 最长边 1536 像素，最大 4 MiB | `fan/photos/previews/<uuid>.jpg` |
+| `thumbnail` | JPEG 缩略图 | 最长边 256 像素，最大 256 KiB | `fan/photos/thumbnails/<uuid>.jpg` |
 
-API 读取原件的图片头并校验两张 JPEG，原样保存三个文件。原件可能包含拍摄位置等元数据。三个文件全部保存成功后再写入照片记录。部分上传失败或写入记录失败时，API 会尝试删除本次上传的对象。上传前和保存记录前均检查会话、参与状态和用餐时间。尚未开始或已经结束时返回 409，图片无效时返回 400，未配置存储时返回 503，写入 COS 失败时返回 502。
+API 读取原件的图片头并校验两张 JPEG，原样保存三个文件。原件可能包含拍摄位置等元数据。三个文件全部保存成功后再写入照片记录。部分上传失败或写入记录失败时，API 会尝试删除本次上传的对象。上传前和保存记录前均检查会话、参与状态和用餐时间。尚未开始、已取消或已归档时分别返回 409 `plan_not_started`、`plan_cancelled` 或 `plan_archived`，图片无效时返回 400，未配置存储时返回 503，写入 COS 失败时返回 502。
 
-`GET /v1/plans/:id` 在 `photos` 中按上传时间倒序返回照片。每项包含 `id`、`userId`、`createdAt` 和三个有效期为 15 分钟的签名链接。`thumbnailUrl` 用于相册缩略图，`url` 用于大图预览，`originalUrl` 指向原文件。已加入的成员在饭局结束后仍可查看。待响应的邀请、邀请预览、列表摘要和 MCP 不返回照片链接。链接在有效期内可直接访问，请勿公开分享。
+`GET /v1/plans/:id` 在 `photos` 中按上传时间倒序返回照片。每项包含 `id`、`userId`、`createdAt` 和有效期为 15 分钟的缩略图链接 `thumbnailUrl`、预览图链接 `url`、预览图下载链接 `previewDownloadUrl`。上传后 72 小时内还提供原图查看链接 `originalUrl` 和下载链接 `downloadUrl`，有效期取 15 分钟和剩余时间的较小值，按整秒向下取整。到期后省略这两个字段。下载文件名包含在签名中。待响应的邀请、邀请预览、列表摘要和 MCP 不返回照片链接。链接在有效期内可直接访问，请勿公开分享。
 
 ### 部署与迁移
 
-1. 新库直接使用当前表结构。已有库完成 001 至 006 后，先备份，依次执行 [007-plan-photos.sql](../apps/api/migrations/007-plan-photos.sql)、[008-original-photos.sql](../apps/api/migrations/008-original-photos.sql) 和 [009-photo-previews.sql](../apps/api/migrations/009-photo-previews.sql)，跳过已执行的脚本。历史记录的 `has_previews` 默认为 `false`，三个链接均指向原文件。设备无法显示的旧格式（如部分浏览器中的 HEIC）可在本地生成两张 JPEG，按上表路径补传并验证可读后，再将对应记录的 `has_previews` 设为 `true`。
-2. 复用[头像的 COS 配置](#头像上传与访问)。将 `fan/photos/*` 设为私有，确保桶策略和 CDN 不允许匿名读取该目录。给 API 凭证授予该目录的对象写入、私有 ACL 设置、读取及删除权限。删除用于清理上传期间饭局结束等情况下未关联的对象。无需开通图片处理。反向代理需允许此接口接收 37 MiB 的请求体。
-3. 协调升级 API、Web 和移动端，旧版只传原件的客户端需要同步更新。用两个已加入的账号验证 JPEG、HEIC 原图上传、预览和结束后查看，并确认去掉签名后不能访问图片。回退时先回退客户端和 API，保留照片表及 COS 对象。
+1. 新库直接使用当前表结构。已有库完成 001 至 006 后，先备份，依次执行 [007-plan-photos.sql](../apps/api/migrations/007-plan-photos.sql)、[008-original-photos.sql](../apps/api/migrations/008-original-photos.sql) 和 [009-photo-previews.sql](../apps/api/migrations/009-photo-previews.sql)，跳过已执行的脚本。新版只展示 `has_previews=true` 的照片。空相册无需迁移文件。其他环境如有历史照片，暂停上传，按 UUID 将两张 JPEG 复制到新路径，缺少时从原件生成。仅复制未过期的原件。核对内容和私有权限后设置 `has_previews=true`，保留原有 `created_at`。切换后确认新路径可用，再清理旧路径的副本，避免旧文件绕过自动删除。
+2. 复用[头像的 COS 配置](#头像上传与访问)。将 `fan/photos/*` 设为私有，确保桶策略和 CDN 不允许匿名读取该目录。给 API 凭证授予该目录的对象写入、私有 ACL 设置、读取及删除权限。删除用于清理上传期间饭局被取消或归档等情况下未关联的对象。无需开通图片处理。反向代理需允许此接口接收 37 MiB 的请求体。
+3. 在未启用版本控制的 COS 桶添加[生命周期规则](https://cloud.tencent.com/document/product/436/17029) `fan-photo-originals-3d`，前缀仅为 `fan/photos/originals/`，当前版本按最后修改时间满 3 天后过期删除，保留其他规则。请勿对整个 `fan/photos/` 配置过期删除。已开启版本控制时还需处理历史版本。COS 每天扫描并异步删除，复制文件也会更新最后修改时间。API 按数据库中的上传时间控制原图访问，预览图和缩略图长期保留。
+4. 协调升级 API、Web 和移动端，旧客户端需要同步更新以支持原图到期。用两个已加入的账号验证 JPEG、HEIC 原图上传、预览、结束后补传和归档后下载，并确认去掉签名后不能访问图片。回退前核对旧版本的对象路径和原图访问期限，避免重新开放已到期的原图。
 
 ## 我的计划
 
@@ -162,7 +163,7 @@ API 读取原件的图片头并校验两张 JPEG，原样保存三个文件。�
 - created 包含我创建的全部计划，包括已取消和已归档的计划。
 - pending 包含我尚未响应且计划未结束的好友邀请。接受后移入 joined，拒绝或计划结束后移除。
 - joined 包含我已加入、由他人创建且尚未结束的计划。
-- past 包含我已加入且已完成的聚餐，包括完成后归档的聚餐。自己创建并完成的计划同时出现在 created 和 past。取消的聚餐不计入。
+- past 包含我已加入且已完成的聚餐，包括完成后归档的聚餐。自己创建并完成的计划同时出现在 created 和 past。参与者还可在 past 中找到已加入、有照片的已取消饭局，包括取消后归档的饭局。发起人通过 created 查看已取消的饭局。
 
 ## 创建与邀请
 

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.browser.auth.AuthTabIntent
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -13,21 +14,31 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
   private var imageRequest: Promise? = null
-  private var originalPhoto = false
   private val photoPicker = registerForActivityResult(PickVisualMedia()) { uri ->
     val request = imageRequest
     imageRequest = null
     if (request != null) {
       if (uri == null) request.resolve(null)
-      else AvatarImages.read(contentResolver, cacheDir, uri, originalPhoto, request)
+      else AvatarImages.readAvatar(contentResolver, uri, request)
     }
+  }
+
+  private val planPhotoPicker = registerForActivityResult(PickMultipleVisualMedia()) { uris ->
+    val request = imageRequest
+    imageRequest = null
+    request?.resolve(AvatarImages.selected(uris))
   }
 
   fun pickImage(original: Boolean, promise: Promise) {
     check(imageRequest == null)
-    photoPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-    originalPhoto = original
+    val request = PickVisualMediaRequest(PickVisualMedia.ImageOnly)
     imageRequest = promise
+    try {
+      if (original) planPhotoPicker.launch(request) else photoPicker.launch(request)
+    } catch (error: Exception) {
+      imageRequest = null
+      throw error
+    }
   }
 
   private var authorization: Promise? = null

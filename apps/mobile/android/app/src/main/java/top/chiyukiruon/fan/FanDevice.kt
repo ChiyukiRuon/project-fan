@@ -56,7 +56,7 @@ class FanDevice(context: ReactApplicationContext) : ReactContextBaseJavaModule(c
     val info = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
     return mutableMapOf(
       "hasMap" to !info.metaData?.getString("com.amap.api.v2.apikey").isNullOrBlank(),
-      "localApiPort" to BuildConfig.FAN_LOCAL_API_PORT
+      "localApiHost" to BuildConfig.FAN_LOCAL_API_HOST
     )
   }
 
@@ -64,13 +64,21 @@ class FanDevice(context: ReactApplicationContext) : ReactContextBaseJavaModule(c
   fun pickAvatar(promise: Promise) = pickImage(false, promise)
 
   @ReactMethod
-  fun pickPlanPhoto(promise: Promise) = pickImage(true, promise)
+  fun pickPlanPhotos(promise: Promise) = pickImage(true, promise)
 
   @ReactMethod
-  fun releasePlanPhoto(preview: String, promise: Promise) {
-    AvatarImages.releasePlanPhoto(preview)
+  fun preparePlanPhoto(id: String, promise: Promise) =
+      AvatarImages.preparePlanPhoto(reactApplicationContext.contentResolver, reactApplicationContext.cacheDir, id, promise)
+
+  @ReactMethod
+  fun releasePlanPhoto(id: String, promise: Promise) {
+    AvatarImages.releasePlanPhoto(id)
     promise.resolve(null)
   }
+
+  @ReactMethod
+  fun savePlanPhoto(url: String, promise: Promise) =
+      AvatarImages.savePlanPhoto(reactApplicationContext.contentResolver, url, promise)
 
   private fun pickImage(original: Boolean, promise: Promise) {
     reactApplicationContext.runOnUiQueueThread {
