@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
     Button,
     Chip,
@@ -8,7 +8,7 @@ import {
     ToggleButton,
     ToggleButtonGroup,
 } from '@heroui/react'
-import { List, Map as MapIcon, MapPin, Search } from 'lucide-react'
+import { List, Map as MapIcon, MapPin, MapPinned, Search } from 'lucide-react'
 import type { PlaceClient } from '@fan/client'
 import type { Coordinates, Place } from '@fan/contracts'
 import { distanceMeters, formatDistance, getErrorText } from '@fan/core'
@@ -58,13 +58,15 @@ function scrollItemIntoContainer(container: HTMLElement | null, item: HTMLElemen
 }
 
 export interface PlaceFieldProps {
+    compact?: boolean
+    children?: ReactNode
     api: PlaceClient
     label: string
     value?: Place
     onChange: (place?: Place) => void
 }
 
-export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
+export function PlaceField({ api, label, value, onChange, compact, children }: PlaceFieldProps) {
     const resultId = useId()
     const resultsRef = useRef<HTMLDivElement>(null)
     const [mobileView, setMobileView] = useState<'list' | 'map'>('list')
@@ -137,23 +139,33 @@ export function PlaceField({ api, label, value, onChange }: PlaceFieldProps) {
                   : null
 
     return (
-        <div className={styles.pair}>
+        <div className={compact ? styles.travelPair : styles.pair}>
             <TextField
                 label={label}
                 maxLength={160}
-                placeholder="输入地点名称"
+                placeholder={compact ? label : '输入地点名称'}
                 value={value?.placeName ?? ''}
                 onChange={(placeName) => onChange(placeName ? { placeName } : undefined)}
             />
             <Button
                 type="button"
-                variant="secondary"
+                variant={compact ? 'ghost' : 'secondary'}
+                isIconOnly={compact}
+                aria-label={compact ? label + '地图选点' : undefined}
+
                 className={styles.mapTrigger}
                 onPress={handleOpenPicker}
             >
-                <MapPin size={16} />
-                <span>地图选点</span>
+                {compact ? (
+                    <MapPinned size={19} />
+                ) : (
+                    <>
+                        <MapPin size={16} />
+                        <span>地图选点</span>
+                    </>
+                )}
             </Button>
+            {children}
 
             <ModalSheet title="地图选点" open={open} size="xl" onClose={closePicker}>
                 <ModalBody>

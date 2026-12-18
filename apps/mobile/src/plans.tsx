@@ -224,7 +224,7 @@ export function Details(props: DetailProps & { push: PushState }) {
         <>
             <TitleRow plan={plan} />
             <Text style={styles.muted}>{resolve(plan.ownerId)} 发起</Text>
-            <Arrangements plan={plan} />
+            <Arrangements plan={plan} routeMode={w.profile!.preferredRouteMode} />
             {calendarEvent && (
                 <Action
                     variant="secondary"

@@ -60,6 +60,13 @@ export function formatTravelDuration(seconds: number) {
     return seconds < 60 ? '不到 1 分钟' : '约 ' + Math.ceil(seconds / 60) + ' 分钟'
 }
 
+export function formatRouteDuration(seconds: number) {
+    if (seconds < 60) return '不到 1 分钟'
+    const minutes = Math.ceil(seconds / 60)
+    const hours = Math.floor(minutes / 60)
+    return (hours ? hours + '小时' : '') + (minutes % 60 ? (minutes % 60) + '分钟' : '')
+}
+
 export function formatDepartureTime(mealAt: string, durationSeconds: number) {
     const meal = new Date(mealAt)
     const departure = new Date(meal.getTime() - durationSeconds * 1000)

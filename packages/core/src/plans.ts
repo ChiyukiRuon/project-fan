@@ -49,6 +49,17 @@ export function getPlanRole(
     return owned.has(plan.id) ? '我发起的' : '我参与的'
 }
 
+export function getTravelTarget(plan: PlanSummary) {
+    const place = plan.meetingPlace ?? plan.mealPlace
+    if (!place) return null
+    return {
+        place,
+        id: plan.travelDestinationId ?? (plan.meetingPlace ? null : plan.selectedOptionId),
+        at: plan.meetingPlace ? (plan.meetingAt ?? plan.mealAt) : plan.mealAt,
+        meeting: !!plan.meetingPlace,
+    }
+}
+
 export function getPlanPlaceText(plan: Pick<PlanSummary, 'mealPlace' | 'status'>): string {
     if (plan.mealPlace?.placeName) return plan.mealPlace.placeName
     return plan.status === 'discussing' ? '地点投票中' : '地点待定'

@@ -4,21 +4,21 @@ import type { TravelRequest, TravelTime } from '@fan/contracts'
 import { getErrorText } from '@fan/core'
 
 type TravelReader = Pick<Client, 'travelTimes'>
-type Snapshot = { times: TravelTime[]; syncError: string }
+type Snapshot = { times: TravelTime[]; syncError: string; loading: boolean }
 
 // Share one request and refresh timer between the upcoming banner and the open detail.
 const stores = new WeakMap<TravelReader, Map<string, ReturnType<typeof createStore>>>()
 
 function createStore(load: () => Promise<TravelTime[]>, dispose: () => void) {
     const listeners = new Set<() => void>()
-    let snapshot: Snapshot = { times: [], syncError: '' }
+    let snapshot: Snapshot = { times: [], syncError: '', loading: true }
     let timer: ReturnType<typeof setTimeout>
     let revision = 0
     let active = false
 
     function publish(times: TravelTime[], syncError = '') {
         revision++
-        snapshot = { times, syncError }
+        snapshot = { times, syncError, loading: false }
         listeners.forEach((listener) => listener())
     }
 
@@ -96,8 +96,9 @@ export function useMyTravelTime(
     optionId: string,
     userId: string,
 ) {
-    const { times } = useTravelStore(api, planId, optionId)
-    return times.find((item) => item.userId === userId)
+    const { times, loading } = useTravelStore(api, planId, optionId)
+    // 首次同步前保留行程区域，避免导航按钮先出现在左侧再跳到右侧。
+    return loading ? null : times.find((item) => item.userId === userId)
 }
 
 export function useTravelTimes(

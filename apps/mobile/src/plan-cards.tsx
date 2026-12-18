@@ -30,7 +30,7 @@ import {
     Utensils,
 } from 'lucide-react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
-import type { Coordinates, InvitePreview, PlanSummary } from '@fan/contracts'
+import type { Coordinates, InvitePreview, PlanSummary, RouteMode } from '@fan/contracts'
 import {
     EMPTY_SECTION_COPY,
     PLAN_STATUS_LABELS,
@@ -50,6 +50,8 @@ import { useMyTravelTime, usePlanWeather, type WorkspaceState } from '@fan/hooks
 import { Panel, Portrait, styles, useDelayedFlag } from './ui'
 import { modes } from './account'
 import { useMapImage } from './places'
+import { mobileTravel, type MobileTravel } from './travel'
+import { MapNavigation, PlaceText } from './map-navigation'
 import { EMPTY_PLAN_TITLES, PLAN_TABS, getPlanList, swipedPlanTab } from './navigation'
 
 type Api = WorkspaceState['api']
@@ -140,12 +142,20 @@ function ArrangementRow({
     )
 }
 
-export function Arrangements({ plan }: { plan: PlanSummary | InvitePreview }) {
+export function Arrangements({
+    plan,
+    routeMode,
+}: {
+    plan: PlanSummary | InvitePreview
+    routeMode?: RouteMode
+}) {
     return (
         <Panel>
             {(['meeting', 'meal'] as const).map((type) => {
                 const meeting = type === 'meeting'
-                const place = meeting ? plan.meetingPlace : plan.mealPlace
+                const key = meeting ? 'meetingPlace' : 'mealPlace'
+                const place = plan[key]
+                const destination = 'id' in plan ? plan[key] : null
                 const at = meeting ? plan.meetingAt : plan.mealAt
                 if (meeting && !place && !at) return null
                 return (
@@ -154,15 +164,12 @@ export function Arrangements({ plan }: { plan: PlanSummary | InvitePreview }) {
                         icon={meeting ? Flag : Utensils}
                         label={meeting ? '集合安排' : '用餐安排'}
                     >
-                        {(!meeting || place) && (
-                            <Text selectable style={styles.body}>
-                                {place?.placeName ?? '地点待定'}
-                            </Text>
-                        )}
-                        {!!place?.address && (
-                            <Text selectable style={styles.muted}>
-                                {place.address}
-                            </Text>
+                        {destination && routeMode ? (
+                            <MapNavigation showPlace place={destination} mode={routeMode} />
+                        ) : place ? (
+                            <PlaceText place={place} />
+                        ) : (
+                            !meeting && <Text style={styles.body}>地点待定</Text>
                         )}
                         <Text style={styles.muted}>{formatPlanTime(at)}</Text>
                     </ArrangementRow>
@@ -261,42 +268,75 @@ export function Weather({
     )
 }
 
-function Departure({ api, plan, userId }: { api: Api; plan: PlanSummary; userId: string }) {
-    const travel = useMyTravelTime(api, plan.id, plan.selectedOptionId!, userId)
+function Departure({
+    workspace: w,
+    plan,
+    target,
+}: {
+    workspace: WorkspaceState
+    plan: PlanSummary
+    target: MobileTravel
+}) {
+    const travel = useMyTravelTime(target.api, plan.id, target.key, w.profile!.id)
     const mode = travel && modes[travel.mode]
     return (
-        <Surface variant="transparent" style={[styles.transparent, { minHeight: 22 }]}>
+        <Surface variant="transparent" style={[styles.transparent, styles.row, { minHeight: 40 }]}>
             {travel && mode && (
-                <View style={styles.wrap}>
+                <PressableFeedback
+                    accessibilityRole="button"
+                    style={[styles.row, { flexShrink: 1 }]}
+                    onPress={() => void w.showPlan(plan.id)}
+                >
                     <mode.Icon size={15} color={colors.accent} />
-                    <Text style={styles.accent}>
-                        建议 {formatDepartureTime(plan.mealAt!, travel.durationSeconds)} 出发
-                    </Text>
-                    <Text style={styles.caption}>
-                        {mode.label} · {formatTravelDuration(travel.durationSeconds)}
-                    </Text>
-                </View>
+                    <View style={{ flexShrink: 1 }}>
+                        <Text style={styles.accent}>
+                            建议 {formatDepartureTime(target.at!, travel.durationSeconds)} 出发
+                        </Text>
+                        <Text style={styles.caption}>
+                            {mode.label} · {formatTravelDuration(travel.durationSeconds)}
+                        </Text>
+                    </View>
+                </PressableFeedback>
+            )}
+            {travel !== null && (
+                <MapNavigation
+                    place={target.place}
+                    mode={travel?.mode ?? w.profile!.preferredRouteMode}
+                />
             )}
         </Surface>
     )
 }
 
-function Meta({ plan, children }: { plan: PlanSummary; children?: ReactNode }) {
+function Meta({
+    plan,
+    target,
+    children,
+}: {
+    plan: PlanSummary
+    target?: MobileTravel | null
+    children?: ReactNode
+}) {
+    const place = target?.place ?? plan.mealPlace
     return (
         <Surface
             variant="transparent"
-            style={[
-                styles.transparent,
-                { gap: 5, paddingRight: plan.mealPlace?.coordinates ? '28%' : 0 },
-            ]}
+            style={[styles.transparent, { gap: 5, paddingRight: place?.coordinates ? '28%' : 0 }]}
         >
             <View style={styles.row}>
                 <Clock3 size={15} color={colors.muted} />
-                <Text style={[styles.muted, styles.grow]}>{formatPlanTime(plan.mealAt)}</Text>
+                <Text style={[styles.muted, styles.grow]}>
+                    {target?.meeting && plan.meetingAt ? '集合 · ' : ''}
+                    {formatPlanTime(target?.at ?? plan.mealAt)}
+                </Text>
             </View>
             <View style={styles.row}>
                 <MapPin size={15} color={colors.muted} />
-                <Text style={[styles.muted, styles.grow]}>{getPlanPlaceText(plan)}</Text>
+                <Text style={[styles.muted, styles.grow]}>
+                    {target?.meeting
+                        ? '集合地点 · ' + target.place.placeName
+                        : getPlanPlaceText(plan)}
+                </Text>
             </View>
             {children}
         </Surface>
@@ -304,7 +344,8 @@ function Meta({ plan, children }: { plan: PlanSummary; children?: ReactNode }) {
 }
 
 function Banner({ workspace: w, next }: { workspace: WorkspaceState; next?: PlanSummary }) {
-    const center = next?.mealPlace?.coordinates
+    const target = next && w.profile ? mobileTravel(w.api, next, w.profile) : null
+    const center = target?.place.coordinates
     return (
         <Card
             style={[
@@ -345,16 +386,14 @@ function Banner({ workspace: w, next }: { workspace: WorkspaceState; next?: Plan
                     {next?.title ?? '和朋友一起吃顿好的'}
                 </Text>
                 {next ? (
-                    <Meta plan={next}>
+                    <Meta plan={next} target={target}>
                         <Weather api={w.api} plan={next} />
                     </Meta>
                 ) : (
                     <Text style={styles.muted}>发起一场新饭局，定好时间或让朋友投票选餐厅</Text>
                 )}
-                {next?.mealAt && next.selectedOptionId && w.profile && (
-                    <Departure api={w.api} plan={next} userId={w.profile.id} />
-                )}
             </PressableFeedback>
+            {next && target && <Departure workspace={w} plan={next} target={target} />}
         </Card>
     )
 }

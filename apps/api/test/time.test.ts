@@ -5,6 +5,7 @@ import {
     formatDepartureTime,
     formatPlanTime,
     formatTravelDuration,
+    formatRouteDuration,
     formatWeatherDate,
     instantAt,
     zoneOffset,
@@ -44,6 +45,10 @@ test('recommended departure uses the local clock and includes the date across mi
         assert.equal(formatDepartureTime(meal, 1200), '10:50')
         assert.equal(formatTravelDuration(1501), '约 26 分钟')
         assert.equal(formatTravelDuration(45), '不到 1 分钟')
+        assert.equal(formatRouteDuration(45), '不到 1 分钟')
+        assert.equal(formatRouteDuration(1501), '26分钟')
+        assert.equal(formatRouteDuration(3599), '1小时')
+        assert.equal(formatRouteDuration(13080), '3小时38分钟')
     } finally {
         if (previous === undefined) delete process.env.TZ
         else process.env.TZ = previous

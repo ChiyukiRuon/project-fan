@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { Button, Card, Chip } from 'heroui-native'
 import { UserPlus } from 'lucide-react-native'
-import type { Place, PlanDetail, TravelRequest, TravelTime } from '@fan/contracts'
+import type { PlanDetail } from '@fan/contracts'
 import {
     formatPlanTime,
     formatTravelDuration,
@@ -11,124 +11,13 @@ import {
 } from '@fan/core'
 import { colors, memberResponseTones } from '@fan/design-tokens'
 import { useTravelTimes, type WorkspaceState } from '@fan/hooks'
-import { modes, TravelModes } from './account'
-import { locate } from './device'
-import { PlaceField } from './places'
+import { modes } from './account'
+import { mobileTravel, type MobileTravel } from './travel'
+import { TravelEditor } from './travel-editor'
 import { Action, Panel, Portrait, Sheet, styles } from './ui'
 
 type Props = { workspace: WorkspaceState; plan: PlanDetail; onInvite?: () => void }
-type Travel = ReturnType<typeof useTravelTimes>
-
-function TravelEditor({
-    workspace: w,
-    destination,
-    existing,
-    travel,
-    close,
-}: {
-    workspace: WorkspaceState
-    destination: Place
-    existing?: TravelTime
-    travel: Travel
-    close: () => void
-}) {
-    const [mode, setMode] = useState(existing?.mode ?? w.profile!.preferredRouteMode)
-    const [origin, setOrigin] = useState<Place>()
-    const [target, setTarget] = useState<Place | undefined>(destination)
-    const [error, setError] = useState('')
-    const pending = useRef<AbortController | null>(null)
-    useEffect(() => () => pending.current?.abort(), [])
-    function change(place?: Place) {
-        pending.current?.abort()
-        setError('')
-        setOrigin(place)
-    }
-    async function current() {
-        pending.current?.abort()
-        const request = new AbortController()
-        pending.current = request
-        setError('')
-        try {
-            const coordinates = await locate(w.api, request.signal)
-            if (!request.signal.aborted) setOrigin({ placeName: '当前位置', coordinates })
-        } catch {
-            if (!request.signal.aborted) setError('定位失败，请检查定位权限或输入出发地址')
-        }
-    }
-    async function save(input: TravelRequest | null) {
-        if (travel.saving) return
-        setError('')
-        try {
-            await travel.update(input)
-            close()
-        } catch (err) {
-            setError(
-                err instanceof Error && err.message === 'environment_unavailable'
-                    ? '路线服务暂不可用，请稍后重试'
-                    : getErrorText(err),
-            )
-        }
-    }
-    return (
-        <Sheet
-            title="计算行程时间"
-            close={close}
-            error={error}
-            footer={
-                <Action
-                    label="计算行程"
-                    disabled={!origin?.coordinates || !target?.coordinates}
-                    onPress={() =>
-                        origin?.coordinates &&
-                        target?.coordinates &&
-                        save({
-                            mode,
-                            origin: origin.coordinates,
-                            destination: destination.coordinates ? undefined : target.coordinates,
-                        })
-                    }
-                />
-            }
-        >
-            <Panel>
-                <PlaceField workspace={w} label="出发地址" value={origin} change={change} suggest />
-                <Action small variant="secondary" label="使用当前位置" onPress={current} />
-                {destination.coordinates ? (
-                    <>
-                        <Text style={styles.body}>到达 · {destination.placeName}</Text>
-                        {!!destination.address && (
-                            <Text style={styles.muted}>{destination.address}</Text>
-                        )}
-                    </>
-                ) : (
-                    <>
-                        <PlaceField
-                            workspace={w}
-                            label="确认用餐地点"
-                            value={target}
-                            change={setTarget}
-                            suggest
-                        />
-                        <Text style={styles.muted}>
-                            饭局地点没有坐标，请选中对应位置，仅用于本次计算。
-                        </Text>
-                    </>
-                )}
-                <TravelModes value={mode} change={setMode} />
-                <Text style={styles.muted}>
-                    请从搜索结果或地图中选点。成员可见交通方式与预计用时，出发地址不会共享。
-                </Text>
-                {existing && (
-                    <Action
-                        label="移除我的行程时间"
-                        variant="danger-soft"
-                        onPress={() => save(null)}
-                    />
-                )}
-            </Panel>
-        </Sheet>
-    )
-}
+type Travel = ReturnType<typeof useTravelTimes> & { target: MobileTravel }
 
 const order = { accepted: 0, invited: 1, declined: 2 }
 function MemberList({ workspace: w, plan, travel, onInvite }: { travel?: Travel } & Props) {
@@ -254,10 +143,9 @@ function MemberList({ workspace: w, plan, travel, onInvite }: { travel?: Travel 
                     />
                 </Sheet>
             )}
-            {editor && travel && plan.mealPlace && (
+            {editor && travel && (
                 <TravelEditor
                     workspace={w}
-                    destination={plan.mealPlace}
                     existing={times.find((item) => item.userId === me)}
                     travel={travel}
                     close={() => setEditor(false)}
@@ -267,19 +155,20 @@ function MemberList({ workspace: w, plan, travel, onInvite }: { travel?: Travel 
     )
 }
 
-function WithTravel(props: Props & { optionId: string }) {
-    const travel = useTravelTimes(props.workspace.api, props.plan.id, props.optionId)
-    return <MemberList {...props} travel={travel} />
+function WithTravel({ target, ...props }: Props & { target: MobileTravel }) {
+    const travel = useTravelTimes(target.api, props.plan.id, target.key)
+    return <MemberList {...props} travel={{ ...travel, target }} />
 }
 
 export function Members(props: Props) {
     const { plan } = props
     if (!plan.members) return null
-    return plan.mealPlace &&
-        plan.selectedOptionId &&
-        plan.response === 'accepted' &&
-        !plan.outcome ? (
-        <WithTravel key={plan.selectedOptionId} {...props} optionId={plan.selectedOptionId} />
+    const target =
+        plan.response === 'accepted' && !plan.outcome
+            ? mobileTravel(props.workspace.api, plan, props.workspace.profile!)
+            : null
+    return target ? (
+        <WithTravel key={target.key} {...props} target={target} />
     ) : (
         <MemberList {...props} />
     )

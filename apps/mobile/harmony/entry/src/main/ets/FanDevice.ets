@@ -87,6 +87,14 @@ class FanDevice extends UITurboModule {
         await pasteboard.getSystemPasteboard().setData(data)
     }
 
+    async openMap(destination: Record<string, Object>): Promise<void> {
+        await this.ctx.uiAbilityContext.startAbilityByType('navigation', destination, {
+            onError: () => {
+                this.ctx.getUIContext()?.getPromptAction().showToast({ message: '无法打开地图，请检查地图应用' })
+            },
+        })
+    }
+
     async openCalendarEvent(event: CalendarEvent): Promise<void> {
         const manager = calendarManager.getCalendarManager(this.ctx.uiAbilityContext)
         await manager.editEvent({

@@ -1,5 +1,5 @@
 .card,
-.destination,
+.places,
 .suggestions {
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
@@ -33,7 +33,7 @@
 .header svg,
 .destination svg,
 .duration,
-.editor .locate {
+.stop > svg {
     color: var(--accent-text);
 }
 
@@ -72,35 +72,294 @@
     font-size: 11px;
 }
 
+.container {
+    padding: 0;
+    overflow: hidden;
+}
+
+.page {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: 100%;
+    border-radius: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--surface-muted);
+    isolation: isolate;
+}
+
+.canvas {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+
+@media (max-width: 640px) {
+    .canvas :global(.amap-logo),
+    .canvas :global(.amap-copyright) {
+        transform: translateY(calc(-1 * var(--panel-height, 0px)));
+    }
+}
+
+.mapControls {
+    position: absolute;
+    z-index: 1;
+    top: calc(16px + env(safe-area-inset-top));
+    right: 16px;
+}
+
+.mapControls button,
+.pin {
+    box-shadow: 0 2px 8px #193d2b26;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--accent);
+}
+
+.pin {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    color: white;
+    border: 2px solid white;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.sheet {
+    --route-inset: 26px;
+    position: absolute;
+    z-index: 2;
+    inset: auto 0 0;
+    margin-inline: auto;
+    width: min(100%, 490px);
+    max-height: min(82dvh, 100%);
+    display: flex;
+    flex-direction: column;
+    padding: 6px var(--route-inset) max(12px, env(safe-area-inset-bottom));
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    background: color-mix(in srgb, var(--background) 94%, transparent);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 -4px 24px rgb(25 63 40 / 13%);
+}
+
+@media (min-width: 641px) {
+    .sheet {
+        bottom: 16px;
+        border-radius: var(--radius-sheet);
+    }
+}
+
+.bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0;
+}
+
+.bar button {
+    position: absolute;
+    left: 0;
+    top: 4px;
+    width: 32px;
+    height: 32px;
+    color: var(--muted-strong);
+}
+
+.bar .close {
+    left: auto;
+    right: 0;
+}
+
+.title {
+    font-size: 16px;
+    font-weight: 700;
+}
+
 .editor,
-.field,
 .suggestions button {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    gap: 6px;
+    gap: 8px;
 }
 
 .editor {
-    gap: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0 calc(-1 * var(--route-inset));
+    min-height: 0;
+    padding: 4px var(--route-inset) 0;
+    scrollbar-width: none;
 }
 
-.editor .locate {
-    align-self: flex-end;
+.places {
+    padding-inline: 12px 6px;
+    background: var(--surface);
 }
 
+.stop,
+.feedback,
+.details,
+.estimate,
+.dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.stop,
 .destination {
-    padding: 12px;
-    background: var(--surface-subtle);
-    font-size: 14px;
+    min-height: 46px;
 }
 
-.destination svg {
+.stop > svg,
+.destination svg,
+.destination strong,
+.details button {
     flex: none;
 }
 
+.field + .field,
+.destination {
+    border-top: 1px solid var(--line);
+}
+
+.destination {
+    font-size: 14px;
+    padding-right: 6px;
+}
+
+.destination strong {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.destination span,
+.details p {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.options,
+.note,
+.feedback {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.options {
+    display: grid;
+    place-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 110px;
+    margin-inline: calc(-1 * var(--route-inset));
+}
+
+.carousel {
+    width: 100%;
+    height: 110px;
+}
+
+.track {
+    display: flex;
+    gap: 12px;
+    padding-inline: var(--route-inset);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    cursor: grab;
+    user-select: none;
+}
+
+.track::-webkit-scrollbar {
+    display: none;
+}
+
+.slide {
+    flex: 0 0 100%;
+    min-width: 0;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+}
+
+.details {
+    height: 86px;
+    flex-direction: row;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: none;
+}
+
+.estimate {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--muted);
+}
+
+.estimate strong {
+    color: var(--foreground);
+    font-size: 18px;
+    line-height: 23px;
+}
+
+.details p {
+    margin: 2px 0 0;
+    color: var(--accent-text);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+}
+
+.dots {
+    justify-content: center;
+    gap: 0;
+}
+
+.dots button {
+    min-width: 0;
+    width: 22px;
+    height: 24px;
+    padding: 0;
+}
+
+.dots span {
+    background: var(--line-strong);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+}
+
+.dots button[aria-pressed='true'] span {
+    background: var(--accent);
+}
+
+.feedback {
+    min-height: 64px;
+    color: var(--danger);
+    justify-content: space-between;
+}
+
+.note {
+    text-align: center;
+    font-size: 12px;
+    margin: 0;
+}
+
 .suggestions {
-    max-height: 180px;
+    height: 180px;
     overflow-y: auto;
     overscroll-behavior: contain;
 }

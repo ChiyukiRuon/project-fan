@@ -3,7 +3,7 @@ import { util } from '@kit.ArkTS'
 import { AMapPrivacyAgreeStatus, AMapPrivacyInfoStatus, AMapPrivacyShowStatus } from '@amap/amap_lbs_common'
 import {
     AMap, BitmapDescriptor, BitmapDescriptorFactory, CameraUpdateFactory, LatLng, MapsInitializer, MapView,
-    MapViewComponent, MapViewManager, MarkerOptions, OnCameraChangeListener,
+    MapViewComponent, MapViewManager, MarkerOptions, OnCameraChangeListener, PolylineOptions,
 } from '@amap/amap_lbs_map3d'
 import { ComponentBuilderContext, RNComponentContext, RNViewBase } from '@rnoh/react-native-openharmony'
 import { FanMap } from './generated/components/FanMap'
@@ -115,6 +115,16 @@ struct FanMapView {
         this.lastScene = signature
         try {
             map.clear()
+            for (const line of scene.lines) {
+                const options = new PolylineOptions()
+                    .setColor(line.active ? 0xff24744e : 0xaa66746b)
+                    .setWidth(line.active ? 14 : 9)
+                    .setZIndex(line.active ? 1 : 0)
+                for (let i = 0; i + 1 < line.points.length; i += 2) {
+                    options.add(new LatLng(line.points[i + 1], line.points[i]))
+                }
+                map.addPolyline(options)
+            }
             for (const pin of scene.pins) {
                 map.addMarker(new MarkerOptions()
                     .setPosition(new LatLng(pin.latitude, pin.longitude))

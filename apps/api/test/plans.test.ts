@@ -137,6 +137,7 @@ test('plan lifecycle', async (t) => {
         'travel times are per member, private to participants and tied to the selected place',
         async (t) => {
             const calls: RouteQuery[] = []
+            let reordered = false
             let beforeReturn = async () => {}
             const travelApp = buildApp(
                 db,
@@ -147,12 +148,15 @@ test('plan lifecycle', async (t) => {
                             calls.push(input)
                             await beforeReturn()
                             if (input.mode === 'walking') return []
-                            return [
+                            const routes = [
                                 {
                                     distanceMeters: 7000,
                                     durationSeconds: input.mode === 'driving' ? 640 : 1260,
                                 },
+                                { distanceMeters: 8300, durationSeconds: 780 },
+                                { distanceMeters: 9400, durationSeconds: 820 },
                             ]
+                            return reordered ? [routes[2]!, routes[0]!, routes[1]!] : routes
                         },
                     ],
                 }),
@@ -207,6 +211,24 @@ test('plan lifecycle', async (t) => {
             ])
             assert.equal(shared[0]!.userId, memberId)
             assert.equal(shared[0]!.durationSeconds, 640)
+            const alternatives = await member.routes({
+                ...drive,
+                destination: placeResult.coordinates,
+            })
+            assert.equal(alternatives.length, 3)
+            reordered = true
+            const chosen = await member.shareTravelTime(id, option, {
+                ...drive,
+                routeId: alternatives[1]!.routeId,
+            })
+            assert.equal(chosen[0]?.durationSeconds, 780)
+            assert.ok(!('routeId' in chosen[0]!))
+            await assert.rejects(
+                member.shareTravelTime(id, option, { ...drive, routeId: 'a'.repeat(43) }),
+                /route_changed/,
+            )
+            assert.deepEqual(await host.travelTimes(id, option), chosen)
+            reordered = false
             const saved = await member.shareTravelTime(id, option, { origin, mode: 'transit' })
             assert.equal(saved.length, 1)
             assert.equal(saved[0]!.durationSeconds, 1260)
@@ -248,6 +270,83 @@ test('plan lifecycle', async (t) => {
                 (await query('SELECT * FROM plan_travel_times WHERE plan_id=$1', [id])).rows,
                 [],
             )
+        },
+    )
+    await t.test(
+        'meeting destinations take priority and invalidate only affected travel times',
+        async (t) => {
+            const calls: RouteQuery[] = []
+            let beforeReturn = async () => {}
+            const travelApp = buildApp(
+                db,
+                undefined,
+                createEnvironment({
+                    routes: [
+                        async (query) => {
+                            calls.push(query)
+                            await beforeReturn()
+                            return [{ distanceMeters: 1500, durationSeconds: 420 }]
+                        },
+                    ],
+                }),
+            )
+            t.after(() => travelApp.close())
+            const host = testClient(travelApp, 'owner')
+            const origin = { latitude: 23.1, longitude: 113.2 }
+            const input = { origin, mode: 'walking' as const }
+            const meetingPlace = {
+                placeName: '车站',
+                coordinates: { latitude: 23.2, longitude: 113.3 },
+            }
+            const plan = await host.create({ title: '先集合', meetingPlace })
+            const id = plan.id
+            const meeting = plan.travelDestinationId
+            assert.ok(meeting)
+            assert.equal(plan.selectedOptionId, null)
+            const saved = await host.shareTravelTime(id, meeting, input)
+            assert.deepEqual(calls.at(-1)?.destination, meetingPlace.coordinates)
+            const meal = await host.act(plan, { kind: 'confirm', mealPlace: placeResult })
+            assert.equal(meal.travelDestinationId, meeting)
+            assert.deepEqual(await host.travelTimes(id, meeting), saved)
+            const changed = await host.act(meal, {
+                kind: 'setSchedule',
+                meetingPlace,
+                meetingAt: '2099-01-01T10:00:00Z',
+                mealPlace: { ...placeResult, reference: undefined, placeName: '另一家餐厅' },
+            })
+            assert.notEqual(changed.selectedOptionId, meal.selectedOptionId)
+            assert.equal(changed.travelDestinationId, meeting)
+            assert.deepEqual(await host.travelTimes(id, meeting), saved)
+            await assert.rejects(
+                host.travelTimes(id, changed.selectedOptionId!),
+                /destination_changed/,
+            )
+            beforeReturn = async () => {
+                await host.act(changed, {
+                    kind: 'setSchedule',
+                    meetingPlace: { placeName: '地铁口' },
+                })
+            }
+            await assert.rejects(host.shareTravelTime(id, meeting, input), /destination_changed/)
+            beforeReturn = async () => {}
+            const manual = await host.detail(id)
+            const next = manual.travelDestinationId!
+            assert.notEqual(next, meeting)
+            assert.deepEqual(await host.travelTimes(id, next), [])
+            await assert.rejects(host.shareTravelTime(id, next, input), /destination_required/)
+            await host.shareTravelTime(id, next, {
+                ...input,
+                destination: meetingPlace.coordinates,
+            })
+            assert.deepEqual(calls.at(-1)?.destination, meetingPlace.coordinates)
+            const direct = await host.act(manual, { kind: 'setSchedule', meetingPlace: null })
+            assert.equal(direct.travelDestinationId, direct.selectedOptionId)
+            assert.deepEqual(await host.travelTimes(id, direct.travelDestinationId!), [])
+            await host.shareTravelTime(id, direct.travelDestinationId!, input)
+            assert.deepEqual(calls.at(-1)?.destination, placeResult.coordinates)
+            const restored = await host.act(direct, { kind: 'setSchedule', meetingPlace })
+            assert.notEqual(restored.travelDestinationId, meeting)
+            assert.deepEqual(await host.travelTimes(id, restored.travelDestinationId!), [])
         },
     )
     await t.test('batch invitation is atomic and time zone changes are versioned', async () => {

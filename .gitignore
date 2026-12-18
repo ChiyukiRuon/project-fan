@@ -8,6 +8,7 @@
 !.env.sample
 !.env.template
 *.local*
+/credentials/
 .mcp-signing.key
 
 # Node.js、TypeScript 与 React

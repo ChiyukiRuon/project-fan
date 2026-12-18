@@ -1,3 +1,4 @@
+import { getTravelTarget } from '@fan/core'
 import type { TravelRequest } from '@fan/contracts'
 import type { Sql } from '../../db.ts'
 import { Failure } from '../../shared/failure.ts'
@@ -17,9 +18,9 @@ type WithDestination = <T>(
 
 async function travelPlan(sql: Sql, user: string, { id, optionId }: Destination) {
     const plan = await requireActiveMember(sql, user, id)
-    if (!plan.mealPlace || plan.selectedOptionId !== optionId)
-        throw new Failure(409, 'destination_changed')
-    return { id: plan.id, destination: plan.mealPlace.coordinates }
+    const target = getTravelTarget(plan)
+    if (!target || target.id !== optionId) throw new Failure(409, 'destination_changed')
+    return { id: plan.id, destination: target.place.coordinates }
 }
 
 export async function list(sql: Sql, user: string, target: Destination) {
@@ -42,9 +43,8 @@ export async function publish(
         destination,
         mode: input.mode,
     })
-    const route = routes?.find(
-        (item) => Number.isFinite(item.durationSeconds) && item.durationSeconds >= 0,
-    )
+    const route = input.routeId ? routes.find((item) => item.routeId === input.routeId) : routes[0]
+    if (!route && input.routeId) throw new Failure(409, 'route_changed')
     if (!route) throw new Failure(404, 'route_unavailable')
     // Recheck membership and destination after the provider call, before writing.
     return withDestination(async (sql, user, target) => {

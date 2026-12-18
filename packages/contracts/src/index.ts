@@ -97,7 +97,8 @@ export interface RouteQuery {
 export interface TravelRequest {
     origin: Coordinates
     mode: RouteMode
-    // Only for a manually named meal place without a saved map point.
+    routeId?: string
+    // Only for a destination without a saved map point.
     destination?: Coordinates
 }
 
@@ -111,6 +112,10 @@ export interface TravelTime {
 }
 
 export interface RouteEstimate {
+    routeId?: string
+    summary?: string
+    // Each segment is an independent GCJ-02 line, in longitude/latitude order.
+    lines?: [number, number][][]
     distanceMeters: number
     durationSeconds: number
 }
@@ -179,6 +184,7 @@ export interface PlanSummary {
     meetingPlace: Place | null
     mealPlace: Place | null
     selectedOptionId: string | null
+    travelDestinationId?: string | null
     outcome: 'completed' | 'cancelled' | null
 }
 

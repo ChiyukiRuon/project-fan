@@ -3,6 +3,7 @@ export {
     formatDepartureTime,
     formatPlanTime,
     formatTravelDuration,
+    formatRouteDuration,
     formatWeatherDate,
     instantAt,
     offsets,
@@ -18,6 +19,7 @@ export {
     getAvatarInitial,
     getInvitableFriends,
     getPlanPlaceText,
+    getTravelTarget,
     getPlanRole,
     getPlansForSection,
     groupPlans,
@@ -79,3 +81,4 @@ export type {
 } from './ui-contracts.ts'
 
 export { PRIVACY_SECTIONS, PRIVACY_SUMMARY, PRIVACY_VERSION } from './privacy.ts'
+export { travelMap, travelCamera } from './travel-routes.ts'

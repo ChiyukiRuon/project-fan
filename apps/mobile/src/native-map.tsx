@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
     requireNativeComponent,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
     View,
     type NativeSyntheticEvent,
     type ViewProps,
 } from 'react-native'
-import { Surface } from 'heroui-native'
+import { Button, Spinner, Surface } from 'heroui-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Scan } from 'lucide-react-native'
+import { colors } from '@fan/design-tokens'
 import type { Coordinates } from '@fan/contracts'
-import { MAP_OVERVIEW, MAP_ZOOM } from '@fan/core'
+import { MAP_OVERVIEW, MAP_ZOOM, travelCamera, type travelMap } from '@fan/core'
 import type { usePlacePicker } from '@fan/hooks'
 import { hasMap } from './device'
-import { Action, styles } from './ui'
+import { Action, styles, useDelayedFlag } from './ui'
 
 type Pin = Coordinates & { index: number; active: boolean }
 type MapEvent =
@@ -18,7 +24,12 @@ type MapEvent =
     | { kind: 'select'; index: number }
     | { kind: 'ready' | 'error' }
 interface MapProps extends ViewProps {
-    scene: Coordinates & { zoom: number; recenter: number; pins: Pin[] }
+    scene: Coordinates & {
+        zoom: number
+        recenter: number
+        pins: Pin[]
+        lines: { active: boolean; points: number[] }[]
+    }
     onMapEvent: (event: NativeSyntheticEvent<MapEvent>) => void
 }
 const NativeMap = hasMap ? requireNativeComponent<MapProps>('FanMap') : null
@@ -42,6 +53,7 @@ export function MapPanel({
         () => ({
             ...target,
             recenter: home,
+            lines: [],
             zoom: target === MAP_OVERVIEW ? MAP_ZOOM.overview : MAP_ZOOM.default,
             pins: places.flatMap((place, i) =>
                 place.coordinates ? [{ ...place.coordinates, index: i, active: i === index }] : [],
@@ -100,6 +112,91 @@ export function MapPanel({
                     )}
                 </View>
             )}
+        </Surface>
+    )
+}
+
+export function TravelMap({
+    map,
+    index,
+    bottom,
+}: {
+    map: ReturnType<typeof travelMap>
+    index: number
+    bottom: number
+}) {
+    const { width, height } = useWindowDimensions()
+    const { top } = useSafeAreaInsets()
+    const [home, setHome] = useState(0)
+    const [attempt, retry] = useState(0)
+    const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+    const waiting = useDelayedFlag(status === 'loading')
+    const lines = useMemo(
+        () => map.paths.map(({ points, index }) => ({ index, points: points.flat() })),
+        [map],
+    )
+    const scene = useMemo(
+        () => ({
+            ...travelCamera(map, width, height, bottom, top),
+            recenter: home,
+            pins: map.pins,
+            lines: lines
+                .map((line) => ({ points: line.points, active: line.index === index }))
+                .sort((a, b) => Number(a.active) - Number(b.active)),
+        }),
+        [map, width, height, bottom, top, home, lines, index],
+    )
+    useEffect(() => {
+        if (!NativeMap || status !== 'loading') return
+        const timer = setTimeout(() => setStatus('error'), 12000)
+        return () => clearTimeout(timer)
+    }, [status])
+    return (
+        <Surface
+            variant="transparent"
+            style={[
+                StyleSheet.absoluteFill,
+                styles.transparent,
+                { backgroundColor: colors.surfaceMuted },
+            ]}
+        >
+            {NativeMap && status !== 'error' && (
+                <NativeMap
+                    key={attempt}
+                    style={StyleSheet.absoluteFill}
+                    scene={scene}
+                    onMapEvent={({ nativeEvent: e }) => {
+                        if (e.kind === 'ready' || e.kind === 'error') setStatus(e.kind)
+                    }}
+                />
+            )}
+            <View style={{ position: 'absolute', top: top + 12, right: 16 }}>
+                {!NativeMap ? (
+                    <Text style={styles.muted}>此设备暂不支持动态地图</Text>
+                ) : status === 'error' ? (
+                    <Action
+                        small
+                        variant="secondary"
+                        label="动态地图加载失败，重试"
+                        onPress={() => {
+                            retry((n) => n + 1)
+                            setStatus('loading')
+                        }}
+                    />
+                ) : status === 'ready' ? (
+                    <Button
+                        variant="secondary"
+                        isIconOnly
+                        accessibilityLabel="显示完整路线"
+                        style={{ backgroundColor: colors.surface }}
+                        onPress={() => setHome((n) => n + 1)}
+                    >
+                        <Scan size={19} color={colors.accent} />
+                    </Button>
+                ) : (
+                    waiting && <Spinner size="sm" />
+                )}
+            </View>
         </Surface>
     )
 }

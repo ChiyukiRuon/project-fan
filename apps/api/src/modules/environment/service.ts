@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type {
     Coordinates,
     Place,
@@ -28,6 +29,20 @@ export class EnvironmentUnavailable extends Failure {
     constructor() {
         super(503, 'environment_unavailable')
     }
+}
+
+// 路况可能改变时长和排序，按路径识别同一方案，避免重新算路时选错。
+function routeOptions(routes: RouteEstimate[]) {
+    const options = new Map<string, RouteEstimate>()
+    for (const route of routes) {
+        const { distanceMeters, durationSeconds, lines, summary } = route
+        if (![distanceMeters, durationSeconds].every((n) => Number.isFinite(n) && n >= 0)) continue
+        const identity = [distanceMeters, summary, lines ?? durationSeconds]
+        const routeId = createHash('sha256').update(JSON.stringify(identity)).digest('base64url')
+        if (!options.has(routeId)) options.set(routeId, { ...route, routeId })
+        if (options.size === 3) break
+    }
+    return [...options.values()]
 }
 
 export function createEnvironment(providers: Partial<Providers> = {}, timeoutMs = 3000) {
@@ -65,7 +80,8 @@ export function createEnvironment(providers: Partial<Providers> = {}, timeoutMs 
         cities: () => run(providers.cities, undefined),
         places: (input: PlaceSearch) => run(providers.places, input),
         map: (input: MapQuery) => run(providers.map, input),
-        routes: (input: RouteQuery) => run(providers.routes, input),
+        routes: async (input: RouteQuery) =>
+            routeOptions((await run(providers.routes, input)) ?? []),
         weather,
         async forecast(input: WeatherQuery) {
             const result = await cachedWeather(input)

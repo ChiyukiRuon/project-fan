@@ -290,8 +290,17 @@ test('cycling and public transit include total duration and transit city codes',
             origin: coordinates,
             destination: { longitude: 117, latitude: 39 },
         })
-        assert.deepEqual(result, [{ distanceMeters: 9000, durationSeconds: 1200 }])
-        assert.equal(calls.at(-1)?.searchParams.get('show_fields'), 'cost')
+        assert.equal(result.length, 1)
+        assert.equal(result[0]?.distanceMeters, 9000)
+        assert.equal(result[0]?.durationSeconds, 1200)
+        assert.match(result[0]!.routeId!, /^[\w-]{43}$/)
+        assert.equal(
+            calls
+                .at(-1)
+                ?.searchParams.get(mode === 'transit' ? 'AlternativeRoute' : 'alternative_route'),
+            '3',
+        )
+        assert.equal(calls.at(-1)?.searchParams.get('show_fields'), 'cost,polyline')
     }
     const transit = calls.at(-1)!
     assert.equal(transit.pathname, '/v5/direction/transit/integrated')
@@ -308,7 +317,8 @@ test('map adapter normalizes places, route units and administrative weather look
         switch (url.pathname) {
             case '/v5/place/text':
                 return ok({ pois: [{ id: '123', name: '餐厅', location: '116.41,39.92' }] })
-            case '/v3/direction/driving':
+            case '/v5/direction/driving':
+                assert.equal(url.searchParams.get('strategy'), '32')
                 return ok({ route: { paths: [{ distance: '820', duration: '260' }] } })
             case '/v3/geocode/regeo':
                 return ok({ regeocode: { addressComponent: { adcode: '110101' } } })
@@ -335,10 +345,13 @@ test('map adapter normalizes places, route units and administrative weather look
     assert.deepEqual(await service.places({ keyword: '餐厅' }), [
         { placeName: '餐厅', coordinates, reference: { provider: 'amap', id: '123' } },
     ])
-    assert.deepEqual(
-        await service.routes({ mode: 'driving', origin: coordinates, destination: coordinates }),
-        [{ distanceMeters: 820, durationSeconds: 260 }],
-    )
+    const [drive] = await service.routes({
+        mode: 'driving',
+        origin: coordinates,
+        destination: coordinates,
+    })
+    assert.equal(drive?.distanceMeters, 820)
+    assert.equal(drive?.durationSeconds, 260)
     const forecast = await service.weather(weather)
     assert.ok(forecast && 'nightTemperatureC' in forecast)
     assert.equal(forecast.nightTemperatureC, 12)
@@ -415,4 +428,118 @@ test('weather fallback signs QWeather requests and handles missing dates', async
     })
     assert.deepEqual(calls, ['/v3/geocode/regeo', '/weather/v1/daily/39.92/116.41'])
     assert.equal(await service.weather({ ...weather, date: '2030-02-01' }), null)
+})
+
+test('walking retains three distinct valid paths and ignores malformed alternatives', async () => {
+    let request: URL | undefined
+    const service = configureEnvironment(credentials, async (input) => {
+        request = new URL(String(input))
+        const paths = [1, 1, 2, 3, 4].map((i) => ({
+            distance: '800',
+            cost: { duration: '600' },
+            steps: [{ road_name: '中山路', polyline: '116.41,39.92;116.4' + i + ',39.93' }],
+        }))
+        return Response.json({
+            status: '1',
+            route: { paths: [{}, { distance: 100, duration: -1 }, ...paths] },
+        })
+    })
+    const routes = await service.routes({
+        mode: 'walking',
+        origin: coordinates,
+        destination: coordinates,
+    })
+    assert.equal(request?.pathname, '/v5/direction/walking')
+    assert.equal(request?.searchParams.get('alternative_route'), '3')
+    assert.equal(routes.length, 3)
+    assert.equal(new Set(routes.map((r) => r.routeId)).size, 3)
+    assert.equal(routes[0]?.summary, '途经中山路')
+    assert.deepEqual(routes[2]?.lines, [
+        [
+            [116.41, 39.92],
+            [116.43, 39.93],
+        ],
+    ])
+})
+
+test('transit includes walking and each transfer without connecting gaps', async () => {
+    const service = configureEnvironment(credentials, async (input) => {
+        if (String(input).includes('regeo'))
+            return Response.json({
+                status: '1',
+                regeocode: { addressComponent: { citycode: '010' } },
+            })
+        const segments = [
+            {
+                walking: { steps: [{ polyline: { polyline: '116,39;116.1,39' } }] },
+                bus: {
+                    buslines: [
+                        { name: '地铁1号线(往东)', polyline: { polyline: '116.1,39;116.2,39' } },
+                    ],
+                },
+            },
+            { walking: [], bus: { buslines: [{ name: '58路', polyline: '116.21,39;116.3,39' }] } },
+        ]
+        return Response.json({
+            status: '1',
+            route: { transits: [{ distance: '9000', cost: { duration: '1260' }, segments }] },
+        })
+    })
+    const [route] = await service.routes({
+        mode: 'transit',
+        origin: coordinates,
+        destination: coordinates,
+    })
+    assert.deepEqual(route?.lines, [
+        [
+            [116, 39],
+            [116.1, 39],
+        ],
+        [
+            [116.1, 39],
+            [116.2, 39],
+        ],
+        [
+            [116.21, 39],
+            [116.3, 39],
+        ],
+    ])
+    assert.equal(route?.summary, '地铁1号线 → 58路')
+})
+
+test('route identity follows geometry through traffic and ranking changes', async () => {
+    let durationSeconds = 600
+    const service = createEnvironment({
+        routes: [
+            async () => [
+                {
+                    distanceMeters: 2700,
+                    durationSeconds,
+                    lines: [
+                        [
+                            [116, 39],
+                            [116.1, 39],
+                        ],
+                    ],
+                },
+                {
+                    distanceMeters: 2700,
+                    durationSeconds: durationSeconds + 10,
+                    lines: [
+                        [
+                            [116, 39],
+                            [116.1, 39],
+                        ],
+                    ],
+                },
+            ],
+        ],
+    })
+    const query = { mode: 'driving' as const, origin: coordinates, destination: coordinates }
+    const initial = await service.routes(query)
+    durationSeconds += 60
+    const updated = await service.routes(query)
+    assert.equal(initial.length, 1)
+    assert.equal(initial[0]?.routeId, updated[0]?.routeId)
+    assert.equal(updated[0]?.durationSeconds, 660)
 })

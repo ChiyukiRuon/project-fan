@@ -6,7 +6,7 @@ interface LngLat {
     getLat(): number
 }
 
-interface Marker {
+interface Overlay {
     on(event: 'click', handler: () => void): void
 }
 
@@ -19,8 +19,8 @@ interface MapView {
     zoomIn(): void
     zoomOut(): void
     setZoomAndCenter(zoom: number, center: Position, immediately: boolean): void
-    add(markers: Marker[]): void
-    remove(markers: Marker[]): void
+    add(markers: Overlay[]): void
+    remove(markers: Overlay[]): void
     destroy(): void
 }
 
@@ -35,7 +35,17 @@ interface MapSdk {
         anchor: 'center'
         bubble: boolean
         zIndex: number
-    }) => Marker
+    }) => Overlay
+    Polyline: new (options: {
+        path: Position[]
+        strokeColor: string
+        strokeWeight: number
+        strokeOpacity: number
+        isOutline: boolean
+        outlineColor: string
+        lineJoin: 'round'
+        zIndex: number
+    }) => Overlay
 }
 
 declare global {

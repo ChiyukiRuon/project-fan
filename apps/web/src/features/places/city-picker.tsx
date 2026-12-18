@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Check, ChevronDown, LocateFixed } from 'lucide-react'
 import type { PlaceClient } from '@fan/client'
 import type { CityOption, SearchCity } from '@fan/contracts'
-import { ModalBody, ModalSheet, TextField } from '../../ui'
+import { ModalBody, ModalSheet, TextField, useDelayedFlag } from '../../ui'
 import styles from './city-picker.module.css'
 
 interface CityPickerProps {
@@ -22,6 +22,7 @@ export function CityPicker({ api, current, detected, onSelect }: CityPickerProps
     const [cities, setCities] = useState<CityOption[]>()
     const [query, setQuery] = useState('')
     const [loading, setLoading] = useState(false)
+    const waiting = useDelayedFlag(loading)
     const [failed, setFailed] = useState(false)
     const keyword = query.trim()
     const matches = cities?.filter(
@@ -92,7 +93,7 @@ export function CityPicker({ api, current, detected, onSelect }: CityPickerProps
                                 {sameCity(current, detected) && <Check size={16} />}
                             </ToggleButton>
                         )}
-                        {loading && <Spinner aria-label="正在加载城市" />}
+                        {waiting && <Spinner aria-label="正在加载城市" />}
                         {failed && (
                             <Button variant="ghost" type="button" onPress={load}>
                                 获取城市失败，点击重试

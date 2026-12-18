@@ -9,11 +9,34 @@
 @end
 
 @implementation FanMapView
+- (void)layoutSubviews
+{
+  [super layoutSubviews];
+  // 跟随窗口安全区，避开状态栏和右侧的路线取景按钮。
+  if (!self.window) return;
+  CGRect safe = [self convertRect:self.window.safeAreaLayoutGuide.layoutFrame fromView:self.window];
+  CGPoint origin = CGPointMake(MAX(0, CGRectGetMinX(safe)) + 16, MAX(0, CGRectGetMinY(safe)) + 12);
+  if (!CGPointEqualToPoint(self.compassOrigin, origin)) self.compassOrigin = origin;
+}
 - (void)setScene:(NSDictionary *)scene
 {
   if (!scene || [_scene isEqual:scene]) return;
   _scene = [scene copy];
   [self removeAnnotations:self.annotations];
+  [self removeOverlays:self.overlays];
+  for (NSDictionary *line in scene[@"lines"]) {
+    NSArray<NSNumber *> *points = line[@"points"];
+    NSUInteger count = points.count / 2;
+    if (count < 2) continue;
+    NSMutableData *buffer = [NSMutableData dataWithLength:sizeof(CLLocationCoordinate2D) * count];
+    CLLocationCoordinate2D *coords = buffer.mutableBytes;
+    for (NSUInteger i = 0; i < count; i++) {
+      coords[i] = CLLocationCoordinate2DMake(points[i * 2 + 1].doubleValue, points[i * 2].doubleValue);
+    }
+    MAPolyline *path = [MAPolyline polylineWithCoordinates:coords count:count];
+    path.title = [line[@"active"] boolValue] ? @"selected" : @"other";
+    [self addOverlay:path];
+  }
   for (NSDictionary *item in scene[@"pins"]) {
     MAPointAnnotation *pin = [MAPointAnnotation new];
     pin.coordinate = CLLocationCoordinate2DMake([item[@"latitude"] doubleValue], [item[@"longitude"] doubleValue]);
@@ -24,6 +47,17 @@
   [self setZoomLevel:[scene[@"zoom"] doubleValue] animated:NO];
   [self setCenterCoordinate:CLLocationCoordinate2DMake([scene[@"latitude"] doubleValue],
                                                       [scene[@"longitude"] doubleValue]) animated:NO];
+}
+- (MAOverlayRenderer *)mapView:(MAMapView *)mapView rendererForOverlay:(id<MAOverlay>)overlay
+{
+  if (![overlay isKindOfClass:MAPolyline.class]) return nil;
+  MAPolyline *path = (MAPolyline *)overlay;
+  MAPolylineRenderer *renderer = [[MAPolylineRenderer alloc] initWithPolyline:path];
+  BOOL active = [path.title isEqualToString:@"selected"];
+  renderer.strokeColor = active ? [UIColor colorWithRed:36/255.0 green:116/255.0 blue:78/255.0 alpha:1]
+                                : [UIColor colorWithRed:102/255.0 green:116/255.0 blue:107/255.0 alpha:0.67];
+  renderer.lineWidth = active ? 6 : 4;
+  return renderer;
 }
 - (void)emit:(NSString *)kind point:(CLLocationCoordinate2D)point
 {

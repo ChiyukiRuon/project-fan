@@ -63,6 +63,7 @@ CREATE TABLE plans (
     meal_at timestamptz,
     meeting_at timestamptz,
     meeting_place jsonb,
+    meeting_place_id uuid NOT NULL DEFAULT gen_random_uuid(),
     CHECK (meeting_at <= meal_at),
     CHECK (meeting_place IS NULL OR (
         jsonb_typeof(meeting_place) = 'object'

@@ -58,7 +58,7 @@ Web 与 API 使用同一源。浏览器发起登录、换取令牌和退出时�
 | `get_invite_link` | 传饭局 `id`，返回当前成员的分享链接 `url`。仅限已加入且未结束的饭局 |
 | `reset_invite_link` | 传饭局 `id`，重置邀请入口并返回新链接 `url`。仅发起人可操作，所有成员之前分享的链接和二维码立即失效 |
 | `join_by_invite_link` | 传完整邀请链接 `url`，当前账号加入后返回饭局 `id` 和 `version`。重复加入不增加版本 |
-| `list_travel_times` | 传 `id` 和当前的 `optionId`，获取已共享的行程 `travelTimes` |
+| `list_travel_times` | 传 `id`，将 `travelDestinationId` 作为 `optionId`，获取已共享的行程 `travelTimes` |
 | `search_places` | 例如 `{"query":{"keyword":"火锅","city":"杭州"}}`，返回 `places` |
 | `estimate_routes` | 传 `origin`、`destination` 和 `mode`，返回 `routes`，不会共享行程 |
 | `get_weather` | 传 `coordinates`、`date` 和可选的 `mealAt`，查看带来源的预报 |
@@ -191,17 +191,19 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 
 ## 行程时间
 
-新建数据库已经包含行程表。已有 PostgreSQL 数据库在升级时执行一次 [001-plan-travel-times.sql](../apps/api/migrations/001-plan-travel-times.sql)。
+新库已包含行程表和集合地点标识。已有库先确认已完成 001 至 003 迁移。备份数据库、停止旧 API 和推送 worker 后，执行一次 [004-meeting-travel.sql](../apps/api/migrations/004-meeting-travel.sql)，再启动新版 API 和 worker，最后更新客户端。迁移只清除已设置集合地点的饭局中原先算到餐厅的行程，保留其他行程。由于没有保存出发坐标，受影响的成员需要重新计算。
 
-`/v1/plans/:id/travel-times/:optionId` 需登录，`optionId` 取饭局当前的 `selectedOptionId`。仅限未结束饭局中已加入的成员，允许用餐时间待定。三个操作均返回当前成员行程数组，包含 `userId`、`displayName`、`mode`、`durationSeconds`、`updatedAt`。
+`/v1/plans/:id/travel-times/:optionId` 需登录，`optionId` 取饭局的 `travelDestinationId`。有集合地点时使用集合地点标识，否则使用 `selectedOptionId`。两处都未设置时该值为 `null`，不请求行程接口。仅限未结束饭局中已加入的成员，允许用餐时间待定。三个操作均返回当前成员行程数组，包含 `userId`、`displayName`、`mode`、`durationSeconds`、`updatedAt`。
 
 | 方法 | 行为 |
 | --- | --- |
 | GET | 获取已共享的行程时间 |
-| POST | 提交 `origin` 坐标和 `mode`。服务端按用餐地点计算推荐路线，用结果替换自己的记录。仅当用餐地点缺少坐标时须补交 `destination` 坐标 |
+| POST | 提交 `origin`、`mode` 和预览返回的 `routeId`，省略 `routeId` 时默认选第一条。仅当饭局终点缺少坐标时须补交本次选定的 `destination` 坐标 |
 | DELETE | 移除自己的行程时间 |
 
-起终点均使用 GCJ-02。行程记录不包含出发地址和坐标，不增加计划版本。地点变更时返回 409 `destination_changed`，需要刷新详情。找不到路线时返回 404 `route_unavailable`，地图服务不可用时返回 503，失败不覆盖原记录。
+多路线功能无需新增数据库迁移。先升级 API，再更新 Web 和移动端。旧客户端仍可直接提交行程。新版客户端连接旧 API 时只能选第一条路线。
+
+保存时服务端重新查找所选路径并采用最新用时。所选路线已不可用时返回 409 `route_changed`，应重新预览并选择。起终点均使用 GCJ-02。行程记录不包含出发地址和坐标，不增加计划版本。地点变更时返回 409 `destination_changed`，需要刷新详情。找不到路线时返回 404 `route_unavailable`，地图服务不可用时返回 503，失败不覆盖原记录。
 
 ## 环境服务
 
@@ -215,7 +217,7 @@ PUBLIC_URL 指定生成邀请地址时使用的源，默认值为本地占位地
 | /v1/environment/map | center 为坐标对象，zoom 为 3 到 17 的整数 | image 为 512 × 288 的高德静态地图 Data URL |
 | /v1/environment/city | GCJ-02 坐标对象，含 longitude 和 latitude | name 为定位城市名称，region 为搜索区域标识，可直接传入 places 的 city |
 | /v1/environment/places | 三选一，传 keyword 和可选的 city、origin，传 center 和可选的 keyword，或只传 point | 关键词搜索指定 city 时限定该区域，附加 origin 时合并该市内靠近定位点的匹配地点。返回地点数组，客户端按直线距离排序 |
-| /v1/environment/routes | origin、destination 均为坐标对象，mode 取 walking、bicycling、transit 或 driving | 路线数组，每项含 distanceMeters 和 durationSeconds |
+| /v1/environment/routes | origin、destination 均为坐标对象，mode 取 walking、bicycling、transit 或 driving | 按[高德路径规划 2.0](https://lbs.amap.com/api/webservice/guide/api/newroute)查询最多三条不同路线，每项含 routeId、distanceMeters 和 durationSeconds，可选 summary 为途经道路或公交线路，lines 为多段折线，每段由一组 `[经度, 纬度]` 构成 |
 | /v1/environment/weather | coordinates、YYYY-MM-DD 格式的 date，可选带时区的 mealAt | 小时或每日预报、来源 attributions 和缓存剩余毫秒数 validForMs |
 
 地图选点复用地点查询接口，`center` 和 `point` 都是包含 `longitude` 和 `latitude` 的坐标对象。传 `center` 时使用[高德周边搜索](https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch)，半径 1500 米，关键词最多 80 个字符。传 `point` 时使用[逆地理编码](https://lbs.amap.com/api/webservice/guide/api/georegeo)，第一项保留点击坐标并用地址命名，后续最多返回 8 个周边地点。动态地图的独立凭据和同源代理见[地图选点](web.md#地图选点)。
@@ -241,7 +243,7 @@ QWEATHER_HOST=控制台的专属域名
 QWEATHER_DEVELOPER_ID=控制台设置中的开发者ID
 QWEATHER_PROJECT_ID=项目ID
 QWEATHER_KEY_ID=凭据ID
-QWEATHER_PRIVATE_KEY_FILE=qweather-private.local.pem
+QWEATHER_PRIVATE_KEY_FILE=credentials/qweather-private.local.pem
 ```
 
 主机仅填域名，不含协议与路径。在控制台「设置」中查找以 Q 开头的 10 位开发者 ID（`iss`），在「项目管理」中查找项目 ID（`sub`）和凭据 ID（`kid`）。私钥文件使用 PEM 格式，路径相对于仓库根目录，也可使用绝对路径。私钥仅保存在服务端。服务端在每次请求时自动签发短期 JWT。以下供应商顺序示例需要两套凭证。

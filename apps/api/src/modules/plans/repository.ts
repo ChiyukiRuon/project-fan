@@ -4,6 +4,7 @@ import { optionalAvatar } from '../../shared/optional-avatar.ts'
 
 const columns = `id,title,status,version,meal_at AS "mealAt",meeting_at AS "meetingAt",
     meeting_place AS "meetingPlace",time_zone AS "timeZone",selected_option_id AS "selectedOptionId",outcome,
+    CASE WHEN meeting_place IS NOT NULL THEN meeting_place_id ELSE selected_option_id END AS "travelDestinationId",
     (SELECT json_strip_nulls(json_build_object(
         'placeName',o.place_name,'address',o.address,
         'reference',CASE WHEN o.place_provider IS NOT NULL THEN json_build_object('provider',o.place_provider,'id',o.external_id) END,
@@ -198,7 +199,9 @@ type PlanUpdate = Pick<
 export async function updatePlan(sql: Sql, id: string, update: PlanUpdate) {
     const { status, selectedOptionId, mealAt, meetingAt, meetingPlace, timeZone } = update
     const { rows } = await sql.query(
-        `UPDATE plans AS p SET status=$2,selected_option_id=$3,meal_at=$4,meeting_at=$5,meeting_place=$6,time_zone=$7,version=version+1,updated_at=clock_timestamp(),
+        `UPDATE plans AS p SET status=$2,selected_option_id=$3,meal_at=$4,meeting_at=$5,
+            meeting_place_id=CASE WHEN meeting_place IS DISTINCT FROM $6::jsonb THEN gen_random_uuid() ELSE meeting_place_id END,
+            meeting_place=$6,time_zone=$7,version=version+1,updated_at=clock_timestamp(),
             outcome=CASE WHEN $2 IN ('completed','cancelled') THEN $2 ELSE outcome END WHERE id=$1 RETURNING ${columns}`,
         [
             id,

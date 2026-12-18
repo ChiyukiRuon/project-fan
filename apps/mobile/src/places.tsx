@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Image, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Button, PressableFeedback, Spinner, Surface } from 'heroui-native'
-import { LocateFixed, MapPin, Minus, Plus } from 'lucide-react-native'
+import { CircleDot, LocateFixed, MapPin, MapPinned, Minus, Plus } from 'lucide-react-native'
 import type { CityOption, Coordinates, Place } from '@fan/contracts'
 import {
     distanceMeters,
@@ -13,7 +13,7 @@ import {
     STATIC_MAP_SIZE,
 } from '@fan/core'
 import { colors, radius } from '@fan/design-tokens'
-import { usePlacePicker, usePlaceSearch, type WorkspaceState } from '@fan/hooks'
+import { usePlacePicker, usePlaceSuggestions, type WorkspaceState } from '@fan/hooks'
 import { Action, Field, Sheet, styles, useDelayedFlag } from './ui'
 import { locate } from './device'
 import { mapPoint } from './geo'
@@ -472,56 +472,28 @@ export function PlaceField({
     value,
     change,
     suggest = false,
+    children,
 }: {
     workspace: WorkspaceState
     label: string
     value?: Place
     change: (p?: Place) => void
     suggest?: boolean
+    children?: ReactNode
 }) {
+    const { keyword, results, status, clear, submit } = usePlaceSuggestions(api, value, suggest)
     const picker = usePlacePicker(api, value, (signal) => locate(api, signal))
-    const { search, clear, results, status } = usePlaceSearch(api)
-    const keyword = value?.coordinates ? '' : value?.placeName.trim().slice(0, 100)
-    useEffect(() => {
-        clear()
-        if (!suggest || !keyword) return
-        const timer = setTimeout(() => void search({ keyword }), 450)
-        return () => clearTimeout(timer)
-    }, [suggest, keyword, search, clear])
-    return (
-        <Surface variant="transparent" style={[styles.transparent, { gap: 6 }]}>
-            <View style={[styles.row, { alignItems: 'flex-end' }]}>
-                <View style={styles.grow}>
-                    <Field
-                        label={label}
-                        value={value?.placeName ?? ''}
-                        placeholder="输入地点名称"
-                        onChange={(placeName) => change(placeName ? { placeName } : undefined)}
-                        onSearch={() => {
-                            if (keyword) void search({ keyword })
-                        }}
-                    />
-                </View>
-                <Action
-                    label="地图选点"
-                    variant="secondary"
-                    icon={<MapPin size={15} color={colors.accent} />}
-                    onPress={picker.openPicker}
-                />
-            </View>
-            {!!value?.address && <Text style={styles.muted}>{value.address}</Text>}
-            {!suggest && !!keyword && (
-                <Action
-                    small
-                    variant="ghost"
-                    label="搜索地点"
-                    onPress={() => search({ keyword })}
-                />
-            )}
+    const loading = useDelayedFlag(status === 'loading')
+    const suggestions = (
+        <>
             {status === 'error' || status === 'empty' ? (
-                <Text style={styles.muted}>未找到地点，请补充城市或在地图上选点</Text>
+                <Text style={styles.muted}>
+                    {status === 'error'
+                        ? '搜索暂不可用，请稍后重试'
+                        : '未找到地点，请补充城市名或在地图上选点'}
+                </Text>
             ) : null}
-            {results.slice(0, 5).map((place, i) => (
+            {results.map((place, i) => (
                 <PressableFeedback
                     key={i}
                     onPress={() => {
@@ -533,6 +505,69 @@ export function PlaceField({
                     <Text style={styles.muted}>{place.address}</Text>
                 </PressableFeedback>
             ))}
+        </>
+    )
+    return (
+        <Surface variant="transparent" style={[styles.transparent, { gap: 6 }]}>
+            <View
+                style={[
+                    styles.row,
+                    suggest ? { gap: 8, minHeight: 46 } : { alignItems: 'flex-end' },
+                ]}
+            >
+                {suggest &&
+                    (children ? (
+                        <CircleDot size={16} color={colors.accent} />
+                    ) : (
+                        <MapPin size={16} color={colors.accent} />
+                    ))}
+                <View style={styles.grow}>
+                    <Field
+                        compact={suggest}
+                        label={label}
+                        value={value?.placeName ?? ''}
+                        placeholder={suggest ? label : '输入地点名称'}
+                        onChange={(placeName) => change(placeName ? { placeName } : undefined)}
+                        onSearch={submit}
+                    />
+                </View>
+                {suggest ? (
+                    <Button
+                        isIconOnly
+                        size="sm"
+                        variant="ghost"
+                        accessibilityLabel={label + '地图选点'}
+                        onPress={picker.openPicker}
+                    >
+                        <MapPinned size={19} color={colors.accent} />
+                    </Button>
+                ) : (
+                    <Action
+                        label="地图选点"
+                        variant="secondary"
+                        icon={<MapPin size={15} color={colors.accent} />}
+                        onPress={picker.openPicker}
+                    />
+                )}
+                {children}
+            </View>
+            {!suggest && !!value?.address && <Text style={styles.muted}>{value.address}</Text>}
+            {!suggest && !!keyword && (
+                <Action small variant="ghost" label="搜索地点" onPress={submit} />
+            )}
+            {suggest && keyword ? (
+                <ScrollView
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                    style={{ height: 164 }}
+                    contentContainerStyle={{ gap: 8 }}
+                >
+                    {loading && <Spinner size="sm" />}
+                    {suggestions}
+                </ScrollView>
+            ) : (
+                suggestions
+            )}
             {picker.open && <PlacePicker api={api} picker={picker} change={change} />}
         </Surface>
     )

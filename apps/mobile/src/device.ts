@@ -8,6 +8,7 @@ import {
 import type { Client } from '@fan/client'
 import type { Coordinates } from '@fan/contracts'
 import type { PlanCalendarEvent } from '@fan/core'
+import type { harmonyDestination } from './map-links'
 import type { AndroidUpdate } from './updates'
 
 export const harmony = String(Platform.OS) === 'harmony'
@@ -22,6 +23,7 @@ interface Device extends TurboModule {
     position(): Promise<Coordinates | null>
     copyText(value: string, sensitive: boolean): Promise<void>
     openCalendarEvent(event: PlanCalendarEvent): Promise<void>
+    openMap?(destination: ReturnType<typeof harmonyDestination>): Promise<void>
 }
 
 export const device: Device = harmony

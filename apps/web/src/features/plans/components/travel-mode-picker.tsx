@@ -7,13 +7,20 @@ interface TravelModePickerProps {
     label: string
     value: RouteMode
     disabled?: boolean
+    compact?: boolean
     onChange: (mode: RouteMode) => void
 }
 
-export function TravelModePicker({ label, value, disabled, onChange }: TravelModePickerProps) {
+export function TravelModePicker({
+    label,
+    value,
+    disabled,
+    compact,
+    onChange,
+}: TravelModePickerProps) {
     return (
         <ToggleButtonGroup
-            className={styles.modes}
+            className={compact ? styles.compact : styles.modes}
             fullWidth
             isDetached
             selectionMode="single"
@@ -29,9 +36,15 @@ export function TravelModePicker({ label, value, disabled, onChange }: TravelMod
             {routeModes.map((option) => {
                 const { label, Icon } = travelModes[option]
                 return (
-                    <ToggleButton variant="ghost" key={option} id={option}>
+                    <ToggleButton
+                        variant="ghost"
+                        key={option}
+                        id={option}
+                        aria-label={label}
+                        isIconOnly={compact}
+                    >
                         <Icon size={19} aria-hidden="true" />
-                        {label}
+                        {!compact && label}
                     </ToggleButton>
                 )
             })}

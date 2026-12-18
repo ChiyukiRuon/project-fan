@@ -9,12 +9,18 @@ type Pin = Readonly<{
     active: boolean
 }>
 
+type RouteLine = Readonly<{
+    active: boolean
+    points: ReadonlyArray<Double>
+}>
+
 type Scene = Readonly<{
     latitude: Double
     longitude: Double
     zoom: Double
     recenter: Int32
     pins: ReadonlyArray<Pin>
+    lines: ReadonlyArray<RouteLine>
 }>
 
 type MapEvent = Readonly<{

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { coordinates } from '../../shared/schema.ts'
 import type { Providers } from './service.ts'
+import { parseAmapRoutes } from './amap-routes.ts'
 import type { CityOption, Coordinates } from '@fan/contracts'
 
 const point = (p: Coordinates) => p.longitude.toFixed(6) + ',' + p.latitude.toFixed(6)
@@ -78,14 +79,6 @@ function parseCities(data: unknown): CityOption[] {
     return cities.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
 }
 
-const path = z.object({ distance: numeric, duration: numeric })
-// Some cycling responses put duration directly on the path despite show_fields=cost.
-const timedPath = z.union([
-    path,
-    z
-        .object({ distance: numeric, cost: z.object({ duration: numeric }) })
-        .transform(({ distance, cost }) => ({ distance, duration: cost.duration })),
-])
 const cast = z.object({
     date: z.iso.date(),
     dayweather: z.string().min(1),
@@ -235,39 +228,33 @@ export function amap(
             return [...new Map(places.map((place) => [place.reference.id, place])).values()]
         },
         async routes({ origin, destination, mode }, signal) {
-            const points = { origin: point(origin), destination: point(destination) }
-            if (mode === 'transit' || mode === 'bicycling') {
-                const params: Record<string, string> = { ...points, show_fields: 'cost' }
-                if (mode === 'transit') {
-                    const cityCode = async (location: string) => {
-                        const geo = await get('/v3/geocode/regeo', { location }, signal)
-                        return z
-                            .object({
-                                addressComponent: z.object({ citycode: z.string().min(1) }),
-                            })
-                            .parse(geo.regeocode).addressComponent.citycode
-                    }
-                    const [from, to] = await Promise.all([
-                        cityCode(points.origin),
-                        cityCode(points.destination),
-                    ])
-                    params.city1 = from
-                    params.city2 = to
-                }
-                const endpoint = mode === 'transit' ? 'transit/integrated' : 'bicycling'
-                const data = await get('/v5/direction/' + endpoint, params, signal)
-                const key = mode === 'transit' ? 'transits' : 'paths'
-                const routes = z.object({ [key]: z.array(timedPath) }).parse(data.route)
-                return routes[key]!.map((p) => ({
-                    distanceMeters: p.distance,
-                    durationSeconds: p.duration,
-                }))
+            const params: Record<string, string> = {
+                origin: point(origin),
+                destination: point(destination),
+                show_fields: 'cost,polyline',
             }
-            const data = await get('/v3/direction/' + mode, points, signal)
-            return z
-                .object({ paths: z.array(path) })
-                .parse(data.route)
-                .paths.map((p) => ({ distanceMeters: p.distance, durationSeconds: p.duration }))
+            if (mode === 'transit') {
+                const cityCode = async (location: string) => {
+                    const geo = await get('/v3/geocode/regeo', { location }, signal)
+                    return z
+                        .object({
+                            addressComponent: z.object({ citycode: z.string().min(1) }),
+                        })
+                        .parse(geo.regeocode).addressComponent.citycode
+                }
+                const [from, to] = await Promise.all([
+                    cityCode(point(origin)),
+                    cityCode(point(destination)),
+                ])
+                params.city1 = from
+                params.city2 = to
+                params.AlternativeRoute = '3'
+            } else if (mode === 'driving') params.strategy = '32'
+            else params.alternative_route = '3'
+
+            const endpoint = mode === 'transit' ? 'transit/integrated' : mode
+            const data = await get('/v5/direction/' + endpoint, params, signal)
+            return parseAmapRoutes(data.route, mode)
         },
         async weather({ coordinates, date }, signal) {
             const geo = await get('/v3/geocode/regeo', { location: point(coordinates) }, signal)

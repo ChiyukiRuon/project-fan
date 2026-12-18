@@ -10,6 +10,7 @@ import com.amap.api.maps.model.BitmapDescriptorFactory
 import com.amap.api.maps.model.CameraPosition
 import com.amap.api.maps.model.LatLng
 import com.amap.api.maps.model.MarkerOptions
+import com.amap.api.maps.model.PolylineOptions
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReadableMap
@@ -86,6 +87,22 @@ class FanMapView(private val react: ThemedReactContext) : FrameLayout(react), Li
   fun display(scene: ReadableMap) {
     val map = texture?.map ?: return
     map.clear()
+    val lines = scene.getArray("lines")
+    if (lines != null) {
+      for (i in 0 until lines.size()) {
+        val line = lines.getMap(i) ?: continue
+        val points = line.getArray("points") ?: continue
+        val active = line.getBoolean("active")
+        val options = PolylineOptions()
+            .color(if (active) 0xff24744e.toInt() else 0xaa66746b.toInt())
+            .width(resources.displayMetrics.density * (if (active) 6f else 4f))
+            .zIndex(if (active) 1f else 0f)
+        for (j in 0 until points.size() - 1 step 2) {
+          options.add(LatLng(points.getDouble(j + 1), points.getDouble(j)))
+        }
+        map.addPolyline(options)
+      }
+    }
     val pins = scene.getArray("pins") ?: return
     for (i in 0 until pins.size()) {
       val row = pins.getMap(i) ?: continue

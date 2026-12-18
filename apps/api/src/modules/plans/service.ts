@@ -167,7 +167,8 @@ export async function act(sql: Sql, user: string, planId: string, action: Action
             action.kind === 'setSchedule' ? (action.timeZone ?? plan.timeZone) : plan.timeZone,
     })
     const ended = status === 'completed' || status === 'cancelled'
-    if (selected !== plan.selectedOptionId || ended) await repository.clearTravelTimes(sql, id)
+    if (updated.travelDestinationId !== plan.travelDestinationId || ended)
+        await repository.clearTravelTimes(sql, id)
 
     const next = updated.version
     await repository.appendEvent(sql, id, next, user, action.kind, eventPayload)

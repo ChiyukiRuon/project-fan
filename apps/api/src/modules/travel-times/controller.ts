@@ -10,6 +10,10 @@ const destination = idParams.extend({ optionId: z.uuid() })
 const request = z.strictObject({
     mode: z.enum(routeModes),
     origin: coordinates,
+    routeId: z
+        .string()
+        .regex(/^[\w-]{43}$/)
+        .optional(),
     destination: coordinates.optional(),
 })
 

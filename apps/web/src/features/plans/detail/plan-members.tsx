@@ -7,6 +7,7 @@ import {
     formatTravelDuration,
     getAcceptedMemberCount,
     getErrorText,
+    getTravelTarget,
     MEMBER_RESPONSE_LABELS,
 } from '@fan/core'
 import { memberResponseTones } from '@fan/design-tokens'
@@ -66,6 +67,7 @@ function MembersCard({
 
     if (!plan.members) return null
 
+    const target = getTravelTarget(plan)
     const pendingCount = plan.members.filter((member) => member.response === 'invited').length
     const travelByUser = new Map(times.map((item) => [item.userId, item]))
     const mine = travelByUser.get(me.id)
@@ -264,11 +266,12 @@ function MembersCard({
                 onConfirm={confirmAddFriend}
             />
 
-            {canTravel && plan.mealPlace && update && (
+            {canTravel && target && update && (
                 <TravelEditor
                     open={travelOpen}
                     api={api}
-                    destination={plan.mealPlace}
+                    destination={target.place}
+                    meeting={target.meeting}
                     preferredMode={me.preferredRouteMode}
                     existing={mine}
                     saving={saving}
@@ -299,18 +302,9 @@ export function PlanMembers(props: WebPlanMembersProps) {
     const { plan } = props
     if (!plan.members) return null
 
-    const canTravel = Boolean(
-        plan.mealPlace && plan.selectedOptionId && plan.response === 'accepted' && !plan.outcome,
-    )
-
-    if (canTravel && plan.selectedOptionId) {
-        return (
-            <PlanMembersWithTravel
-                key={plan.selectedOptionId}
-                {...props}
-                optionId={plan.selectedOptionId}
-            />
-        )
+    const target = getTravelTarget(plan)
+    if (target?.id && plan.response === 'accepted' && !plan.outcome) {
+        return <PlanMembersWithTravel key={target.id} {...props} optionId={target.id} />
     }
 
     return <MembersCard {...props} canTravel={false} times={[]} saving={false} syncError="" />

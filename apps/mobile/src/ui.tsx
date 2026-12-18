@@ -146,6 +146,7 @@ export function Field({
     placeholder,
     maxLength = 160,
     onSearch,
+    compact,
 }: {
     label: string
     value: string
@@ -153,13 +154,32 @@ export function Field({
     placeholder?: string
     maxLength?: number
     onSearch?: () => void
+    compact?: boolean
 }) {
     const setInput = useContext(SheetInput)
     return (
         <TextField>
-            <Label>{label}</Label>
+            {!compact && <Label>{label}</Label>}
             <Input
-                style={{ borderRadius: radius.control, borderWidth: 1, borderColor: colors.line }}
+                accessibilityLabel={compact ? label : undefined}
+                variant={compact ? 'secondary' : 'primary'}
+                background={compact ? null : undefined}
+                style={
+                    compact
+                        ? {
+                              backgroundColor: 'transparent',
+                              paddingHorizontal: 0,
+                              paddingVertical: 0,
+                              color: colors.foreground,
+                              fontSize: fontSize.body,
+                              minHeight: 0,
+                              height: 40,
+                              borderRadius: 0,
+                              borderWidth: 0,
+                              outlineWidth: 0,
+                          }
+                        : { borderRadius: radius.control, borderWidth: 1, borderColor: colors.line }
+                }
                 returnKeyType={onSearch ? 'search' : 'done'}
                 onFocus={(event) => setInput?.(event.currentTarget)}
                 onBlur={() => setInput?.(null)}
@@ -288,6 +308,10 @@ export function Sheet({
     footer,
     error,
     fixedHeight,
+    horizontalInset = 16,
+    background,
+    onPanelHeight,
+    leading,
 }: {
     title: string
     close: () => void
@@ -295,13 +319,17 @@ export function Sheet({
     footer?: ReactNode
     error?: string
     fixedHeight?: number
+    horizontalInset?: number
+    background?: ReactNode
+    onPanelHeight?: (height: number) => void
+    leading?: ReactNode
 }) {
     const insets = useSafeAreaInsets()
     const reduceMotion = useReducedMotion()
     const top = insets.top + spacing.sm
     const keyboard = useSheetKeyboard(top)
-    // iOS 的输入框聚焦描边画在控件外侧，给滚动区域两边留出空间，同时保持内容对齐。
-    const outlineSpace = Platform.OS === 'ios' ? spacing.xs : 0
+    // 地图面板允许相邻卡片延伸至屏幕边缘，普通面板只给 iOS 输入框描边留空间。
+    const scrollInset = background ? horizontalInset : Platform.OS === 'ios' ? spacing.xs : 0
     return (
         <Modal transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
             <GestureHandlerRootView style={styles.grow}>
@@ -315,40 +343,59 @@ export function Sheet({
                         paddingBottom: keyboard.paddingBottom,
                     }}
                 >
-                    <PressableFeedback
-                        animation={false}
-                        accessibilityLabel="关闭面板"
-                        onPress={close}
-                        style={[
-                            StyleSheet.absoluteFill,
-                            { backgroundColor: 'rgba(12,30,19,0.35)' },
-                        ]}
-                    />
+                    {background ?? (
+                        <PressableFeedback
+                            animation={false}
+                            accessibilityLabel="关闭面板"
+                            onPress={close}
+                            style={[
+                                StyleSheet.absoluteFill,
+                                { backgroundColor: 'rgba(12,30,19,0.35)' },
+                            ]}
+                        />
+                    )}
                     <AnimatedSurface
+                        onLayout={
+                            onPanelHeight
+                                ? (e) => onPanelHeight(e.nativeEvent.layout.height)
+                                : undefined
+                        }
                         style={{
                             ...(!reduceMotion && sheetEntrance),
                             width: '100%',
                             maxWidth: 640,
-                            maxHeight: keyboard.maxHeight || '100%',
+                            maxHeight:
+                                background && !keyboard.paddingBottom && keyboard.maxHeight
+                                    ? keyboard.maxHeight * 0.85
+                                    : keyboard.maxHeight || '100%',
                             flexShrink: 1,
                             height: fixedHeight,
                             borderRadius: 0,
                             borderTopLeftRadius: radius.sheet,
                             borderTopRightRadius: radius.sheet,
-                            paddingHorizontal: 16,
-                            paddingTop: spacing.md,
+                            paddingHorizontal: horizontalInset,
+                            paddingTop: background ? 4 : spacing.md,
                             paddingBottom: Math.max(insets.bottom, 16),
                             backgroundColor: colors.background,
                         }}
                     >
-                        <View style={[styles.row, { paddingBottom: spacing.sm }]}>
-                            <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>
+                        <View style={[styles.row, { paddingBottom: background ? 0 : spacing.sm }]}>
+                            {background && <View style={{ width: 36 }}>{leading}</View>}
+                            <Text
+                                accessibilityRole="header"
+                                style={[
+                                    styles.heading,
+                                    styles.grow,
+                                    background ? { textAlign: 'center', fontSize: 16 } : undefined,
+                                ]}
+                            >
                                 {title}
                             </Text>
                             <Button
                                 isIconOnly
                                 variant="ghost"
                                 accessibilityLabel="关闭"
+                                size={background ? 'sm' : 'md'}
                                 onPress={close}
                             >
                                 <X color={colors.mutedStrong} size={21} />
@@ -365,11 +412,15 @@ export function Sheet({
                             keyboardShouldPersistTaps="handled"
                             style={{
                                 flexGrow: fixedHeight ? 1 : 0,
-                                marginHorizontal: -outlineSpace,
+                                marginHorizontal: -scrollInset,
                             }}
                             contentContainerStyle={[
                                 styles.stack,
-                                { paddingVertical: spacing.small, paddingHorizontal: outlineSpace },
+                                {
+                                    paddingVertical: background ? 4 : spacing.small,
+                                    paddingHorizontal: scrollInset,
+                                },
+                                background ? { gap: 8 } : undefined,
                             ]}
                         >
                             <SheetInput.Provider value={keyboard.setInput}>

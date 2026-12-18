@@ -23,32 +23,73 @@ export function TravelModes({
     value,
     change,
     saving = false,
+    compact = false,
 }: {
+    compact?: boolean
     value: RouteMode
     change: (mode: RouteMode) => void
     saving?: boolean
 }) {
     const waiting = useDelayedFlag(saving)
     return (
-        <View style={styles.wrap}>
+        <View
+            style={
+                compact
+                    ? [
+                          styles.row,
+                          {
+                              gap: 0,
+                              height: 38,
+                              backgroundColor: colors.line,
+                              padding: 3,
+                              borderRadius: radius.pill,
+                          },
+                      ]
+                    : styles.wrap
+            }
+        >
             {routeModes.map((mode) => {
                 const { Icon, label } = modes[mode]
                 const active = value === mode
                 return (
                     <Button
                         key={mode}
+                        accessibilityLabel={label}
                         accessibilityState={{ selected: active }}
-                        variant={active ? 'primary' : 'secondary'}
-                        style={{ flexGrow: 1, flexBasis: '44%', borderRadius: radius.control }}
+                        variant={compact ? 'ghost' : active ? 'primary' : 'secondary'}
+                        size={compact ? 'sm' : 'md'}
+                        style={
+                            compact
+                                ? {
+                                      flex: 1,
+                                      minWidth: 0,
+                                      paddingHorizontal: 0,
+                                      height: 32,
+                                      backgroundColor: active ? colors.surface : 'transparent',
+                                      borderRadius: radius.pill,
+                                  }
+                                : { flexGrow: 1, flexBasis: '44%', borderRadius: radius.control }
+                        }
                         onPress={() => change(mode)}
                         isDisabled={waiting}
                     >
                         {active && waiting ? (
                             <Spinner size="sm" color={colors.surface} />
                         ) : (
-                            <Icon size={16} color={active ? colors.surface : colors.accent} />
+                            <Icon
+                                size={compact ? 19 : 16}
+                                color={
+                                    compact
+                                        ? active
+                                            ? colors.accentText
+                                            : colors.mutedStrong
+                                        : active
+                                          ? colors.surface
+                                          : colors.accent
+                                }
+                            />
                         )}
-                        <Button.Label>{label}</Button.Label>
+                        {!compact && <Button.Label>{label}</Button.Label>}
                     </Button>
                 )
             })}

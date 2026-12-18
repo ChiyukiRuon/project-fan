@@ -171,7 +171,8 @@ export function createMcpServer(
     server.registerTool(
         'list_travel_times',
         {
-            description: '查看已加入饭局的成员共享行程时间。optionId 取详情的 selectedOptionId。',
+            description:
+                '查看已加入饭局的成员共享行程时间。optionId 取详情的 travelDestinationId，优先前往集合地点。',
             inputSchema: planId.extend({ optionId: z.uuid() }),
             annotations: read,
         },
@@ -197,7 +198,16 @@ export function createMcpServer(
             inputSchema: queries.routes,
             annotations: external,
         },
-        (input) => execute(async () => ({ routes: await environment.routes(input) })),
+        (input) =>
+            execute(async () => ({
+                routes: (await environment.routes(input)).map(
+                    ({ distanceMeters, durationSeconds, summary }) => ({
+                        distanceMeters,
+                        durationSeconds,
+                        summary,
+                    }),
+                ),
+            })),
     )
     server.registerTool(
         'get_weather',

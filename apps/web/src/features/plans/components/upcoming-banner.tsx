@@ -1,7 +1,12 @@
 import { Button, Card, Chip, Surface } from '@heroui/react'
 import { ArrowRight, CalendarDays, Clock3, MapPin } from 'lucide-react'
 import type { Client } from '@fan/client'
-import { formatDepartureTime, formatPlanTime, formatTravelDuration } from '@fan/core'
+import {
+    formatDepartureTime,
+    formatPlanTime,
+    formatTravelDuration,
+    getTravelTarget,
+} from '@fan/core'
 import type { UpcomingBannerProps } from '@fan/core'
 import { useMyTravelTime, usePlanWeather } from '@fan/hooks'
 import { PlanWeather } from './plan-weather'
@@ -20,10 +25,10 @@ interface DepartureProps {
     planId: string
     optionId: string
     userId: string
-    mealAt: string
+    arrivalAt: string
 }
 
-function Departure({ api, planId, optionId, userId, mealAt }: DepartureProps) {
+function Departure({ api, planId, optionId, userId, arrivalAt }: DepartureProps) {
     const travel = useMyTravelTime(api, planId, optionId, userId)
     if (!travel) return null
     const { Icon, label } = travelModes[travel.mode]
@@ -34,7 +39,7 @@ function Departure({ api, planId, optionId, userId, mealAt }: DepartureProps) {
             className={styles.departure}
         >
             <Icon size={16} aria-hidden="true" />
-            <strong>建议 {formatDepartureTime(mealAt, travel.durationSeconds)} 出发</strong>
+            <strong>建议 {formatDepartureTime(arrivalAt, travel.durationSeconds)} 出发</strong>
             <span>
                 {label} · {formatTravelDuration(travel.durationSeconds)}
             </span>
@@ -43,7 +48,8 @@ function Departure({ api, planId, optionId, userId, mealAt }: DepartureProps) {
 }
 
 export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcomingBannerProps) {
-    const center = next?.mealPlace?.coordinates
+    const target = next && getTravelTarget(next)
+    const center = target?.place.coordinates
     const weather = usePlanWeather(next, api)
     return (
         <Card className={styles.hero}>
@@ -67,12 +73,18 @@ export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcom
                     <span className={styles.meta}>
                         <span className={styles.metaItem}>
                             <Clock3 size={15} aria-hidden="true" />
-                            <span>{formatPlanTime(next.mealAt)}</span>
+                            <span>
+                                {target?.meeting && next.meetingAt ? '集合 · ' : ''}
+                                {formatPlanTime(target?.at ?? next.mealAt)}
+                            </span>
                         </span>
-                        {next.mealPlace?.placeName && (
+                        {target && (
                             <span className={styles.metaItem}>
                                 <MapPin size={15} aria-hidden="true" />
-                                <span>{next.mealPlace.placeName}</span>
+                                <span>
+                                    {target.meeting ? '集合地点 · ' : ''}
+                                    {target.place.placeName}
+                                </span>
                             </span>
                         )}
                     </span>
@@ -82,13 +94,13 @@ export function UpcomingBanner({ next, userId, onPress, loadMap, api }: WebUpcom
                     </span>
                 )}
 
-                {next?.mealAt && next.selectedOptionId && userId && (
+                {next && target?.at && target.id && userId && (
                     <Departure
                         api={api}
                         planId={next.id}
-                        optionId={next.selectedOptionId}
+                        optionId={target.id}
                         userId={userId}
-                        mealAt={next.mealAt}
+                        arrivalAt={target.at}
                     />
                 )}
 

@@ -8,7 +8,7 @@ API 负责绑定设备和记录饭局事件，独立进程负责投递。[三端
 
 1. 新库沿用 `pnpm db:init`。旧库先备份，确认已执行 [001](../apps/api/migrations/001-plan-travel-times.sql)，再由数据库维护账号执行一次 [002-push.sql](../apps/api/migrations/002-push.sql)。脚本保留现有通知。如果旧版占位表已有设备，事务会中止。先备份核对来源，安排客户端重新注册，再清理旧绑定并重跑。已完成 002 的数据库只需执行一次 [003-notification-settings.sql](../apps/api/migrations/003-notification-settings.sql)。先停止所有旧 worker，升级数据库，再更新 API 和全部 worker，最后发布客户端。已有账号的总开关和三个分类均默认开启，保留原来的设备绑定和接收范围。
 2. 参考 [.env.example](../.env.example)。以 `openssl rand -hex 32` 生成 `PUSH_SECRET`，同一环境的 API 和 worker 保持一致，不同环境分开。端点用 AES-256-GCM 加密，另用独立派生密钥计算 HMAC-SHA256 去重。直接换密钥会使原端点无法解密，换密钥前需安排重新加密或重新注册。未配置时注册设备返回 503，其他饭局功能仍可用。
-3. 仅给 worker 提供所需的平台凭证，至少配置一个渠道。文件路径支持绝对路径和相对仓库根目录的路径。建议放在仓库外，禁止提交密钥和服务账号文件。
+3. 仅给 worker 提供所需的平台凭证，至少配置一个渠道。本地开发时将凭证放在仓库根目录的 `credentials/` 下，按 [.env.example](../.env.example) 填写相对于仓库根目录的路径。部署时建议使用仓库外的绝对路径。禁止提交密钥和服务账号文件。
 4. 在根目录运行 `pnpm push:worker`，连接 `DATABASE_URL`。FCM 鉴权和推送请求会读取进程环境中的 `HTTPS_PROXY` 和 `NO_PROXY`，未配置代理时直连。本机开发先启动 `pnpm dev`，再另开终端运行 `pnpm push:worker --dev`，仅使用 `fan_dev.fixture`。重建开发库前先停止 worker。开发模式仍会向已配置的平台发送请求，使用独立测试凭证和测试设备。
 5. 回退时先停止 worker，再回退 API。保留用户表中的通知设置和原有数据。旧 worker 不会检查用户已关闭的分类，请暂停普通通知投递，直到恢复支持分类的 worker。需要完全恢复旧结构时使用迁移前备份，并单独核对迁移后新增的数据。
 

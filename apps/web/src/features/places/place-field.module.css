@@ -418,3 +418,35 @@
         width: var(--place-trigger-width, 100%);
     }
 }
+
+.travelPair {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+}
+
+.travelPair label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.travelPair input {
+    padding-inline: 4px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    height: 38px;
+}
+
+.travelPair button {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    color: var(--accent-text);
+    border-radius: var(--radius-pill);
+}
